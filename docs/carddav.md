@@ -263,7 +263,9 @@ organization is on lines of their own: `X-LS-PARENT-ORG` holds the company,
 and `X-LS-PARENT-DEPARTMENT` holds the department. Each one has its own line,
 because an iPhone keeps only the text before the first `;` of a property
 that it does not know. The devices do not show these lines, but they send
-them back. A `.vcf` export and import keeps the parent too.
+them back. If a client sends the card back without these lines, the
+server keeps the parent. An empty line clears its value. A `.vcf` export
+and import keeps the parent too.
 
 When `ORG` starts with the name of the organization, the units after the
 name are units of the organization (RFC 6350). The import reads them as

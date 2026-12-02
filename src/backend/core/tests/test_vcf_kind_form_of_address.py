@@ -177,7 +177,7 @@ def test_the_units_after_the_name_of_an_org_are_its_department():
         _card("KIND:org", "ORG:Brigny;Direction culture;Médiathèque")
     )
     assert card["full_name"] == "Brigny"
-    assert card["company"] == ""
+    assert "company" not in card
     assert card["department"] == "Direction culture, Médiathèque"
 
 
@@ -188,7 +188,7 @@ def test_an_org_card_without_fn_takes_its_name_from_org():
     )
     (card,), _errors = parse_vcf(vcard)
     assert card["full_name"] == "Médiathèque de Brigny"
-    assert card["company"] == ""
+    assert "company" not in card
     assert card["department"] == "Mairie de Brigny"
 
 

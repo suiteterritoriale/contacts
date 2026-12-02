@@ -674,8 +674,11 @@ def _read_parent_lines(lines, fields):
     """Fill company and department from the parent lines of an organization.
 
     The parent lines replace the company and the department that ORG
-    gives. The lines of a person do not fill a column. They are kept as
-    they are.
+    gives, and a missing line clears its column. A card without a parent
+    line keeps what ORG gives, but has no key for an empty column. Then a
+    CardDAV update keeps the parent when a client drops the lines that it
+    does not know. The lines of a person do not fill a column. They are
+    kept as they are.
     """
     if fields["kind"] != ContactKind.ORG:
         for name, line in lines.items():
@@ -683,14 +686,21 @@ def _read_parent_lines(lines, fields):
         return
     for name, column in PARENT_LINES.items():
         line = lines.get(name)
-        fields[column] = _unescape(line.value).strip() if line else ""
+        if line:
+            fields[column] = _unescape(line.value).strip()
+        elif lines:
+            fields[column] = ""
+        elif not fields[column]:
+            del fields[column]
 
 
 def _parse_card(lines):
     """Convert the content lines of one VCARD into contact fields and label names.
 
     ``label_names`` holds the CATEGORIES values. A card without a
-    CATEGORIES property has no ``label_names`` key.
+    CATEGORIES property has no ``label_names`` key. An organization card
+    can have no ``company`` or ``department`` key (see
+    ``_read_parent_lines``).
     """
     fields = {
         "full_name": "",
@@ -751,8 +761,7 @@ def _parse_card(lines):
 
     fields["kind"] = stated.get("KIND") or stated.get("X-ABSHOWAS", "")
     org_name = _read_org(org_line, fields, full_name) if org_line else ""
-    if parent_lines:
-        _read_parent_lines(parent_lines, fields)
+    _read_parent_lines(parent_lines, fields)
     # An empty FN reads as what serialization would write in its place,
     # so a second round trip gives the same full_name.
     fields["full_name"] = (
