@@ -143,3 +143,46 @@ def test_stored_kind_lines_are_not_written_twice():
     output = serialize_contacts([contact])
     assert output.count("KIND:") == 1
     assert output.count("X-ABShowAs:") == 1
+
+
+def test_the_org_of_an_org_card_holds_its_name_only():
+    """Apple devices show the first ORG unit as the title of a company card."""
+    card, output = round_trip(
+        {
+            "full_name": "Médiathèque de Brigny",
+            "kind": "org",
+            "company": "Mairie de Brigny",
+            "department": "Direction culture",
+        }
+    )
+    assert "\r\nORG:Médiathèque de Brigny\r\n" in output
+    assert card["full_name"] == "Médiathèque de Brigny"
+    assert card["company"] == ""
+    assert card["department"] == ""
+    assert "ORG" not in card["vcard_extra"]
+
+
+def test_an_org_card_without_fn_takes_its_name_from_org():
+    vcard = (
+        "BEGIN:VCARD\r\nVERSION:3.0\r\nX-ABShowAs:COMPANY\r\n"
+        "ORG:Médiathèque de Brigny;Mairie de Brigny\r\nEND:VCARD\r\n"
+    )
+    (card,), _errors = parse_vcf(vcard)
+    assert card["full_name"] == "Médiathèque de Brigny"
+    assert card["company"] == "Mairie de Brigny"
+
+
+def test_an_org_card_whose_org_does_not_start_with_fn_reads_org_as_parent():
+    """RFC 6350 shows a structure whose ORG is its full path."""
+    (card,), _errors = parse_vcf(
+        _card("KIND:org", "ORG:Mairie de Brigny;Direction culture;Médiathèque")
+    )
+    assert card["full_name"] == "Brigny"
+    assert card["company"] == "Mairie de Brigny"
+    assert card["department"] == "Direction culture, Médiathèque"
+
+
+def test_a_person_card_reads_org_as_company_and_department():
+    (card,), _errors = parse_vcf(_card("ORG:Brigny;Culture"))
+    assert card["company"] == "Brigny"
+    assert card["department"] == "Culture"

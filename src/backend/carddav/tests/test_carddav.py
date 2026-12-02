@@ -1243,6 +1243,29 @@ def test_put_changes_only_what_the_client_changed(auth, user):
     assert contact.photo == "data:image/png;base64,iVBORw0KGgo="
 
 
+def test_a_device_edit_keeps_the_parent_of_a_structure(auth, user):
+    """The parent is not in the card, so a device cannot change it."""
+    contact = factories.ContactFactory(
+        owner=user,
+        kind="org",
+        full_name="Médiathèque de Brigny",
+        company="Mairie de Brigny",
+        department="Direction culture",
+    )
+    url = f"{PERSONAL}{contact.id}.vcf"
+    body = get(auth, url).content.decode()
+    assert "\r\nORG:Médiathèque de Brigny\r\n" in body
+    # DAVx5 sends the card back without N, and with FN made from ORG.
+    body = body.replace("N:;;;;\r\n", "").replace("END:VCARD", "NOTE:open\r\nEND:VCARD")
+    assert put(auth, url, body).status_code == 204
+
+    contact.refresh_from_db()
+    assert contact.notes == "open"
+    assert contact.full_name == "Médiathèque de Brigny"
+    assert contact.company == "Mairie de Brigny"
+    assert contact.department == "Direction culture"
+
+
 def test_web_photo_is_served_inline(auth, user):
     contact = factories.ContactFactory(
         owner=user, photo="data:image/jpeg;base64,/9j/4AAQ"
