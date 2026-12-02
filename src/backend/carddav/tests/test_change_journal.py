@@ -310,7 +310,7 @@ def test_token_round_trips(user):
     contact = factories.ContactFactory(owner=user)
     seq = journal_seq(contact.pk)
     token = storage.make_sync_token(user, seq)
-    assert token == f"urn:contacts:sync:1.en:{user.organization_id}:{seq}"
+    assert token == f"urn:contacts:sync:2.en:{user.organization_id}:{seq}"
     assert storage.parse_sync_token(user, token) == seq
 
 

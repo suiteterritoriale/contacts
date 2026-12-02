@@ -145,7 +145,7 @@ def test_stored_kind_lines_are_not_written_twice():
     assert output.count("X-ABShowAs:") == 1
 
 
-def test_the_org_of_an_org_card_holds_its_name_only():
+def test_an_org_card_keeps_its_parent_on_lines_of_their_own():
     """Apple devices show the first ORG unit as the title of a company card."""
     card, output = round_trip(
         {
@@ -156,10 +156,29 @@ def test_the_org_of_an_org_card_holds_its_name_only():
         }
     )
     assert "\r\nORG:Médiathèque de Brigny\r\n" in output
+    assert "\r\nX-LS-PARENT-ORG:Mairie de Brigny\r\n" in output
+    assert "\r\nX-LS-PARENT-DEPARTMENT:Direction culture\r\n" in output
     assert card["full_name"] == "Médiathèque de Brigny"
-    assert card["company"] == ""
-    assert card["department"] == ""
+    assert card["company"] == "Mairie de Brigny"
+    assert card["department"] == "Direction culture"
     assert "ORG" not in card["vcard_extra"]
+    assert "X-LS-PARENT-ORG" not in card["vcard_extra"]
+    assert "X-LS-PARENT-DEPARTMENT" not in card["vcard_extra"]
+
+
+def test_an_org_card_without_a_parent_has_no_parent_line():
+    _card, output = round_trip({"full_name": "Mairie de Brigny", "kind": "org"})
+    assert "X-LS-PARENT-ORG" not in output
+
+
+def test_the_units_after_the_name_of_an_org_are_its_department():
+    """RFC 6350: the units after the organization name are its units."""
+    (card,), _errors = parse_vcf(
+        _card("KIND:org", "ORG:Brigny;Direction culture;Médiathèque")
+    )
+    assert card["full_name"] == "Brigny"
+    assert card["company"] == ""
+    assert card["department"] == "Direction culture, Médiathèque"
 
 
 def test_an_org_card_without_fn_takes_its_name_from_org():
@@ -169,17 +188,38 @@ def test_an_org_card_without_fn_takes_its_name_from_org():
     )
     (card,), _errors = parse_vcf(vcard)
     assert card["full_name"] == "Médiathèque de Brigny"
-    assert card["company"] == "Mairie de Brigny"
+    assert card["company"] == ""
+    assert card["department"] == "Mairie de Brigny"
 
 
 def test_an_org_card_whose_org_does_not_start_with_fn_reads_org_as_parent():
-    """RFC 6350 shows a structure whose ORG is its full path."""
+    """RFC 6350 shows an organization whose ORG is its full path."""
     (card,), _errors = parse_vcf(
         _card("KIND:org", "ORG:Mairie de Brigny;Direction culture;Médiathèque")
     )
     assert card["full_name"] == "Brigny"
     assert card["company"] == "Mairie de Brigny"
     assert card["department"] == "Direction culture, Médiathèque"
+
+
+def test_the_parent_lines_replace_the_units_of_org():
+    (card,), _errors = parse_vcf(
+        _card("KIND:org", "ORG:Brigny;Culture", "X-LS-PARENT-ORG:Mairie\\, Brigny")
+    )
+    assert card["company"] == "Mairie, Brigny"
+    assert card["department"] == ""
+
+
+def test_the_parent_lines_of_a_person_card_are_kept_as_they_are():
+    card, output = round_trip(
+        {
+            "full_name": "Hélène Durand",
+            "company": "Brigny",
+            "vcard_extra": {"X-LS-PARENT-ORG": ["X-LS-PARENT-ORG:Mairie"]},
+        }
+    )
+    assert "\r\nX-LS-PARENT-ORG:Mairie\r\n" in output
+    assert card["company"] == "Brigny"
 
 
 def test_a_person_card_reads_org_as_company_and_department():

@@ -258,12 +258,16 @@ properties (a second `ORG`, `NOTE`...). See `core/services/vcf_service.py`
 for the mapping.
 
 The `ORG` of an organization holds only its name. Apple devices show the
-first `ORG` unit as the title of a company card. The card does not contain
-the parent of the organization. The server keeps the parent.
+first `ORG` unit as the title of a company card. The parent of the
+organization is on lines of their own: `X-LS-PARENT-ORG` holds the company,
+and `X-LS-PARENT-DEPARTMENT` holds the department. Each one has its own line,
+because an iPhone keeps only the text before the first `;` of a property
+that it does not know. The devices do not show these lines, but they send
+them back. A `.vcf` export and import keeps the parent too.
 
-When a device sends a card back with a `PUT`, the server compares it with
-the card that it served. The server changes only the fields that are
-different. Thus a device edit does not remove the parent.
+When `ORG` starts with the name of the organization, the units after the
+name are units of the organization (RFC 6350). The import reads them as
+the department.
 
 A card is served without the characters that XML 1.0 does not allow, such
 as a vertical tab. The stored data keeps these characters.

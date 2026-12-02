@@ -788,7 +788,9 @@ def test_a_new_card_format_version_changes_etags_and_forces_a_resync(
     url = f"{PERSONAL}{contact.id}.vcf"
     etag = get(auth, url)["ETag"]
     _first, token = sync(auth, PERSONAL)
-    monkeypatch.setattr(vcf_service, "CARD_FORMAT_VERSION", 2)
+    monkeypatch.setattr(
+        vcf_service, "CARD_FORMAT_VERSION", vcf_service.CARD_FORMAT_VERSION + 1
+    )
 
     assert get(auth, url)["ETag"] != etag
     response, _ = sync(auth, PERSONAL, token)
@@ -1243,8 +1245,8 @@ def test_put_changes_only_what_the_client_changed(auth, user):
     assert contact.photo == "data:image/png;base64,iVBORw0KGgo="
 
 
-def test_a_device_edit_keeps_the_parent_of_a_structure(auth, user):
-    """The parent is not in the card, so a device cannot change it."""
+def test_a_device_edit_keeps_the_parent_of_an_organization(auth, user):
+    """The device sends the parent lines back as they are."""
     contact = factories.ContactFactory(
         owner=user,
         kind="org",
@@ -1255,6 +1257,8 @@ def test_a_device_edit_keeps_the_parent_of_a_structure(auth, user):
     url = f"{PERSONAL}{contact.id}.vcf"
     body = get(auth, url).content.decode()
     assert "\r\nORG:Médiathèque de Brigny\r\n" in body
+    assert "\r\nX-LS-PARENT-ORG:Mairie de Brigny\r\n" in body
+    assert "\r\nX-LS-PARENT-DEPARTMENT:Direction culture\r\n" in body
     # DAVx5 sends the card back without N, and with FN made from ORG.
     body = body.replace("N:;;;;\r\n", "").replace("END:VCARD", "NOTE:open\r\nEND:VCARD")
     assert put(auth, url, body).status_code == 204
