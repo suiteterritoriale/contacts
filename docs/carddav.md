@@ -257,6 +257,12 @@ of one-column
 properties (a second `ORG`, `NOTE`...). See `core/services/vcf_service.py`
 for the mapping.
 
+The `ORG` of a structure holds only its name, because Apple devices show
+the first `ORG` unit as the title of a company card. The parent of the
+structure stays on the server. A device sends the card back without it,
+and the server keeps it, because a `PUT` changes only the fields that
+differ from the served card.
+
 A card is served without the characters that XML 1.0 does not allow, such
 as a vertical tab. The stored data keeps these characters.
 
