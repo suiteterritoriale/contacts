@@ -490,6 +490,46 @@ def test_google_system_groups_are_not_imported_as_labels(user):
     assert contact.favorited_by.filter(pk=user.pk).exists()
 
 
+def test_csv_google_cell_with_several_values_gives_several_entries():
+    (card,), errors = parse_csv(
+        "First Name,E-mail 1 - Label,E-mail 1 - Value,E-mail 2 - Label,"
+        "E-mail 2 - Value,Phone 1 - Label,Phone 1 - Value,"
+        "Website 1 - Label,Website 1 - Value\n"
+        "Ada,* Home,ada@example.org,Other,ada@perso.example ::: ada@old.example,"
+        "Mobile,+33 6 39 98 56 78 ::: +33 6 00 00 00 00,"
+        "Profile,https://a.example ::: https://b.example\n"
+    )
+    assert errors == 0
+    assert card["emails"] == [
+        {"type": "home", "value": "ada@example.org"},
+        {"type": "other", "value": "ada@perso.example"},
+        {"type": "other", "value": "ada@old.example"},
+    ]
+    assert card["phones"] == [
+        {"type": "cell", "value": "+33 6 39 98 56 78"},
+        {"type": "cell", "value": "+33 6 00 00 00 00"},
+    ]
+    assert [url["value"] for url in card["urls"]] == [
+        "https://a.example",
+        "https://b.example",
+    ]
+
+
+def test_csv_import_keeps_a_google_contact_with_two_emails_in_one_cell(user):
+    import_contacts(
+        user,
+        "csv",
+        b"First Name,Last Name,E-mail 1 - Label,E-mail 1 - Value\n"
+        b"Ludo,Dubo,Other,ludo@example.org ::: ludo@example.com\n",
+    )
+
+    contact = models.Contact.objects.get(owner=user)
+    assert [email["value"] for email in contact.emails] == [
+        "ludo@example.org",
+        "ludo@example.com",
+    ]
+
+
 OUTLOOK_CSV = (
     "Title,First Name,Last Name,Suffix,Company,Department,Job Title,"
     "Business Street,Business City,Business Postal Code,Business Country/Region,"

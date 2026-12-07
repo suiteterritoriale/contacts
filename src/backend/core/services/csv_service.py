@@ -472,14 +472,22 @@ def _address_text(entry):
 
 
 def _typed_lists(entries):
-    """The emails/phones/addresses/urls lists of one row, in slot order."""
+    """The emails/phones/addresses/urls lists of one row, in slot order.
+
+    Google puts the values of one label in one cell, separated by " ::: "
+    ("a@x.org ::: b@y.org"). Each value becomes an entry with the type of
+    the cell. An address is one value: it can contain any text.
+    """
     lists = {field: [] for field in TYPED_KINDS.values()}
     for (kind, _slot), entry in sorted(entries.items(), key=lambda item: item[0][1]):
-        value = _address_text(entry) if kind == "address" else entry.get("value")
-        if value:
-            lists[TYPED_KINDS[kind]].append(
-                {"type": entry.get("type", _DEFAULT_TYPES[kind]), "value": value}
-            )
+        if kind == "address":
+            values = [_address_text(entry)]
+        else:
+            values = [part.strip() for part in entry.get("value", "").split(":::")]
+        entry_type = entry.get("type", _DEFAULT_TYPES[kind])
+        lists[TYPED_KINDS[kind]] += [
+            {"type": entry_type, "value": value} for value in values if value
+        ]
     return lists
 
 
