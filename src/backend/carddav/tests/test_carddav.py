@@ -788,7 +788,9 @@ def test_a_new_card_format_version_changes_etags_and_forces_a_resync(
     url = f"{PERSONAL}{contact.id}.vcf"
     etag = get(auth, url)["ETag"]
     _first, token = sync(auth, PERSONAL)
-    monkeypatch.setattr(vcf_service, "CARD_FORMAT_VERSION", 2)
+    monkeypatch.setattr(
+        vcf_service, "CARD_FORMAT_VERSION", vcf_service.CARD_FORMAT_VERSION + 1
+    )
 
     assert get(auth, url)["ETag"] != etag
     response, _ = sync(auth, PERSONAL, token)
@@ -863,14 +865,15 @@ def test_sync_token_is_not_bumped_by_a_colleagues_contacts(auth, user):
 def test_malformed_sync_tokens_are_refused_not_crashed(auth, user):
     """A client-supplied number reaches a bigint column; bound it."""
     factories.ContactFactory(owner=user)
+    prefix = f"urn:contacts:sync:{vcf_service.CARD_FORMAT_VERSION}.en"
     organization = user.organization_id
     for token in (
         "urn:contacts:sync:",
-        f"urn:contacts:sync:1.en:{organization}:",
-        f"urn:contacts:sync:1.en:{organization}:not-a-number",
-        f"urn:contacts:sync:1.en:{organization}:{2**70}",
-        f"urn:contacts:sync:1.en:{organization}:-1",
-        f"urn:contacts:sync:1.en:{organization}:1757900000.123",
+        f"{prefix}:{organization}:",
+        f"{prefix}:{organization}:not-a-number",
+        f"{prefix}:{organization}:{2**70}",
+        f"{prefix}:{organization}:-1",
+        f"{prefix}:{organization}:1757900000.123",
     ):
         response, _ = sync(auth, PERSONAL, token)
         assert response.status_code == 403, token
@@ -1241,6 +1244,71 @@ def test_put_changes_only_what_the_client_changed(auth, user):
     assert contact.notes == "called back"
     assert list(contact.labels.all()) == [label]
     assert contact.photo == "data:image/png;base64,iVBORw0KGgo="
+
+
+def test_a_device_edit_keeps_the_parent_of_an_organization(auth, user):
+    """The device sends the parent lines back as they are."""
+    contact = factories.ContactFactory(
+        owner=user,
+        kind="org",
+        full_name="Médiathèque de Brigny",
+        company="Mairie de Brigny",
+        department="Direction culture",
+    )
+    url = f"{PERSONAL}{contact.id}.vcf"
+    body = get(auth, url).content.decode()
+    assert "\r\nORG:Médiathèque de Brigny\r\n" in body
+    assert "\r\nX-LS-PARENT-ORG:Mairie de Brigny\r\n" in body
+    assert "\r\nX-LS-PARENT-DEPARTMENT:Direction culture\r\n" in body
+    # DAVx5 sends the card back without N, and with FN made from ORG.
+    body = body.replace("N:;;;;\r\n", "").replace("END:VCARD", "NOTE:open\r\nEND:VCARD")
+    assert put(auth, url, body).status_code == 204
+
+    contact.refresh_from_db()
+    assert contact.notes == "open"
+    assert contact.full_name == "Médiathèque de Brigny"
+    assert contact.company == "Mairie de Brigny"
+    assert contact.department == "Direction culture"
+
+
+def test_a_device_that_drops_the_parent_lines_keeps_the_parent(auth, user):
+    contact = factories.ContactFactory(
+        owner=user,
+        kind="org",
+        full_name="Médiathèque de Brigny",
+        company="Mairie de Brigny",
+        department="Direction culture",
+    )
+    url = f"{PERSONAL}{contact.id}.vcf"
+    lines = get(auth, url).content.decode().split("\r\n")
+    body = "\r\n".join(line for line in lines if not line.startswith("X-LS-"))
+    body = body.replace("END:VCARD", "NOTE:open\r\nEND:VCARD")
+    assert put(auth, url, body).status_code == 204
+
+    contact.refresh_from_db()
+    assert contact.notes == "open"
+    assert contact.company == "Mairie de Brigny"
+    assert contact.department == "Direction culture"
+
+
+def test_an_empty_parent_line_clears_the_parent(auth, user):
+    contact = factories.ContactFactory(
+        owner=user,
+        kind="org",
+        full_name="Médiathèque de Brigny",
+        company="Mairie de Brigny",
+        department="Direction culture",
+    )
+    url = f"{PERSONAL}{contact.id}.vcf"
+    body = get(auth, url).content.decode()
+    body = body.replace(
+        "X-LS-PARENT-DEPARTMENT:Direction culture", "X-LS-PARENT-DEPARTMENT:"
+    )
+    assert put(auth, url, body).status_code == 204
+
+    contact.refresh_from_db()
+    assert contact.company == "Mairie de Brigny"
+    assert contact.department == ""
 
 
 def test_web_photo_is_served_inline(auth, user):
