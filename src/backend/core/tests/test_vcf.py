@@ -58,7 +58,7 @@ def counters(result):
     return {
         key: value
         for key, value in result.items()
-        if key not in ("error_details", "groups", "ignored_columns")
+        if key not in ("error_details", "groups", "skipped_names", "ignored_columns")
     }
 
 
@@ -202,7 +202,13 @@ def test_import_rejects_a_card_with_a_value_that_the_api_refuses(line, reason, v
 
     assert counters(result) == {"imported": 0, "skipped": 0, "errors": 1, "total": 1}
     assert result["error_details"] == [
-        {"entry": 1, "name": "Jean Dupont", "reason": reason, "value": value}
+        {
+            "entry": 1,
+            "line": None,
+            "name": "Jean Dupont",
+            "reason": reason,
+            "value": value,
+        }
     ]
     assert not models.Contact.objects.filter(owner=user).exists()
 

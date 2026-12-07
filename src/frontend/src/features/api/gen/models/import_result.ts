@@ -16,6 +16,8 @@ export interface ImportResult {
   /** Groups imported from group cards. */
   groups: number;
   error_details: ImportErrorDetail[];
+  /** Names of the skipped cards, as the file gives them (at most 20). */
+  skipped_names: string[];
   /** Header names of the CSV columns that have data but are not read. */
   ignored_columns: string[];
 }

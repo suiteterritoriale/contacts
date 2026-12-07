@@ -709,6 +709,7 @@ def test_csv_import_rejects_a_card_with_a_phone_that_is_too_long(user):
     assert result["error_details"] == [
         {
             "entry": 1,
+            "line": 2,
             "name": "Jean Dupont",
             "reason": "invalid_phone",
             "value": long_phone,
@@ -868,7 +869,7 @@ def test_import_task_reports_a_file_without_a_known_column(client, user):
 
     assert status["status"] == "FAILURE"
     assert status["result"]["error_details"] == [
-        {"entry": None, "name": "", "reason": "no_known_column"}
+        {"entry": None, "line": None, "name": "", "reason": "no_known_column"}
     ]
 
 
@@ -877,6 +878,27 @@ def test_import_result_names_the_unread_columns(user):
 
     assert result["imported"] == 1
     assert result["ignored_columns"] == ["Birthday"]
+
+
+def test_import_result_gives_the_line_of_a_rejected_row(user):
+    """The line counts the header and the line breaks inside a cell."""
+    result = import_contacts(
+        user,
+        "csv",
+        b'nom,email,notes\nAda,ada@example.org,"two\nlines"\n,,no name\n',
+    )
+
+    assert [(d["entry"], d["line"]) for d in result["error_details"]] == [(2, 4)]
+
+
+def test_import_result_names_the_skipped_contacts(user):
+    data = b"nom,email\nAda Lovelace,ada@example.org\nAlan Turing,alan@example.org\n"
+    import_contacts(user, "csv", data)
+
+    result = import_contacts(user, "csv", data)
+
+    assert result["skipped"] == 2
+    assert result["skipped_names"] == ["Ada Lovelace", "Alan Turing"]
 
 
 def test_import_task_does_not_carry_the_file(client, user, monkeypatch):

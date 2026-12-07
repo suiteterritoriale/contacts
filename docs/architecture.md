@@ -122,6 +122,8 @@ The REST paths on this page are relative to `/api/v1.0/`.
   of the task gives the reason. A CSV file with no known column fails
   with the reason `no_known_column`. The result names the CSV columns
   that have data but that the import does not read (`ignored_columns`).
+  It names the skipped cards (`skipped_names`, at most 20). For a rejected
+  CSV row, it gives the line of the file where the row starts (`line`).
   vCard `CATEGORIES` become labels, except the
   system groups of a Google Contacts export (`myContacts` is dropped,
   `starred` makes a favorite; same for the CSV `Labels` column), and group

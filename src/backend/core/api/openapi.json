@@ -2755,6 +2755,11 @@
                         "nullable": true,
                         "description": "1-based position; null for the whole file."
                     },
+                    "line": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "Line of a CSV file where the row starts, counted from 1, header included; null for a vCard file and for the whole file."
+                    },
                     "name": {
                         "type": "string"
                     },
@@ -2767,6 +2772,7 @@
                 },
                 "required": [
                     "entry",
+                    "line",
                     "name",
                     "reason"
                 ]
@@ -2797,6 +2803,13 @@
                             "$ref": "#/components/schemas/ImportErrorDetail"
                         }
                     },
+                    "skipped_names": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Names of the skipped cards, as the file gives them (at most 20)."
+                    },
                     "ignored_columns": {
                         "type": "array",
                         "items": {
@@ -2812,6 +2825,7 @@
                     "ignored_columns",
                     "imported",
                     "skipped",
+                    "skipped_names",
                     "total"
                 ]
             },
