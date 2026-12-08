@@ -1194,15 +1194,110 @@ $radius: 4px;
 
   &__help {
     font-size: var(--c--globals--font--sizes--sm);
-    color: $text-muted;
 
     summary {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--c--globals--spacings--3xs);
+      border-radius: $radius;
+      color: $brand;
+      font-weight: 500;
       cursor: pointer;
-      color: $text;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      &::before {
+        content: "›";
+        display: inline-block;
+        width: 1em;
+        font-size: 1.25em;
+        line-height: 1;
+        text-align: center;
+        transition: transform 0.15s;
+      }
+
+      &:hover {
+        text-decoration: underline;
+      }
+
+      &:focus:not(:focus-visible) {
+        outline: none;
+      }
     }
 
-    p {
-      margin-top: var(--c--globals--spacings--xs);
+    &[open] summary::before {
+      transform: rotate(90deg);
+    }
+  }
+
+  &__help-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--c--globals--spacings--xs);
+    margin-top: var(--c--globals--spacings--xs);
+    padding: var(--c--globals--spacings--sm);
+    border-radius: $radius;
+    background: $surface-muted;
+
+    ul {
+      margin: 0;
+      padding-left: var(--c--globals--spacings--md);
+      color: $text-muted;
+    }
+  }
+
+  &__example {
+    overflow-x: auto;
+
+    table {
+      border-collapse: collapse;
+      font-size: var(--c--globals--font--sizes--xs);
+      white-space: nowrap;
+    }
+
+    th,
+    td {
+      padding: var(--c--globals--spacings--3xs) var(--c--globals--spacings--xs);
+      border: 1px solid $border;
+      text-align: left;
+    }
+
+    th {
+      background: $surface;
+      font-weight: 600;
+    }
+  }
+
+  &__columns {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--c--globals--spacings--2xs) var(--c--globals--spacings--sm);
+    margin: 0;
+
+    div {
+      display: contents;
+    }
+
+    dt {
+      font-weight: 600;
+    }
+
+    dd {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--c--globals--spacings--3xs);
+      margin: 0;
+    }
+
+    code {
+      padding: 0 var(--c--globals--spacings--3xs);
+      border: 1px solid $border;
+      border-radius: 4px;
+      background: $surface;
+      font-family: inherit;
     }
   }
 

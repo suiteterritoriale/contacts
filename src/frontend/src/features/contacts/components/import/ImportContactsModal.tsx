@@ -22,6 +22,7 @@ import type { ScopeEnum } from "@/features/api/gen/models";
 import { useAuth } from "@/features/auth/Auth";
 import { useImportContacts } from "../../hooks/useContactsQueries";
 import type { ImportTaskStatus } from "../../types";
+import { CsvHelp } from "./CsvHelp";
 import { FileDropZone } from "./FileDropZone";
 import { ImportResult } from "./ImportResult";
 
@@ -136,10 +137,7 @@ export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProp
               </RadioGroup>
             )}
 
-            <details className="import-modal__help">
-              <summary>{t("contacts.import.csvHelpTitle")}</summary>
-              <p>{t("contacts.import.csvHint")}</p>
-            </details>
+            <CsvHelp />
           </>
         )}
       </div>
