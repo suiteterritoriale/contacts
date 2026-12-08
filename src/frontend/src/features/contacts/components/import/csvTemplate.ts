@@ -12,7 +12,7 @@ const quote = (cell: string, separator: CsvSeparator) =>
   /["\r\n]/.test(cell) || cell.includes(separator) ? `"${cell.replaceAll('"', '""')}"` : cell;
 
 export const buildCsv = (rows: string[][], separator: CsvSeparator) =>
-  "﻿" +
+  "\uFEFF" +
   rows.map((row) => row.map((cell) => quote(cell, separator)).join(separator)).join("\r\n") +
   "\r\n";
 

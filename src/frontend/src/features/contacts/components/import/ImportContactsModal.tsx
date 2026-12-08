@@ -21,7 +21,6 @@ import { errorToString } from "@/features/api/APIError";
 import type { ScopeEnum } from "@/features/api/gen/models";
 import { useAuth } from "@/features/auth/Auth";
 import { useImportContacts } from "../../hooks/useContactsQueries";
-import type { ImportTaskStatus } from "../../types";
 import { CsvHelp } from "./CsvHelp";
 import { FileDropZone } from "./FileDropZone";
 import { ImportResult } from "./ImportResult";
@@ -34,21 +33,20 @@ interface ImportContactsModalProps {
 export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProps) => {
   const { t } = useTranslation();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [result, setResult] = useState<ImportTaskStatus | null>(null);
   const [scope, setScope] = useState<ScopeEnum>("personal");
   const { user } = useAuth();
   const importContacts = useImportContacts();
 
+  const result = importContacts.data;
+
   const chooseFile = (file: File | null) => {
     setSelectedFile(file);
-    setResult(null);
     importContacts.reset();
   };
 
-  const handleImport = async () => {
+  const handleImport = () => {
     if (!selectedFile) return;
-    setResult(null);
-    setResult(await importContacts.mutateAsync({ file: selectedFile, scope }));
+    importContacts.mutate({ file: selectedFile, scope });
   };
 
   const handleClose = () => {
@@ -79,7 +77,7 @@ export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProp
       </Button>
       <Button
         color="brand"
-        onClick={() => void handleImport()}
+        onClick={handleImport}
         disabled={!selectedFile || importContacts.isPending || mustChooseAnotherFile}
         data-testid="import-confirm"
       >

@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { useRef, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@gouvfr-lasuite/ui-components";
@@ -22,17 +23,12 @@ export const FileDropZone = ({ file, onChoose }: FileDropZoneProps) => {
     onChoose(event.dataTransfer.files[0] ?? null);
   };
 
-  const className = [
-    "import-modal__drop",
-    dragOver && "import-modal__drop--over",
-    file && "import-modal__drop--chosen",
-  ]
-    .filter(Boolean)
-    .join(" ");
-
   return (
     <div
-      className={className}
+      className={clsx("import-modal__drop", {
+        "import-modal__drop--over": dragOver,
+        "import-modal__drop--chosen": file,
+      })}
       onDragOver={(event) => {
         event.preventDefault();
         setDragOver(true);
