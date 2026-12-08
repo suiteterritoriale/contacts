@@ -515,6 +515,16 @@ def test_csv_google_cell_with_several_values_gives_several_entries():
     ]
 
 
+def test_csv_url_with_bare_colons_stays_one_value():
+    (card,), errors = parse_csv(
+        "Nom,Site web\nAda,https://example.org/ords/f?p=100:1:::NO:::\n"
+    )
+    assert errors == 0
+    assert [url["value"] for url in card["urls"]] == [
+        "https://example.org/ords/f?p=100:1:::NO:::"
+    ]
+
+
 def test_csv_import_keeps_a_google_contact_with_two_emails_in_one_cell(user):
     import_contacts(
         user,
