@@ -317,37 +317,66 @@
             "title": "How do I prepare a CSV file?",
             "exportTitle": "An export from Google Contacts, Outlook or this app",
             "exportText": "There is nothing to do: import the file as it is.",
-            "sheetTitle": "A spreadsheet you make yourself (Excel, LibreOffice…)",
-            "steps": {
-              "header": "On the first row, write the name of each column.",
-              "rows": "Below it, write one contact per row. A cell can stay empty.",
-              "save": "Save the file in CSV format."
-            },
-            "header": {
-              "firstName": "First name",
-              "lastName": "Last name",
-              "email": "Email",
-              "phone": "Phone"
-            },
-            "sample": {
-              "first": {
-                "firstName": "Camille",
-                "lastName": "Martin",
-                "email": "camille@example.org",
-                "phone": "06 12 34 56 78"
-              },
-              "second": {
-                "firstName": "Louis",
-                "lastName": "Petit",
-                "email": "louis@example.org",
-                "phone": ""
-              }
-            },
-            "knownTitle": "Column names the import knows",
+            "sheetTitle": "A spreadsheet you make yourself",
+            "sheetText": "Start from our template. Open it in Excel or LibreOffice, write one contact per row, then save it in CSV format.",
+            "downloadTemplate": "Download the template",
+            "removeExamples": "Delete the two example rows, and the columns you do not need.",
+            "nameRequired": "Each contact needs a first name, a last name or a full name. Other cells can stay empty.",
+            "knownTitle": "You already have a spreadsheet?",
+            "knownText": "On its first row, give its columns one of these names:",
             "known": "First name, Last name, Full name, Form of address, Organization, Department, Job title, Email, Phone, Address, Website, Notes, Labels",
-            "nameRequired": "Each contact needs a first name, a last name or a full name.",
-            "moreValues": "For a second email, add an \"Email 2\" column. It is the same for Phone, Address and Website.",
-            "otherColumns": "Capital letters do not matter. French names work too. The import ignores other columns."
+            "otherColumns": "For a second email, add \"Email 2\"; it is the same for the other contact details. Capital letters do not matter, and French names work too. The import ignores other columns.",
+            "template": {
+              "filename": "contacts-template.csv",
+              "separator": ",",
+              "columns": {
+                "formOfAddress": "Form of address",
+                "firstName": "First name",
+                "lastName": "Last name",
+                "organization": "Organization",
+                "department": "Department",
+                "jobTitle": "Job title",
+                "email": "Email",
+                "email2": "Email 2",
+                "phone": "Phone",
+                "address": "Address",
+                "website": "Website",
+                "notes": "Notes",
+                "labels": "Labels"
+              },
+              "rows": {
+                "first": {
+                  "formOfAddress": "Ms",
+                  "firstName": "Camille",
+                  "lastName": "Example",
+                  "organization": "City of Brigny",
+                  "department": "Culture",
+                  "jobTitle": "Project officer",
+                  "email": "camille.example@brigny.example",
+                  "email2": "camille@home.example",
+                  "phone": "01 23 45 67 89",
+                  "address": "1 Town Hall Square, 12345 Brigny",
+                  "website": "https://brigny.example",
+                  "notes": "Example row, delete it",
+                  "labels": "Elected, Culture"
+                },
+                "second": {
+                  "formOfAddress": "Mr",
+                  "firstName": "Louis",
+                  "lastName": "Example",
+                  "organization": "",
+                  "department": "",
+                  "jobTitle": "",
+                  "email": "louis.example@home.example",
+                  "email2": "",
+                  "phone": "06 12 34 56 78",
+                  "address": "",
+                  "website": "",
+                  "notes": "Example row, delete it",
+                  "labels": ""
+                }
+              }
+            }
           },
           "inProgress": "Importing {{file}}…",
           "error": "The import failed. Please check the file and try again.",
@@ -746,37 +775,66 @@
             "title": "Comment préparer un fichier CSV ?",
             "exportTitle": "Un export de Google Contacts, d'Outlook ou de cette application",
             "exportText": "Il n'y a rien à faire : importez le fichier tel quel.",
-            "sheetTitle": "Un tableau que vous faites vous-même (Excel, LibreOffice…)",
-            "steps": {
-              "header": "Sur la première ligne, écrivez le nom de chaque colonne.",
-              "rows": "En dessous, écrivez un contact par ligne. Une case peut rester vide.",
-              "save": "Enregistrez le fichier au format CSV."
-            },
-            "header": {
-              "firstName": "Prénom",
-              "lastName": "Nom",
-              "email": "Email",
-              "phone": "Téléphone"
-            },
-            "sample": {
-              "first": {
-                "firstName": "Camille",
-                "lastName": "Martin",
-                "email": "camille@exemple.fr",
-                "phone": "06 12 34 56 78"
-              },
-              "second": {
-                "firstName": "Louis",
-                "lastName": "Petit",
-                "email": "louis@exemple.fr",
-                "phone": ""
-              }
-            },
-            "knownTitle": "Noms de colonnes reconnus",
+            "sheetTitle": "Un tableau que vous faites vous-même",
+            "sheetText": "Partez de notre modèle. Ouvrez-le dans Excel ou LibreOffice, écrivez un contact par ligne, puis enregistrez-le au format CSV.",
+            "downloadTemplate": "Télécharger le modèle",
+            "removeExamples": "Supprimez les deux lignes d'exemple, et les colonnes dont vous n'avez pas besoin.",
+            "nameRequired": "Chaque contact doit avoir un prénom, un nom ou un nom complet. Les autres cases peuvent rester vides.",
+            "knownTitle": "Vous avez déjà un tableau ?",
+            "knownText": "Donnez à ses colonnes un de ces noms, sur la première ligne :",
             "known": "Prénom, Nom, Nom complet, Civilité, Organisme, Service, Poste, Email, Téléphone, Adresse, Site web, Notes, Libellés",
-            "nameRequired": "Chaque contact doit avoir un prénom, un nom ou un nom complet.",
-            "moreValues": "Pour un deuxième email, ajoutez une colonne « Email 2 ». C'est pareil pour Téléphone, Adresse et Site web.",
-            "otherColumns": "Les majuscules et les accents ne comptent pas. Les autres colonnes ne sont pas importées."
+            "otherColumns": "Pour un deuxième email, ajoutez « Email 2 » ; c'est pareil pour les autres coordonnées. Les majuscules et les accents ne comptent pas. Les autres colonnes ne sont pas importées.",
+            "template": {
+              "filename": "modele-contacts.csv",
+              "separator": ";",
+              "columns": {
+                "formOfAddress": "Civilité",
+                "firstName": "Prénom",
+                "lastName": "Nom",
+                "organization": "Organisme",
+                "department": "Service",
+                "jobTitle": "Poste",
+                "email": "Email",
+                "email2": "Email 2",
+                "phone": "Téléphone",
+                "address": "Adresse",
+                "website": "Site web",
+                "notes": "Notes",
+                "labels": "Libellés"
+              },
+              "rows": {
+                "first": {
+                  "formOfAddress": "Mme",
+                  "firstName": "Camille",
+                  "lastName": "Exemple",
+                  "organization": "Mairie de Brigny",
+                  "department": "Service culture",
+                  "jobTitle": "Chargée de mission",
+                  "email": "camille.exemple@brigny.example",
+                  "email2": "camille@perso.example",
+                  "phone": "01 23 45 67 89",
+                  "address": "1 place de la Mairie, 12345 Brigny",
+                  "website": "https://brigny.example",
+                  "notes": "Ligne d'exemple, à supprimer",
+                  "labels": "Élus, Culture"
+                },
+                "second": {
+                  "formOfAddress": "M.",
+                  "firstName": "Louis",
+                  "lastName": "Exemple",
+                  "organization": "",
+                  "department": "",
+                  "jobTitle": "",
+                  "email": "louis.exemple@perso.example",
+                  "email2": "",
+                  "phone": "06 12 34 56 78",
+                  "address": "",
+                  "website": "",
+                  "notes": "Ligne d'exemple, à supprimer",
+                  "labels": ""
+                }
+              }
+            }
           },
           "inProgress": "Import de {{file}} en cours…",
           "error": "L'import a échoué. Vérifiez le fichier et réessayez.",
@@ -1175,37 +1233,66 @@
             "title": "Hoe maak ik een CSV-bestand klaar?",
             "exportTitle": "Een export uit Google Contacts, Outlook of deze app",
             "exportText": "U hoeft niets te doen: importeer het bestand zoals het is.",
-            "sheetTitle": "Een tabel die u zelf maakt (Excel, LibreOffice…)",
-            "steps": {
-              "header": "Schrijf op de eerste rij de naam van elke kolom, in het Engels of het Frans.",
-              "rows": "Schrijf daaronder één contact per rij. Een cel mag leeg blijven.",
-              "save": "Sla het bestand op in CSV-formaat."
-            },
-            "header": {
-              "firstName": "First name",
-              "lastName": "Last name",
-              "email": "Email",
-              "phone": "Phone"
-            },
-            "sample": {
-              "first": {
-                "firstName": "Sanne",
-                "lastName": "de Vries",
-                "email": "sanne@voorbeeld.nl",
-                "phone": "06 12345678"
-              },
-              "second": {
-                "firstName": "Daan",
-                "lastName": "Bakker",
-                "email": "daan@voorbeeld.nl",
-                "phone": ""
-              }
-            },
-            "knownTitle": "Kolomnamen die de import kent",
+            "sheetTitle": "Een tabel die u zelf maakt",
+            "sheetText": "Begin met ons sjabloon. Open het in Excel of LibreOffice, schrijf één contact per rij en sla het op in CSV-formaat.",
+            "downloadTemplate": "Sjabloon downloaden",
+            "removeExamples": "Verwijder de twee voorbeeldrijen en de kolommen die u niet nodig hebt.",
+            "nameRequired": "Elk contact heeft een voornaam, een achternaam of een volledige naam nodig. Andere cellen mogen leeg blijven.",
+            "knownTitle": "Hebt u al een tabel?",
+            "knownText": "Geef de kolommen op de eerste rij een van deze namen, in het Engels of het Frans:",
             "known": "First name, Last name, Full name, Form of address, Organization, Department, Job title, Email, Phone, Address, Website, Notes, Labels",
-            "nameRequired": "Elk contact heeft een First name, een Last name of een Full name nodig.",
-            "moreValues": "Voor een tweede e-mailadres voegt u een kolom \"Email 2\" toe. Hetzelfde geldt voor Phone, Address en Website.",
-            "otherColumns": "Hoofdletters maken niet uit. De import negeert andere kolommen."
+            "otherColumns": "Voor een tweede e-mailadres voegt u \"Email 2\" toe; hetzelfde geldt voor de andere contactgegevens. Hoofdletters maken niet uit. De import negeert andere kolommen.",
+            "template": {
+              "filename": "contacten-sjabloon.csv",
+              "separator": ";",
+              "columns": {
+                "formOfAddress": "Form of address",
+                "firstName": "First name",
+                "lastName": "Last name",
+                "organization": "Organization",
+                "department": "Department",
+                "jobTitle": "Job title",
+                "email": "Email",
+                "email2": "Email 2",
+                "phone": "Phone",
+                "address": "Address",
+                "website": "Website",
+                "notes": "Notes",
+                "labels": "Labels"
+              },
+              "rows": {
+                "first": {
+                  "formOfAddress": "Ms",
+                  "firstName": "Sanne",
+                  "lastName": "Voorbeeld",
+                  "organization": "Gemeente Brigny",
+                  "department": "Cultuur",
+                  "jobTitle": "Projectmedewerker",
+                  "email": "sanne.voorbeeld@brigny.example",
+                  "email2": "sanne@thuis.example",
+                  "phone": "020 123 4567",
+                  "address": "Raadhuisplein 1, 1234 AB Brigny",
+                  "website": "https://brigny.example",
+                  "notes": "Voorbeeldrij, verwijder deze",
+                  "labels": "Raad, Cultuur"
+                },
+                "second": {
+                  "formOfAddress": "Mr",
+                  "firstName": "Daan",
+                  "lastName": "Voorbeeld",
+                  "organization": "",
+                  "department": "",
+                  "jobTitle": "",
+                  "email": "daan.voorbeeld@thuis.example",
+                  "email2": "",
+                  "phone": "06 12345678",
+                  "address": "",
+                  "website": "",
+                  "notes": "Voorbeeldrij, verwijder deze",
+                  "labels": ""
+                }
+              }
+            }
           },
           "inProgress": "{{file}} wordt geïmporteerd…",
           "error": "Het importeren is mislukt. Controleer het bestand en probeer het opnieuw.",

@@ -1228,7 +1228,7 @@ $radius: 4px;
       }
     }
 
-    &[open] summary::before {
+    &[open] > summary::before {
       transform: rotate(90deg);
     }
   }
@@ -1273,35 +1273,12 @@ $radius: 4px;
     }
   }
 
-  &__sheet {
-    overflow-x: auto;
-
-    table {
-      border-collapse: collapse;
-      background: $surface;
-      font-size: var(--c--globals--font--sizes--xs);
-      white-space: nowrap;
-    }
-
-    th,
-    td {
-      min-width: 2em;
-      padding: var(--c--globals--spacings--3xs) var(--c--globals--spacings--xs);
-      border: 1px solid $border;
-      text-align: left;
-    }
-
-    th {
-      background: $surface-muted;
-      color: $text-muted;
-      font-weight: 400;
-      text-align: center;
-    }
-  }
-
-  &__sheet-header td {
-    background: var(--c--contextuals--background--semantic--brand--tertiary);
-    font-weight: 600;
+  &__known-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--c--globals--spacings--2xs);
+    margin-top: var(--c--globals--spacings--2xs);
+    color: $text-muted;
   }
 
   &__known {
