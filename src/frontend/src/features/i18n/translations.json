@@ -325,7 +325,7 @@
             "knownTitle": "You already have a spreadsheet?",
             "knownText": "On its first row, give its columns one of these names:",
             "known": "First name, Last name, Full name, Form of address, Organization, Department, Job title, Email, Phone, Address, Website, Notes, Labels",
-            "otherColumns": "For a second email, add \"Email 2\"; it is the same for the other contact details. For several labels, separate them with \";\". Capital letters do not matter, and French names work too. The import ignores other columns.",
+            "otherColumns": "For a second value, add a numbered column: \"Email 2\", \"Phone 2\", \"Address 2\"… For several labels, separate them with \";\". Capital letters do not matter, and French names work too. The import ignores other columns.",
             "template": {
               "filename": "contacts-template.csv",
               "separator": ",",
@@ -783,7 +783,7 @@
             "knownTitle": "Vous avez déjà un tableau ?",
             "knownText": "Donnez à ses colonnes un de ces noms, sur la première ligne :",
             "known": "Prénom, Nom, Nom complet, Civilité, Organisme, Service, Poste, Email, Téléphone, Adresse, Site web, Notes, Libellés",
-            "otherColumns": "Pour un deuxième email, ajoutez « Email 2 » ; c'est pareil pour les autres coordonnées. Pour plusieurs libellés, séparez-les par « ; ». Les majuscules et les accents ne comptent pas. Les autres colonnes ne sont pas importées.",
+            "otherColumns": "Pour une deuxième valeur, ajoutez une colonne numérotée : « Email 2 », « Téléphone 2 », « Adresse 2 »… Pour plusieurs libellés, séparez-les par « ; ». Les majuscules et les accents ne comptent pas. Les autres colonnes ne sont pas importées.",
             "template": {
               "filename": "modele-contacts.csv",
               "separator": ";",
@@ -1241,7 +1241,7 @@
             "knownTitle": "Hebt u al een tabel?",
             "knownText": "Geef de kolommen op de eerste rij een van deze namen, in het Engels of het Frans:",
             "known": "First name, Last name, Full name, Form of address, Organization, Department, Job title, Email, Phone, Address, Website, Notes, Labels",
-            "otherColumns": "Voor een tweede e-mailadres voegt u \"Email 2\" toe; hetzelfde geldt voor de andere contactgegevens. Scheid meerdere labels met \";\". Hoofdletters maken niet uit. De import negeert andere kolommen.",
+            "otherColumns": "Voor een tweede waarde voegt u een genummerde kolom toe: \"Email 2\", \"Phone 2\", \"Address 2\"… Scheid meerdere labels met \";\". Hoofdletters maken niet uit. De import negeert andere kolommen.",
             "template": {
               "filename": "contacten-sjabloon.csv",
               "separator": ";",
