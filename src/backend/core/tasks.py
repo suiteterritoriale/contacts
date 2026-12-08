@@ -388,8 +388,8 @@ def _contacts_with_uids(user, uids, scope):
 def _failure(error, reason="unreadable"):
     """Task result for a failed import.
 
-    The counts are zero. They do not show the contacts that the task saved
-    before the error.
+    The counts are placeholders. They do not show the contacts that the
+    task saved before the error.
     """
     return {
         "status": "FAILURE",
