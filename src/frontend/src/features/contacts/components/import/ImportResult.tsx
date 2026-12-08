@@ -60,7 +60,7 @@ export const ImportResult = ({ summary, scope }: ImportResultProps) => {
           </ul>
           {summary.errors > summary.error_details.length && (
             <p className="import-modal__hint">
-              {t("contacts.import.andOthers", {
+              {t("contacts.import.notImportedNotListed", {
                 count: summary.errors - summary.error_details.length,
               })}
             </p>
@@ -78,7 +78,7 @@ export const ImportResult = ({ summary, scope }: ImportResultProps) => {
           </ul>
           {summary.skipped > skippedNames.length && (
             <p className="import-modal__hint">
-              {t("contacts.import.andOthers", {
+              {t("contacts.import.alreadyPresentNotListed", {
                 count: summary.skipped - skippedNames.length,
               })}
             </p>
