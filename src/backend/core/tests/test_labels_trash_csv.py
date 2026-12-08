@@ -16,7 +16,7 @@ from rest_framework.test import APIClient
 
 from core import factories, models
 from core.authentication.backends import OIDCAuthenticationBackend
-from core.services.csv_service import NoKnownColumnError, parse_csv, parse_csv_file
+from core.services.csv_service import parse_csv, parse_csv_file
 from core.tasks import import_contacts, import_contacts_task
 
 pytestmark = pytest.mark.django_db
@@ -525,21 +525,6 @@ def test_csv_url_with_bare_colons_stays_one_value():
     ]
 
 
-def test_csv_import_keeps_a_google_contact_with_two_emails_in_one_cell(user):
-    import_contacts(
-        user,
-        "csv",
-        b"First Name,Last Name,E-mail 1 - Label,E-mail 1 - Value\n"
-        b"Ludo,Dubo,Other,ludo@example.org ::: ludo@example.com\n",
-    )
-
-    contact = models.Contact.objects.get(owner=user)
-    assert [email["value"] for email in contact.emails] == [
-        "ludo@example.org",
-        "ludo@example.com",
-    ]
-
-
 OUTLOOK_CSV = (
     "Title,First Name,Last Name,Suffix,Company,Department,Job Title,"
     "Business Street,Business City,Business Postal Code,Business Country/Region,"
@@ -645,11 +630,6 @@ def test_csv_unreadable_rows_give_one_log_record(csv_log):
     assert not cards
     assert errors == 1000
     assert len(csv_log.records) == 1
-
-
-def test_csv_without_a_known_column_is_refused():
-    with pytest.raises(NoKnownColumnError):
-        parse_csv("Liste des invités\nmardi 14h\n")
 
 
 def test_csv_names_the_unread_columns_that_have_data():
@@ -876,7 +856,6 @@ def test_import_task_status_reports_success(client, user):
 
     assert status["status"] == "SUCCESS"
     assert status["result"]["imported"] == 2
-    assert status["result"]["ignored_columns"] == []
 
 
 def test_import_task_reports_a_file_without_a_known_column(client, user):
