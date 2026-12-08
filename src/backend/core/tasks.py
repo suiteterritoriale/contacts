@@ -210,7 +210,7 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
     ``_import_groups``).
 
     Returns ``{imported, skipped, errors, total, groups, error_details,
-    skipped_names, ignored_columns}``. Parser exceptions propagate to the
+    skipped_names, ignored_columns, ignored_column_count}``. Parser exceptions propagate to the
     caller.
     """
     from core.services.csv_service import parse_csv_file  # noqa: PLC0415
@@ -285,6 +285,7 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
         "error_details": details,
         "skipped_names": skipped_names,
         "ignored_columns": ignored_columns[:MAX_IGNORED_COLUMNS],
+        "ignored_column_count": len(ignored_columns),
     }
     set_task_progress(100, {"message": "Import complete", **result})
     return result
@@ -404,6 +405,7 @@ def _failure(error, reason="unreadable"):
             ],
             "skipped_names": [],
             "ignored_columns": [],
+            "ignored_column_count": 0,
         },
         "error": error,
     }

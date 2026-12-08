@@ -892,6 +892,16 @@ def test_import_result_names_the_unread_columns(user):
 
     assert result["imported"] == 1
     assert result["ignored_columns"] == ["Birthday"]
+    assert result["ignored_column_count"] == 1
+
+
+def test_import_result_counts_the_unread_columns_past_the_list(user):
+    header = ",".join(["prenom"] + [f"Extra {index}" for index in range(25)])
+    row = ",".join(["Ada"] + ["x"] * 25)
+    result = import_contacts(user, "csv", f"{header}\n{row}\n".encode())
+
+    assert len(result["ignored_columns"]) == 20
+    assert result["ignored_column_count"] == 25
 
 
 def test_import_result_gives_the_line_of_a_rejected_row(user):

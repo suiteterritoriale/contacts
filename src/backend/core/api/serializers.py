@@ -742,6 +742,9 @@ class ImportResultSerializer(serializers.Serializer):  # pylint: disable=abstrac
             " (at most 20)."
         ),
     )
+    ignored_column_count = serializers.IntegerField(
+        help_text="Number of the CSV columns that have data but are not read."
+    )
 
 
 class TaskStatusSerializer(serializers.Serializer):  # pylint: disable=abstract-method

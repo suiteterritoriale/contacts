@@ -6,6 +6,7 @@
  */
 
 import { useState } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -17,13 +18,24 @@ import {
   RadioGroup,
   VariantType,
 } from "@gouvfr-lasuite/ui-components";
-import { errorToString } from "@/features/api/APIError";
+import { APIError, errorToString } from "@/features/api/APIError";
 import type { ScopeEnum } from "@/features/api/gen/models";
 import { useAuth } from "@/features/auth/Auth";
 import { useImportContacts } from "../../hooks/useContactsQueries";
 import { CsvHelp } from "./CsvHelp";
 import { FileDropZone } from "./FileDropZone";
 import { ImportResult } from "./ImportResult";
+
+const UPLOAD_ERROR_CODES = ["empty_file", "not_text", "no_vcard", "file_too_large"];
+
+/** The message for a refused upload, in the language of the user when the code is known. */
+const uploadErrorMessage = (error: Error, t: TFunction): string => {
+  const code: unknown = error instanceof APIError ? error.data?.errors?.[0]?.code : undefined;
+  if (typeof code === "string" && UPLOAD_ERROR_CODES.includes(code)) {
+    return t(`contacts.import.uploadErrors.${code}`);
+  }
+  return errorToString(error);
+};
 
 interface ImportContactsModalProps {
   isOpen: boolean;
@@ -107,8 +119,8 @@ export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProp
             <p>{t("contacts.import.description")}</p>
             <FileDropZone file={selectedFile} onChoose={chooseFile} />
 
-            {importContacts.isError && (
-              <Alert type={VariantType.ERROR}>{errorToString(importContacts.error as Error)}</Alert>
+            {importContacts.error && (
+              <Alert type={VariantType.ERROR}>{uploadErrorMessage(importContacts.error, t)}</Alert>
             )}
             {result?.status === "FAILURE" && (
               <Alert type={VariantType.ERROR} data-testid="import-failure">

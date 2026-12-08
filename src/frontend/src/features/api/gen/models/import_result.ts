@@ -20,4 +20,6 @@ export interface ImportResult {
   skipped_names: string[];
   /** Header names of the CSV columns that have data but are not read (at most 20). */
   ignored_columns: string[];
+  /** Number of the CSV columns that have data but are not read. */
+  ignored_column_count: number;
 }
