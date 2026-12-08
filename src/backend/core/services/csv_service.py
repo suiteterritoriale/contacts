@@ -19,8 +19,8 @@ UTF-8 with optional BOM)::
   export needs, each with an optional ``_type`` column (``work``,
   ``home``, ``cell``, ``other``..., French words accepted). Without one,
   emails, phones and addresses are ``work``.
-- ``labels``: label names separated by ``;`` inside the cell (or ``,``
-  when the file delimiter is ``;``).
+- ``labels``: label names separated by ``;`` inside the cell. In a file
+  separated by ``;``, a cell without ``;`` is split on ``,``.
 
 Unknown columns are ignored, and the import result names those with data.
 A file with no known column is refused. Common alternative headers are mapped:
@@ -506,7 +506,14 @@ def _label_names(cell, separator):
     the mark is dropped, the import decides what they stand for (see
     ``core.tasks.GOOGLE_SYSTEM_LABELS``).
     """
-    parts = cell.split(":::") if ":::" in cell else cell.split(separator)
+    if ":::" in cell:
+        parts = cell.split(":::")
+    elif ";" in cell:
+        # A spreadsheet app can save the file with another separator: the
+        # ";" of the cell stays the separator of its labels.
+        parts = cell.split(";")
+    else:
+        parts = cell.split(separator)
     names = (part.strip().removeprefix("*").strip() for part in parts)
     return [name for name in names if name]
 

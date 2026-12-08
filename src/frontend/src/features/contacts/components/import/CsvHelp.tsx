@@ -31,15 +31,11 @@ export const CsvHelp = () => {
 
   const downloadTemplate = () => {
     const separator = t(key("template.separator")) as CsvSeparator;
-    // Inside a cell, labels use the separator that is not the file's one.
-    const labelSeparator = separator === ";" ? ", " : "; ";
-    const cell = (row: string, column: string) => {
-      const value = t(key(`template.rows.${row}.${column}`));
-      return column === "labels" ? value.split(", ").join(labelSeparator) : value;
-    };
     const rows = [
       TEMPLATE_COLUMNS.map((column) => t(key(`template.columns.${column}`))),
-      ...TEMPLATE_ROWS.map((row) => TEMPLATE_COLUMNS.map((column) => cell(row, column))),
+      ...TEMPLATE_ROWS.map((row) =>
+        TEMPLATE_COLUMNS.map((column) => t(key(`template.rows.${row}.${column}`))),
+      ),
     ];
     downloadCsv(buildCsv(rows, separator), t(key("template.filename")));
   };

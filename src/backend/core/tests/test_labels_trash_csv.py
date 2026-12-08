@@ -252,6 +252,20 @@ def test_parse_csv_maps_french_headers():
     assert cards[1]["label_names"] == ["Élu", "Agent"]
 
 
+@pytest.mark.parametrize(
+    "data",
+    [
+        'prenom,nom,libelles\nAda,Lovelace,"Élus; Culture"\n',
+        'prenom;nom;libelles\nAda;Lovelace;"Élus; Culture"\n',
+        "prenom;nom;libelles\nAda;Lovelace;Élus, Culture\n",
+    ],
+)
+def test_parse_csv_splits_labels_whatever_the_file_separator(data):
+    (card,), errors = parse_csv(data)
+    assert errors == 0
+    assert card["label_names"] == ["Élus", "Culture"]
+
+
 @pytest.mark.parametrize("honorific", ["Mlle", "Melle", "Mademoiselle", "Miss", "Ms"])
 def test_parse_csv_reads_mademoiselle_and_ms_as_madame(honorific):
     (card,), errors = parse_csv(f"civilite,prenom,nom\n{honorific},Ada,Lovelace\n")

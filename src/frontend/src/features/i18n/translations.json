@@ -325,7 +325,7 @@
             "knownTitle": "You already have a spreadsheet?",
             "knownText": "On its first row, give its columns one of these names:",
             "known": "First name, Last name, Full name, Form of address, Organization, Department, Job title, Email, Phone, Address, Website, Notes, Labels",
-            "otherColumns": "For a second email, add \"Email 2\"; it is the same for the other contact details. Capital letters do not matter, and French names work too. The import ignores other columns.",
+            "otherColumns": "For a second email, add \"Email 2\"; it is the same for the other contact details. For several labels, separate them with \";\". Capital letters do not matter, and French names work too. The import ignores other columns.",
             "template": {
               "filename": "contacts-template.csv",
               "separator": ",",
@@ -358,7 +358,7 @@
                   "address": "1 Town Hall Square, 12345 Brigny",
                   "website": "https://brigny.example",
                   "notes": "Example row, delete it",
-                  "labels": "Elected, Culture"
+                  "labels": "Elected; Culture"
                 },
                 "second": {
                   "formOfAddress": "Mr",
@@ -783,7 +783,7 @@
             "knownTitle": "Vous avez déjà un tableau ?",
             "knownText": "Donnez à ses colonnes un de ces noms, sur la première ligne :",
             "known": "Prénom, Nom, Nom complet, Civilité, Organisme, Service, Poste, Email, Téléphone, Adresse, Site web, Notes, Libellés",
-            "otherColumns": "Pour un deuxième email, ajoutez « Email 2 » ; c'est pareil pour les autres coordonnées. Les majuscules et les accents ne comptent pas. Les autres colonnes ne sont pas importées.",
+            "otherColumns": "Pour un deuxième email, ajoutez « Email 2 » ; c'est pareil pour les autres coordonnées. Pour plusieurs libellés, séparez-les par « ; ». Les majuscules et les accents ne comptent pas. Les autres colonnes ne sont pas importées.",
             "template": {
               "filename": "modele-contacts.csv",
               "separator": ";",
@@ -816,7 +816,7 @@
                   "address": "1 place de la Mairie, 12345 Brigny",
                   "website": "https://brigny.example",
                   "notes": "Ligne d'exemple, à supprimer",
-                  "labels": "Élus, Culture"
+                  "labels": "Élus; Culture"
                 },
                 "second": {
                   "formOfAddress": "M.",
@@ -1241,7 +1241,7 @@
             "knownTitle": "Hebt u al een tabel?",
             "knownText": "Geef de kolommen op de eerste rij een van deze namen, in het Engels of het Frans:",
             "known": "First name, Last name, Full name, Form of address, Organization, Department, Job title, Email, Phone, Address, Website, Notes, Labels",
-            "otherColumns": "Voor een tweede e-mailadres voegt u \"Email 2\" toe; hetzelfde geldt voor de andere contactgegevens. Hoofdletters maken niet uit. De import negeert andere kolommen.",
+            "otherColumns": "Voor een tweede e-mailadres voegt u \"Email 2\" toe; hetzelfde geldt voor de andere contactgegevens. Scheid meerdere labels met \";\". Hoofdletters maken niet uit. De import negeert andere kolommen.",
             "template": {
               "filename": "contacten-sjabloon.csv",
               "separator": ";",
@@ -1274,7 +1274,7 @@
                   "address": "Raadhuisplein 1, 1234 AB Brigny",
                   "website": "https://brigny.example",
                   "notes": "Voorbeeldrij, verwijder deze",
-                  "labels": "Raad, Cultuur"
+                  "labels": "Raad; Cultuur"
                 },
                 "second": {
                   "formOfAddress": "Mr",
