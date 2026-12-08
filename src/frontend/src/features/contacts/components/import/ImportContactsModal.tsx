@@ -47,6 +47,7 @@ export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProp
 
   const handleImport = async () => {
     if (!selectedFile) return;
+    setResult(null);
     setResult(await importContacts.mutateAsync({ file: selectedFile, scope }));
   };
 
@@ -59,6 +60,8 @@ export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProp
   // A failed import has a result too, but its counts mean nothing.
   const summary = result?.status === "SUCCESS" ? result.result : undefined;
   const failureReason = result?.result?.error_details?.[0]?.reason;
+  // The same file fails again for this reason: the user must fix it first.
+  const mustChooseAnotherFile = failureReason === "no_known_column";
 
   const rightActions = summary ? (
     <>
@@ -77,7 +80,7 @@ export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProp
       <Button
         color="brand"
         onClick={() => void handleImport()}
-        disabled={!selectedFile || importContacts.isPending || result !== null}
+        disabled={!selectedFile || importContacts.isPending || mustChooseAnotherFile}
         data-testid="import-confirm"
       >
         {t("contacts.import.import")}
