@@ -1192,45 +1192,8 @@ $radius: 4px;
     gap: var(--c--globals--spacings--xs);
   }
 
-  &__help {
+  &__disclosure {
     font-size: var(--c--globals--font--sizes--sm);
-
-    summary {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--c--globals--spacings--3xs);
-      border-radius: $radius;
-      color: $brand;
-      font-weight: 500;
-      cursor: pointer;
-      list-style: none;
-
-      &::-webkit-details-marker {
-        display: none;
-      }
-
-      &::before {
-        content: "›";
-        display: inline-block;
-        width: 1em;
-        font-size: 1.25em;
-        line-height: 1;
-        text-align: center;
-        transition: transform 0.15s;
-      }
-
-      &:hover {
-        text-decoration: underline;
-      }
-
-      &:focus:not(:focus-visible) {
-        outline: none;
-      }
-    }
-
-    &[open] > summary::before {
-      transform: rotate(90deg);
-    }
   }
 
   &__help-body {

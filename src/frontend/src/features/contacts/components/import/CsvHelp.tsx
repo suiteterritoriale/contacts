@@ -6,6 +6,7 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@gouvfr-lasuite/ui-components";
 import { Download } from "@gouvfr-lasuite/ui-components/icons";
+import { Disclosure } from "./Disclosure";
 import { buildCsv, downloadCsv, type CsvSeparator } from "./csvTemplate";
 
 const TEMPLATE_COLUMNS = [
@@ -41,8 +42,7 @@ export const CsvHelp = () => {
   };
 
   return (
-    <details className="import-modal__help">
-      <summary>{t(key("title"))}</summary>
+    <Disclosure title={t(key("title"))}>
       <div className="import-modal__help-body">
         <section>
           <h3>{t(key("exportTitle"))}</h3>
@@ -70,8 +70,7 @@ export const CsvHelp = () => {
         </section>
 
         <section>
-          <details className="import-modal__help">
-            <summary>{t(key("knownTitle"))}</summary>
+          <Disclosure title={t(key("knownTitle"))}>
             <div className="import-modal__known-body">
               <p>{t(key("knownText"))}</p>
               <p className="import-modal__known">
@@ -83,9 +82,9 @@ export const CsvHelp = () => {
               </p>
               <p>{t(key("otherColumns"))}</p>
             </div>
-          </details>
+          </Disclosure>
         </section>
       </div>
-    </details>
+    </Disclosure>
   );
 };
