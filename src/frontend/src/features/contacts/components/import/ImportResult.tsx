@@ -46,7 +46,12 @@ export const ImportResult = ({ summary, scope }: ImportResultProps) => {
       {ignoredColumns.length > 0 && (
         <section className="import-modal__section" data-testid="import-ignored-columns">
           <h3>{t("contacts.import.ignoredColumnsTitle")}</h3>
-          <p>{t("contacts.import.ignoredColumns", { columns: ignoredColumns.join(", ") })}</p>
+          <p>{t("contacts.import.ignoredColumns")}</p>
+          <p className="import-modal__known">
+            {ignoredColumns.map((column, index) => (
+              <code key={`${column}-${index}`}>{column}</code>
+            ))}
+          </p>
           {summary.ignored_column_count > ignoredColumns.length && (
             <p className="import-modal__hint">
               {t("contacts.import.ignoredColumnsNotListed", {
