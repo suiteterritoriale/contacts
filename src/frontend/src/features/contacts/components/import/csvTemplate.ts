@@ -2,7 +2,8 @@
  * A CSV file to fill in a spreadsheet: a header row and example rows.
  *
  * The file starts with a byte order mark, so that Excel reads it as UTF-8.
- * Excel in French or Dutch expects a ";" separator, in English a ",".
+ * The French and Dutch templates use ";" as the separator. The English
+ * template uses ",".
  */
 
 export type CsvSeparator = "," | ";";

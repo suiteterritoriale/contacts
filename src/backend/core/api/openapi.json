@@ -2808,14 +2808,14 @@
                         "items": {
                             "type": "string"
                         },
-                        "description": "Names of the skipped cards, as the file gives them (at most 20)."
+                        "description": "Full names of the skipped contacts, after parsing (at most 20)."
                     },
                     "ignored_columns": {
                         "type": "array",
                         "items": {
                             "type": "string"
                         },
-                        "description": "Header names of the CSV columns that have data but are not read."
+                        "description": "Header names of the CSV columns that have data but are not read (at most 20)."
                     }
                 },
                 "required": [

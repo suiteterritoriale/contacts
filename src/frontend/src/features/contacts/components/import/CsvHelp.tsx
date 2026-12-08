@@ -1,6 +1,6 @@
 /**
- * Collapsed help on CSV files. An export from another contacts app needs
- * nothing; for a spreadsheet, the user starts from a template.
+ * Collapsed help on CSV import: a template to download and the column
+ * names that the import reads.
  */
 
 import { useTranslation } from "react-i18next";

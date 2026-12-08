@@ -1140,7 +1140,7 @@ $radius: 4px;
   display: flex;
   flex-direction: column;
   gap: var(--c--globals--spacings--sm);
-  // The steps keep one size: the window does not jump between them.
+  // Short steps take this height too. The window changes its height less.
   min-height: 280px;
 
   p {

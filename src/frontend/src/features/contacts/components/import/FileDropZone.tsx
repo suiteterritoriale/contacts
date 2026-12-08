@@ -10,7 +10,7 @@ interface FileDropZoneProps {
   onChoose: (file: File | null) => void;
 }
 
-/** A zone that takes a dropped file, or opens the file picker on a click. */
+/** A zone that takes a dropped file. Its button opens the file picker. */
 export const FileDropZone = ({ file, onChoose }: FileDropZoneProps) => {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);

@@ -733,11 +733,14 @@ class ImportResultSerializer(serializers.Serializer):  # pylint: disable=abstrac
     error_details = ImportErrorDetailSerializer(many=True)
     skipped_names = serializers.ListField(
         child=serializers.CharField(allow_blank=True),
-        help_text="Names of the skipped cards, as the file gives them (at most 20).",
+        help_text="Full names of the skipped contacts, after parsing (at most 20).",
     )
     ignored_columns = serializers.ListField(
         child=serializers.CharField(),
-        help_text="Header names of the CSV columns that have data but are not read.",
+        help_text=(
+            "Header names of the CSV columns that have data but are not read"
+            " (at most 20)."
+        ),
     )
 
 

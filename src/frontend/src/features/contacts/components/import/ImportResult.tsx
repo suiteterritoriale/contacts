@@ -1,6 +1,6 @@
 /**
- * The result of a finished import: a headline, then the contacts already
- * present, the entries not imported and the columns not read.
+ * The result of a finished import: a headline, then the columns not read,
+ * the entries not imported and the contacts already present.
  */
 
 import { useTranslation } from "react-i18next";
