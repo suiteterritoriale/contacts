@@ -314,38 +314,40 @@
           "intoOrganization": "My organization's address book",
           "intoOrganizationHint": "Everyone in your organization will see these contacts and groups. Labels and stars are not imported.",
           "csvHelp": {
-            "title": "Which columns for a CSV file?",
-            "asIs": "A CSV export from Google Contacts, Outlook or this app works as it is.",
-            "firstRow": "For another file, the first row gives the column names. For example:",
+            "title": "How do I prepare a CSV file?",
+            "exportTitle": "An export from Google Contacts, Outlook or this app",
+            "exportText": "There is nothing to do: import the file as it is.",
+            "sheetTitle": "A spreadsheet you make yourself (Excel, LibreOffice…)",
+            "steps": {
+              "header": "On the first row, write the name of each column.",
+              "rows": "Below it, write one contact per row. A cell can stay empty.",
+              "save": "Save the file in CSV format."
+            },
             "header": {
               "firstName": "First name",
               "lastName": "Last name",
               "email": "Email",
-              "phone": "Phone",
-              "organization": "Organization"
+              "phone": "Phone"
             },
             "sample": {
-              "firstName": "Camille",
-              "lastName": "Martin",
-              "email": "camille@example.org",
-              "phone": "01 23 45 67 89",
-              "organization": "City of Lyon"
+              "first": {
+                "firstName": "Camille",
+                "lastName": "Martin",
+                "email": "camille@example.org",
+                "phone": "06 12 34 56 78"
+              },
+              "second": {
+                "firstName": "Louis",
+                "lastName": "Petit",
+                "email": "louis@example.org",
+                "phone": ""
+              }
             },
-            "groups": {
-              "name": "Name",
-              "work": "Work",
-              "details": "Contact details",
-              "other": "Other"
-            },
-            "columns": {
-              "name": "first name, last name, full name",
-              "work": "organization, department, job title",
-              "details": "email, phone, address, website",
-              "other": "form of address, notes, labels"
-            },
-            "nameRequired": "Each row needs a name: a first name, a last name or a full name.",
-            "moreValues": "For more values, add email 2, email 3… To give a type, add email 1 type (work, home, mobile…).",
-            "otherColumns": "Column names can be in English or French, with or without accents. The import ignores other columns."
+            "knownTitle": "Column names the import knows",
+            "known": "First name, Last name, Full name, Form of address, Organization, Department, Job title, Email, Phone, Address, Website, Notes, Labels",
+            "nameRequired": "Each contact needs a first name, a last name or a full name.",
+            "moreValues": "For a second email, add an \"Email 2\" column. It is the same for Phone, Address and Website.",
+            "otherColumns": "Capital letters do not matter. French names work too. The import ignores other columns."
           },
           "inProgress": "Importing {{file}}…",
           "error": "The import failed. Please check the file and try again.",
@@ -741,38 +743,40 @@
           "intoOrganization": "Le carnet d'adresses de mon organisation",
           "intoOrganizationHint": "Toute votre organisation verra ces contacts et groupes. Les libellés et favoris ne sont pas importés.",
           "csvHelp": {
-            "title": "Quelles colonnes pour un fichier CSV ?",
-            "asIs": "Un export CSV de Google Contacts, d'Outlook ou de cette application fonctionne tel quel.",
-            "firstRow": "Pour un autre fichier, la première ligne donne le nom des colonnes. Par exemple :",
+            "title": "Comment préparer un fichier CSV ?",
+            "exportTitle": "Un export de Google Contacts, d'Outlook ou de cette application",
+            "exportText": "Il n'y a rien à faire : importez le fichier tel quel.",
+            "sheetTitle": "Un tableau que vous faites vous-même (Excel, LibreOffice…)",
+            "steps": {
+              "header": "Sur la première ligne, écrivez le nom de chaque colonne.",
+              "rows": "En dessous, écrivez un contact par ligne. Une case peut rester vide.",
+              "save": "Enregistrez le fichier au format CSV."
+            },
             "header": {
               "firstName": "Prénom",
               "lastName": "Nom",
               "email": "Email",
-              "phone": "Téléphone",
-              "organization": "Organisme"
+              "phone": "Téléphone"
             },
             "sample": {
-              "firstName": "Camille",
-              "lastName": "Martin",
-              "email": "camille@exemple.fr",
-              "phone": "01 23 45 67 89",
-              "organization": "Ville de Lyon"
+              "first": {
+                "firstName": "Camille",
+                "lastName": "Martin",
+                "email": "camille@exemple.fr",
+                "phone": "06 12 34 56 78"
+              },
+              "second": {
+                "firstName": "Louis",
+                "lastName": "Petit",
+                "email": "louis@exemple.fr",
+                "phone": ""
+              }
             },
-            "groups": {
-              "name": "Nom",
-              "work": "Travail",
-              "details": "Coordonnées",
-              "other": "Autres"
-            },
-            "columns": {
-              "name": "prénom, nom, nom complet",
-              "work": "organisme, service, poste",
-              "details": "email, téléphone, adresse, site web",
-              "other": "civilité, notes, libellés"
-            },
-            "nameRequired": "Chaque ligne doit avoir un nom : prénom, nom ou nom complet.",
-            "moreValues": "Pour plusieurs valeurs, ajoutez email 2, email 3… Pour donner un type, ajoutez email 1 type (travail, domicile, mobile…).",
-            "otherColumns": "Les noms de colonnes peuvent être en français ou en anglais, avec ou sans accents. L'import ignore les autres colonnes."
+            "knownTitle": "Noms de colonnes reconnus",
+            "known": "Prénom, Nom, Nom complet, Civilité, Organisme, Service, Poste, Email, Téléphone, Adresse, Site web, Notes, Libellés",
+            "nameRequired": "Chaque contact doit avoir un prénom, un nom ou un nom complet.",
+            "moreValues": "Pour un deuxième email, ajoutez une colonne « Email 2 ». C'est pareil pour Téléphone, Adresse et Site web.",
+            "otherColumns": "Les majuscules et les accents ne comptent pas. Les autres colonnes ne sont pas importées."
           },
           "inProgress": "Import de {{file}} en cours…",
           "error": "L'import a échoué. Vérifiez le fichier et réessayez.",
@@ -1168,38 +1172,40 @@
           "intoOrganization": "Het adresboek van mijn organisatie",
           "intoOrganizationHint": "Iedereen in uw organisatie ziet deze contacten en groepen. Labels en favorieten worden niet geïmporteerd.",
           "csvHelp": {
-            "title": "Welke kolommen voor een CSV-bestand?",
-            "asIs": "Een CSV-export uit Google Contacts, Outlook of deze app werkt zoals hij is.",
-            "firstRow": "Voor een ander bestand geeft de eerste rij de kolomnamen, in het Engels of het Frans. Bijvoorbeeld:",
+            "title": "Hoe maak ik een CSV-bestand klaar?",
+            "exportTitle": "Een export uit Google Contacts, Outlook of deze app",
+            "exportText": "U hoeft niets te doen: importeer het bestand zoals het is.",
+            "sheetTitle": "Een tabel die u zelf maakt (Excel, LibreOffice…)",
+            "steps": {
+              "header": "Schrijf op de eerste rij de naam van elke kolom, in het Engels of het Frans.",
+              "rows": "Schrijf daaronder één contact per rij. Een cel mag leeg blijven.",
+              "save": "Sla het bestand op in CSV-formaat."
+            },
             "header": {
               "firstName": "First name",
               "lastName": "Last name",
               "email": "Email",
-              "phone": "Phone",
-              "organization": "Organization"
+              "phone": "Phone"
             },
             "sample": {
-              "firstName": "Sanne",
-              "lastName": "de Vries",
-              "email": "sanne@voorbeeld.nl",
-              "phone": "020 123 4567",
-              "organization": "Gemeente Utrecht"
+              "first": {
+                "firstName": "Sanne",
+                "lastName": "de Vries",
+                "email": "sanne@voorbeeld.nl",
+                "phone": "06 12345678"
+              },
+              "second": {
+                "firstName": "Daan",
+                "lastName": "Bakker",
+                "email": "daan@voorbeeld.nl",
+                "phone": ""
+              }
             },
-            "groups": {
-              "name": "Naam",
-              "work": "Werk",
-              "details": "Contactgegevens",
-              "other": "Overig"
-            },
-            "columns": {
-              "name": "first name, last name, full name",
-              "work": "organization, department, job title",
-              "details": "email, phone, address, website",
-              "other": "form of address, notes, labels"
-            },
-            "nameRequired": "Elke rij heeft een naam nodig: first name, last name of full name.",
-            "moreValues": "Voor meer waarden voegt u email 2, email 3… toe. Voor een type voegt u email 1 type toe (work, home, mobile…).",
-            "otherColumns": "Kolomnamen mogen met of zonder hoofdletters en accenten. De import negeert andere kolommen."
+            "knownTitle": "Kolomnamen die de import kent",
+            "known": "First name, Last name, Full name, Form of address, Organization, Department, Job title, Email, Phone, Address, Website, Notes, Labels",
+            "nameRequired": "Elk contact heeft een First name, een Last name of een Full name nodig.",
+            "moreValues": "Voor een tweede e-mailadres voegt u een kolom \"Email 2\" toe. Hetzelfde geldt voor Phone, Address en Website.",
+            "otherColumns": "Hoofdletters maken niet uit. De import negeert andere kolommen."
           },
           "inProgress": "{{file}} wordt geïmporteerd…",
           "error": "Het importeren is mislukt. Controleer het bestand en probeer het opnieuw.",

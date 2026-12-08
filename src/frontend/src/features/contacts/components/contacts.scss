@@ -1236,66 +1236,83 @@ $radius: 4px;
   &__help-body {
     display: flex;
     flex-direction: column;
-    gap: var(--c--globals--spacings--xs);
+    gap: var(--c--globals--spacings--sm);
     margin-top: var(--c--globals--spacings--xs);
     padding: var(--c--globals--spacings--sm);
     border-radius: $radius;
     background: $surface-muted;
 
+    section {
+      display: flex;
+      flex-direction: column;
+      gap: var(--c--globals--spacings--2xs);
+    }
+
+    section + section {
+      padding-top: var(--c--globals--spacings--sm);
+      border-top: 1px solid $border;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: var(--c--globals--font--sizes--sm);
+      font-weight: 600;
+    }
+
+    ol,
     ul {
+      display: flex;
+      flex-direction: column;
+      gap: var(--c--globals--spacings--3xs);
       margin: 0;
       padding-left: var(--c--globals--spacings--md);
+    }
+
+    ul {
       color: $text-muted;
     }
   }
 
-  &__example {
+  &__sheet {
     overflow-x: auto;
 
     table {
       border-collapse: collapse;
+      background: $surface;
       font-size: var(--c--globals--font--sizes--xs);
       white-space: nowrap;
     }
 
     th,
     td {
+      min-width: 2em;
       padding: var(--c--globals--spacings--3xs) var(--c--globals--spacings--xs);
       border: 1px solid $border;
       text-align: left;
     }
 
     th {
-      background: $surface;
-      font-weight: 600;
+      background: $surface-muted;
+      color: $text-muted;
+      font-weight: 400;
+      text-align: center;
     }
   }
 
-  &__columns {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: var(--c--globals--spacings--2xs) var(--c--globals--spacings--sm);
-    margin: 0;
+  &__sheet-header td {
+    background: var(--c--contextuals--background--semantic--brand--tertiary);
+    font-weight: 600;
+  }
 
-    div {
-      display: contents;
-    }
-
-    dt {
-      font-weight: 600;
-    }
-
-    dd {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--c--globals--spacings--3xs);
-      margin: 0;
-    }
+  &__known {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--c--globals--spacings--3xs);
 
     code {
       padding: 0 var(--c--globals--spacings--3xs);
       border: 1px solid $border;
-      border-radius: 4px;
+      border-radius: $radius;
       background: $surface;
       font-family: inherit;
     }
