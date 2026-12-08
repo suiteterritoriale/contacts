@@ -25,6 +25,7 @@ const TEMPLATE_COLUMNS = [
   "labels",
 ];
 const TEMPLATE_ROWS = ["first", "second"];
+const KNOWN_RULES = ["numbered", "labels", "others"];
 
 export const CsvHelp = () => {
   const { t } = useTranslation();
@@ -80,7 +81,11 @@ export const CsvHelp = () => {
                     <code key={column}>{column}</code>
                   ))}
               </p>
-              <p>{t(key("otherColumns"))}</p>
+              <ul>
+                {KNOWN_RULES.map((rule) => (
+                  <li key={rule}>{t(key(`rules.${rule}`))}</li>
+                ))}
+              </ul>
             </div>
           </Disclosure>
         </section>
