@@ -3,6 +3,7 @@ import { useRef, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@gouvfr-lasuite/ui-components";
 import { Upload } from "@gouvfr-lasuite/ui-components/icons";
+import { useMaxImportSize } from "./useMaxImportSize";
 
 const ACCEPTED_FILES = ".vcf,.vcard,.csv,text/vcard,text/csv";
 
@@ -16,6 +17,7 @@ export const FileDropZone = ({ file, onChoose }: FileDropZoneProps) => {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
+  const maxSize = useMaxImportSize();
 
   const handleDrop = (event: DragEvent) => {
     event.preventDefault();
@@ -71,7 +73,9 @@ export const FileDropZone = ({ file, onChoose }: FileDropZoneProps) => {
           >
             {t("contacts.import.selectFile")}
           </Button>
-          <span className="import-modal__hint">{t("contacts.import.formats")}</span>
+          <span className="import-modal__hint">
+            {t("contacts.import.formats", { size: maxSize })}
+          </span>
         </>
       )}
     </div>

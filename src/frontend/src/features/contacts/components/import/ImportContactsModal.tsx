@@ -21,6 +21,7 @@ import {
 import { APIError, errorToString } from "@/features/api/APIError";
 import type { ScopeEnum } from "@/features/api/gen/models";
 import { useAuth } from "@/features/auth/Auth";
+import { useMaxImportSize } from "./useMaxImportSize";
 import { useImportContacts } from "../../hooks/useContactsQueries";
 import { CsvHelp } from "./CsvHelp";
 import { FileDropZone } from "./FileDropZone";
@@ -29,10 +30,10 @@ import { ImportResult } from "./ImportResult";
 const UPLOAD_ERROR_CODES = ["empty_file", "not_text", "no_vcard", "file_too_large"];
 
 /** The message for a refused upload, in the language of the user when the code is known. */
-const uploadErrorMessage = (error: Error, t: TFunction): string => {
+const uploadErrorMessage = (error: Error, t: TFunction, maxSize: string): string => {
   const code: unknown = error instanceof APIError ? error.data?.errors?.[0]?.code : undefined;
   if (typeof code === "string" && UPLOAD_ERROR_CODES.includes(code)) {
-    return t(`contacts.import.uploadErrors.${code}`);
+    return t(`contacts.import.uploadErrors.${code}`, { size: maxSize });
   }
   return errorToString(error);
 };
@@ -44,6 +45,7 @@ interface ImportContactsModalProps {
 
 export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProps) => {
   const { t } = useTranslation();
+  const maxSize = useMaxImportSize();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [scope, setScope] = useState<ScopeEnum>("personal");
   const { user } = useAuth();
@@ -120,7 +122,9 @@ export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProp
             <FileDropZone file={selectedFile} onChoose={chooseFile} />
 
             {importContacts.error && (
-              <Alert type={VariantType.ERROR}>{uploadErrorMessage(importContacts.error, t)}</Alert>
+              <Alert type={VariantType.ERROR}>
+                {uploadErrorMessage(importContacts.error, t, maxSize)}
+              </Alert>
             )}
             {result?.status === "FAILURE" && (
               <Alert type={VariantType.ERROR} data-testid="import-failure">
