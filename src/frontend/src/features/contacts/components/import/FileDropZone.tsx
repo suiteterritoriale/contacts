@@ -3,21 +3,21 @@ import { useRef, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@gouvfr-lasuite/ui-components";
 import { Upload } from "@gouvfr-lasuite/ui-components/icons";
-import { useMaxImportSize } from "./useMaxImportSize";
 
 const ACCEPTED_FILES = ".vcf,.vcard,.csv,text/vcard,text/csv";
 
 interface FileDropZoneProps {
   file: File | null;
+  /** The largest accepted file, as text: "10 MB". */
+  maxSize: string;
   onChoose: (file: File | null) => void;
 }
 
 /** A zone that takes a dropped file. Its button opens the file picker. */
-export const FileDropZone = ({ file, onChoose }: FileDropZoneProps) => {
+export const FileDropZone = ({ file, maxSize, onChoose }: FileDropZoneProps) => {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
-  const maxSize = useMaxImportSize();
 
   const handleDrop = (event: DragEvent) => {
     event.preventDefault();

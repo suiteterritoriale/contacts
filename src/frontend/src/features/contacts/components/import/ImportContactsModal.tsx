@@ -21,7 +21,7 @@ import {
 import { APIError, errorToString } from "@/features/api/APIError";
 import type { ScopeEnum } from "@/features/api/gen/models";
 import { useAuth } from "@/features/auth/Auth";
-import { useMaxImportSize } from "./useMaxImportSize";
+import { useConfig } from "@/features/config/ConfigProvider";
 import { useImportContacts } from "../../hooks/useContactsQueries";
 import { CsvHelp } from "./CsvHelp";
 import { FileDropZone } from "./FileDropZone";
@@ -44,8 +44,13 @@ interface ImportContactsModalProps {
 }
 
 export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProps) => {
-  const { t } = useTranslation();
-  const maxSize = useMaxImportSize();
+  const { t, i18n } = useTranslation();
+  const { config } = useConfig();
+  const maxSize = new Intl.NumberFormat(i18n.language, {
+    style: "unit",
+    unit: "megabyte",
+    maximumFractionDigits: 1,
+  }).format(config.IMPORT_MAX_FILE_SIZE / 2 ** 20);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [scope, setScope] = useState<ScopeEnum>("personal");
   const { user } = useAuth();
@@ -119,7 +124,7 @@ export const ImportContactsModal = ({ isOpen, onClose }: ImportContactsModalProp
         ) : (
           <>
             <p>{t("contacts.import.description")}</p>
-            <FileDropZone file={selectedFile} onChoose={chooseFile} />
+            <FileDropZone file={selectedFile} maxSize={maxSize} onChoose={chooseFile} />
 
             {importContacts.error && (
               <Alert type={VariantType.ERROR}>
