@@ -1,6 +1,7 @@
 """Unit tests for the Authentication Views."""
 
 from unittest import mock
+from urllib.parse import parse_qs, urlparse
 
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory
@@ -16,6 +17,28 @@ from core import factories
 from core.authentication.backends import OIDCAuthenticationBackend
 
 pytestmark = pytest.mark.django_db
+
+
+@override_settings(
+    OIDC_OP_AUTHORIZATION_ENDPOINT="https://idp.example/authorize",
+    OIDC_REDIRECT_ALLOWED_HOSTS=["testserver"],
+    LOGIN_REDIRECT_URL="/auth/success",
+    OIDC_AUTH_REQUEST_EXTRA_PARAMS={"acr_values": "eidas1"},
+)
+@pytest.mark.parametrize("silent", [False, True])
+def test_authentication_request_silent_param(client, silent):
+    """A silent login asks the IdP for prompt=none, keeping extra params."""
+    data = {"returnTo": "/contacts"}
+    if silent:
+        data["silent"] = "true"
+
+    response = client.get("/api/v1.0/authenticate/", data)
+
+    assert response.status_code == 302
+    params = parse_qs(urlparse(response["Location"]).query)
+    assert params.get("prompt") == (["none"] if silent else None)
+    assert params["acr_values"] == ["eidas1"]
+    assert bool(client.session.get("silent")) is silent
 
 
 @override_settings(

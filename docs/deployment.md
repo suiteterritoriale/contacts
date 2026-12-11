@@ -111,3 +111,12 @@ Contacts does not host the legal pages. A deployment sets their URLs.
 
 The legal links of the default file point to `#`. A production deployment
 must supply its own copy with the real URLs.
+
+## Silent login
+
+Set `FRONTEND_SILENT_LOGIN_ENABLED=True` to have the frontend try an OIDC
+`prompt=none` login before showing the login page. A visitor who still has an
+active session at the identity provider is signed in transparently; otherwise
+the identity provider returns immediately and the anonymous page is shown.
+The flag defaults to `False` and requires an identity provider that supports
+`prompt=none` (Keycloak and ProConnect do).

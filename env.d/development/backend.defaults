@@ -38,6 +38,8 @@ OIDC_OP_URL=http://localhost:8975/realms/contacts
 # Frontend
 FRONTEND_THEME=anct-light
 FRONTEND_LAGAUFRE_ENABLED=true
+# Try an OIDC prompt=none login before showing the login page.
+# FRONTEND_SILENT_LOGIN_ENABLED=True
 FRONTEND_MORE_LINK=https://lasuite.numerique.gouv.fr
 FRONTEND_FEEDBACK_BUTTON_SHOW=True
 FRONTEND_FEEDBACK_BUTTON_IDLE=False

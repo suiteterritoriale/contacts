@@ -2114,6 +2114,9 @@
                         "type": "string",
                         "nullable": true
                     },
+                    "FRONTEND_SILENT_LOGIN_ENABLED": {
+                        "type": "boolean"
+                    },
                     "FRONTEND_MESSAGES_COMPOSE_URL": {
                         "type": "string"
                     },
@@ -2158,6 +2161,7 @@
                     "FRONTEND_LAGAUFRE_WIDGET_PATH",
                     "FRONTEND_MESSAGES_COMPOSE_URL",
                     "FRONTEND_MORE_LINK",
+                    "FRONTEND_SILENT_LOGIN_ENABLED",
                     "FRONTEND_TERMS_OF_SERVICE_URL",
                     "FRONTEND_THEME",
                     "IMPORT_MAX_FILE_SIZE",

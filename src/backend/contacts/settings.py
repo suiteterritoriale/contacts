@@ -479,6 +479,10 @@ class Base(Configuration):
     FRONTEND_LAGAUFRE_WIDGET_API_URL = values.Value(
         None, environ_name="FRONTEND_LAGAUFRE_WIDGET_API_URL", environ_prefix=None
     )
+    # Try an OIDC prompt=none login before showing the login page.
+    FRONTEND_SILENT_LOGIN_ENABLED = values.BooleanValue(
+        default=False, environ_name="FRONTEND_SILENT_LOGIN_ENABLED", environ_prefix=None
+    )
 
     THEME_CUSTOMIZATION_FILE_PATH = values.Value(
         os.path.join(BASE_DIR, "contacts/configuration/theme/default.json"),
@@ -535,6 +539,7 @@ class Base(Configuration):
     OIDC_CREATE_USER = values.BooleanValue(
         default=True, environ_name="OIDC_CREATE_USER", environ_prefix=None
     )
+    OIDC_AUTHENTICATE_CLASS = "lasuite.oidc_login.views.OIDCAuthenticationRequestView"
     OIDC_CALLBACK_CLASS = "lasuite.oidc_login.views.OIDCAuthenticationCallbackView"
     OIDC_RP_SIGN_ALGO = values.Value(
         "RS256", environ_name="OIDC_RP_SIGN_ALGO", environ_prefix=None
