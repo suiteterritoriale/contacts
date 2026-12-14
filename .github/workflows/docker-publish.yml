@@ -80,8 +80,9 @@ jobs:
           context: ${{ inputs.context }}
           target: ${{ inputs.target }}
           platforms: linux/amd64
-          push: true
           provenance: false
+          # Docker media types keep the HEALTHCHECK. Podman drops it from an OCI image.
+          outputs: type=image,push=true,oci-mediatypes=false
           tags: ${{ steps.platform-tags.outputs.amd64 }}
           labels: ${{ steps.meta.outputs.labels }}
       - name: Build and push (arm64)
@@ -90,8 +91,9 @@ jobs:
           context: ${{ inputs.context }}
           target: ${{ inputs.target }}
           platforms: linux/arm64
-          push: true
           provenance: false
+          # Docker media types keep the HEALTHCHECK. Podman drops it from an OCI image.
+          outputs: type=image,push=true,oci-mediatypes=false
           tags: ${{ steps.platform-tags.outputs.arm64 }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
