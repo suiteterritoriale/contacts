@@ -84,6 +84,25 @@ def collect(user: models.User, address: str, *, name: str = "") -> models.Corres
     return correspondent
 
 
+def forget_own_address(user: models.User) -> None:
+    """Delete the correspondent of *user* for their own email address.
+
+    A user can get a new address that they collected before. Contacts does
+    not keep the user's own address. Does nothing for a stale user.
+    """
+    if find(user, user.email) is None:
+        return
+    try:
+        with user_transactions.serialize_for_user(user):
+            models.Correspondent.objects.filter(
+                user=user,
+                kind=models.CorrespondentKind.EMAIL,
+                value=models.normalize_email(user.email),
+            ).delete()
+    except PermissionDenied:
+        return
+
+
 def fill_name(correspondent: models.Correspondent, name: str) -> None:
     """Give *name* to *correspondent* when it has no name.
 

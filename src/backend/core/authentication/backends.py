@@ -21,6 +21,7 @@ from core.models import (
     DuplicateEmailError,
     Organization,
 )
+from core.services import correspondents
 from core.tasks import queue_reconciliation
 
 logger = logging.getLogger(__name__)
@@ -193,7 +194,8 @@ class OIDCAuthenticationBackend(LaSuiteOIDCAuthenticationBackend):
     def post_get_or_create_user(self, user, claims, is_new_user):
         """Warm the entitlements cache and resolve organization on login.
 
-        A new user also gets the predefined labels.
+        A new user also gets the predefined labels. The correspondent of the
+        user's own address goes away: the login can change that address.
         """
         if user is None:
             # No match and OIDC_CREATE_USER is off.
@@ -211,3 +213,4 @@ class OIDCAuthenticationBackend(LaSuiteOIDCAuthenticationBackend):
             )
 
         resolve_organization(user, claims, entitlements)
+        correspondents.forget_own_address(user)

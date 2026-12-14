@@ -227,13 +227,16 @@ class _Search:
         return self.limit - len(self.results)
 
     def _is_self(self, kind, row):
+        if kind == CORRESPONDENT:
+            return row.value == self.own_email
         return kind == CONTACT and self.own_email in row.email_values
 
     def _keep(self, rows):
         """Add *rows* (kind, row) in order, until every place is filled.
 
-        Skips the user's own card and rows already placed by an earlier step
-        (``_untaken`` excludes those in SQL already; this is the backstop).
+        Skips the user's own card, their own collected address, and rows
+        already placed by an earlier step (``_untaken`` excludes those in SQL
+        already; this is the backstop).
         """
         for kind, row in rows:
             if len(self.results) >= self.limit:

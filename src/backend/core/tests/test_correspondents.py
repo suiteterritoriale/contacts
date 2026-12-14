@@ -19,7 +19,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from core import factories, models
-from core.authentication.backends import resolve_organization
+from core.authentication.backends import OIDCAuthenticationBackend, resolve_organization
 from core.entitlements.backends.local import LocalEntitlementsBackend
 from core.enums import Scope
 from core.services import correspondents, interactions
@@ -909,3 +909,23 @@ def test_a_web_create_succeeds_when_the_broker_is_down(
         )
 
     assert response.status_code == 201, response.content
+
+
+def test_a_login_with_a_collected_address_forgets_it(user, monkeypatch):
+    """The user's new address stops being one of their other contacts."""
+    _correspondent(user, "new@example.org")
+    _correspondent(user, "sam@example.org")
+    monkeypatch.setattr(
+        OIDCAuthenticationBackend,
+        "get_userinfo",
+        lambda *args: {"sub": user.sub, "email": "New@example.org"},
+    )
+    monkeypatch.setattr(
+        "core.authentication.backends.resolve_organization", lambda *a, **kw: None
+    )
+
+    OIDCAuthenticationBackend().get_or_create_user(
+        access_token="token", id_token=None, payload=None
+    )
+
+    assert [c.value for c in models.Correspondent.objects.all()] == ["sam@example.org"]

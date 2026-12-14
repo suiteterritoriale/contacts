@@ -157,8 +157,22 @@ def _correspondent(user, address, name, *, create, collected):
     return correspondents.collect(user, address, name=name)
 
 
+def _unique(items):
+    """*items* with one item per key, the first one.
+
+    An address keeps the first name that an item of the batch gives it.
+    """
+    unique = {}
+    for item in items:
+        key = _item_key(item)
+        first = unique.setdefault(key, item)
+        if key[0] == EMAIL and not first.get("name") and item.get("name"):
+            unique[key] = {**first, "name": item["name"]}
+    return unique
+
+
 def _record(user, kind, items, collected):
-    unique = {_item_key(item): item for item in items}
+    unique = _unique(items)
     rows = _visible(user, [item for item in unique.values() if item["type"] != EMAIL])
     targets = {_target(row): row for row in rows}
     create = collects(kind)

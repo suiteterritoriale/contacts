@@ -40,7 +40,7 @@ def test_authentication_getter_existing_user_no_email(
 
     monkeypatch.setattr(OIDCAuthenticationBackend, "get_userinfo", get_userinfo_mocked)
 
-    with django_assert_num_queries(1):
+    with django_assert_num_queries(2):
         user = klass.get_or_create_user(
             access_token="test-token", id_token=None, payload=None
         )
@@ -65,7 +65,9 @@ def test_authentication_getter_existing_user_via_email(
 
     monkeypatch.setattr(OIDCAuthenticationBackend, "get_userinfo", get_userinfo_mocked)
 
-    with django_assert_num_queries(5):  # user by sub, user by mail, update sub, org
+    with django_assert_num_queries(
+        6
+    ):  # user by sub, user by mail, update sub, org, own address
         user = klass.get_or_create_user(
             access_token="test-token", id_token=None, payload=None
         )
@@ -178,7 +180,7 @@ def test_authentication_getter_existing_user_with_email(
     monkeypatch.setattr(OIDCAuthenticationBackend, "get_userinfo", get_userinfo_mocked)
 
     # Only 1 query because email and names have not changed
-    with django_assert_num_queries(1):
+    with django_assert_num_queries(2):
         authenticated_user = klass.get_or_create_user(
             access_token="test-token", id_token=None, payload=None
         )
@@ -216,7 +218,7 @@ def test_authentication_getter_existing_user_change_fields_sub(
 
     monkeypatch.setattr(OIDCAuthenticationBackend, "get_userinfo", get_userinfo_mocked)
 
-    with django_assert_num_queries(4):
+    with django_assert_num_queries(5):
         authenticated_user = klass.get_or_create_user(
             access_token="test-token", id_token=None, payload=None
         )
@@ -255,7 +257,7 @@ def test_authentication_getter_existing_user_change_fields_email(
 
     monkeypatch.setattr(OIDCAuthenticationBackend, "get_userinfo", get_userinfo_mocked)
 
-    with django_assert_num_queries(5):
+    with django_assert_num_queries(6):
         authenticated_user = klass.get_or_create_user(
             access_token="test-token", id_token=None, payload=None
         )
@@ -490,7 +492,7 @@ def test_authentication_session_tokens(
         status=200,
     )
 
-    with django_assert_num_queries(13):
+    with django_assert_num_queries(14):
         user = klass.authenticate(
             request,
             code="test-code",

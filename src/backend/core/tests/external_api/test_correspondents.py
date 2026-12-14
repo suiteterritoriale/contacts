@@ -105,6 +105,18 @@ def test_the_first_name_stays(messages_api):
     assert correspondent.sort_key == "sam"
 
 
+def test_the_first_name_of_a_batch_stays(messages_api):
+    """A later item for the same address does not remove the name of the first."""
+    _send(
+        messages_api,
+        {"email": "sam@example.org", "name": "Sam"},
+        {"email": "SAM@example.org"},
+        {"email": "sam@example.org", "name": "Samuel"},
+    )
+
+    assert models.Correspondent.objects.get().name == "Sam"
+
+
 def test_a_kind_off_the_list_creates_nothing(messages_api):
     """An email received does not create a correspondent."""
     _send(messages_api, {"email": "spam@example.org"}, kind="email_received")
@@ -220,6 +232,13 @@ def test_the_search_returns_a_correspondent_with_the_flag(api, user):
         "numerique.gouv.fr:source": "",
         "numerique.gouv.fr:isCollected": True,
     }
+
+
+def test_the_search_skips_the_users_own_collected_address(api, user):
+    """An address collected before it became the user's own is not suggested."""
+    _correspondent(user, user.email, name="Alice")
+
+    assert _results(api.get(SEARCH, {"q": "alice"})) == []
 
 
 def test_contact_cards_have_no_other_flag(api, user):
