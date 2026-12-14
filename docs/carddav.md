@@ -124,7 +124,7 @@ client shares the router's address, and so one failure budget.
 | Scope           | Grants                                              |
 | --------------- | --------------------------------------------------- |
 | `carddav:read`  | PROPFIND, REPORT, GET, HEAD                          |
-| `carddav:write` | the above plus PUT and DELETE                        |
+| `carddav:write` | the above plus PUT, DELETE and PROPPATCH             |
 
 `OPTIONS` needs no credential.
 
@@ -262,7 +262,7 @@ as a vertical tab. The stored data keeps these characters.
 
 ## Supported methods
 
-`OPTIONS`, `PROPFIND`, `REPORT`, `GET`, `HEAD`, `PUT`, `DELETE`.
+`OPTIONS`, `PROPFIND`, `PROPPATCH`, `REPORT`, `GET`, `HEAD`, `PUT`, `DELETE`.
 
 Reports: `addressbook-multiget` (up to 1000 hrefs, answered with a fixed
 number of queries),
@@ -272,6 +272,13 @@ Preconditions: `If-Match` and `If-None-Match` take `*` or a list of ETags;
 a mismatch is `412`, and a matching `If-None-Match` on `GET`/`HEAD` is
 `304`. `PROPFIND` takes `Depth: 0` or `1`; `infinity` is refused with the
 `DAV:propfind-finite-depth` precondition. `<propname/>` is supported.
+
+The address book home has the Apple property `CS:me-card`: the href of the
+card that the user set as their own card ("This is me" in the web app).
+`PROPPATCH` on the home sets or removes it. Apple clients send it for "My
+Card" on a Mac. `PROPPATCH` changes no other property: each other property
+gets `403`. When one property fails, the others get `424` and nothing
+changes.
 
 Not implemented: `LOCK`/`UNLOCK` (clients fall back to ETag
 preconditions), `MKCOL` (address books derive from the data model, users
