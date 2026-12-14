@@ -114,3 +114,11 @@ def test_a_personal_card_comes_before_an_older_organization_card(user):
     mine = factories.ContactFactory(owner=user, emails=_emails(ADDRESS))
 
     assert address_book.find(user, ADDRESS) == mine
+
+
+def test_an_exact_address_after_many_longer_ones_is_found(user):
+    for index in range(address_book.CANDIDATE_BATCH_SIZE + 1):
+        factories.ContactFactory(owner=user, emails=_emails(f"{ADDRESS}.{index}"))
+    sam = factories.ContactFactory(owner=user, emails=_emails(ADDRESS))
+
+    assert address_book.find(user, ADDRESS) == sam

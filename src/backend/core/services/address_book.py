@@ -10,8 +10,8 @@ it overrides them with.
 from core import models
 from core.utils import fold
 
-# Maximum candidates per book to check for an exact effective email match.
-MAX_CANDIDATES = 20
+# How many candidates one query reads to check for an exact email match.
+CANDIDATE_BATCH_SIZE = 20
 
 
 def find(user: models.User, address: str | None) -> models.Contact | None:
@@ -31,11 +31,25 @@ def find(user: models.User, address: str | None) -> models.Contact | None:
         # overlay's includes what it inherits), so the trigram index finds
         # the candidates. The filter also matches a longer address
         # (bob@example.org.uk) or the address typed in another field: the
-        # exact address is checked on each candidate.
+        # exact address is checked on each candidate, one batch at a time.
         candidates = book.filter(search_text__contains=f" {fold(address)}").order_by(
             "created_at", "pk"
-        )[:MAX_CANDIDATES]
-        for contact in candidates:
+        )
+        if (contact := _first_with_address(candidates, address)) is not None:
+            return contact
+    return None
+
+
+def _first_with_address(
+    candidates: models.ContactQuerySet, address: str
+) -> models.Contact | None:
+    """The first of the ordered *candidates* that shows *address*, or None."""
+    start = 0
+    while True:
+        batch = list(candidates[start : start + CANDIDATE_BATCH_SIZE])
+        for contact in batch:
             if address in contact.email_values:
                 return contact
-    return None
+        if len(batch) < CANDIDATE_BATCH_SIZE:
+            return None
+        start += CANDIDATE_BATCH_SIZE
