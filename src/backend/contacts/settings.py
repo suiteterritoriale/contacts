@@ -670,8 +670,9 @@ class Base(Configuration):
         None, environ_name="OIDC_RS_CLIENT_SECRET", environ_prefix=None
     )
     # How Contacts sends its credentials to the introspection endpoint
-    # (RFC 6749, section 2.3.1): "client_secret_post" in the form body, or
-    # "client_secret_basic" in an Authorization: Basic header.
+    # (RFC 6749, section 2.3.1; names from OpenID Connect Core, section 9):
+    # "client_secret_post" in the form body, or "client_secret_basic" in an
+    # Authorization: Basic header.
     OIDC_RS_INTROSPECTION_AUTH_METHOD = values.Value(
         "client_secret_post",
         environ_name="OIDC_RS_INTROSPECTION_AUTH_METHOD",

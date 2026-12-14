@@ -54,10 +54,11 @@ def introspection_cache_key(access_token):
 class BasicAuthAuthorizationServerClient(AuthorizationServerClient):
     """Client that sends its credentials in an Authorization: Basic header.
 
-    lasuite's client sends them in the form body. Some authorization
-    servers, for example Pocket ID, accept only the header for the
-    introspection. RFC 6749 tells to encode the id and the secret as form
-    values before the base64.
+    This is the client_secret_basic method of OpenID Connect Core, section 9.
+    lasuite's client sends the credentials in the form body
+    (client_secret_post). Some authorization servers accept only the header
+    for the introspection. RFC 6749, section 2.3.1, tells to encode the id
+    and the secret as form values before the base64.
     """
 
     def get_introspection(self, client_id, client_secret, token):
