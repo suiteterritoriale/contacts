@@ -114,9 +114,15 @@ must supply its own copy with the real URLs.
 
 ## Silent login
 
-Set `FRONTEND_SILENT_LOGIN_ENABLED=True` to have the frontend try an OIDC
-`prompt=none` login before showing the login page. A visitor who still has an
-active session at the identity provider is signed in transparently; otherwise
-the identity provider returns immediately and the anonymous page is shown.
-The flag defaults to `False` and requires an identity provider that supports
-`prompt=none` (Keycloak and ProConnect do).
+With silent login, a visitor who has a session at the identity provider
+logs in with no click. The identity provider must support `prompt=none`.
+
+| Variable | Default | Description |
+| -------- | ------- | ----------- |
+| `FRONTEND_SILENT_LOGIN_ENABLED` | `False` | Turns silent login on. |
+| `OIDC_OP_LOGOUT_ENDPOINT` | _(unset)_ | Logout endpoint of the identity provider. Silent login needs it. |
+| `OIDC_STORE_ID_TOKEN` | `True` | Keeps the ID token for logout. Silent login needs it. |
+
+Logout must end the session at the identity provider. If it does not,
+silent login logs the user in again at once. Thus, without the two OIDC
+settings, silent login stays off and the backend logs a warning at startup.
