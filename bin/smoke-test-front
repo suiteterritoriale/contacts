@@ -118,6 +118,11 @@ echo "ok: lprobe healthcheck"
 
 # A 502 here means the container cannot reach the stub, not a filter issue.
 assert_code 200 "api proxy" "$BASE/api/hello"
+# The SPA fallback also answers 200: check that the stub answers.
+curl -fsS --max-time 10 "$BASE/external_api/v1.0/search/?q=mar" \
+  | grep -qx 'stub-backend' \
+  || fail "external API did not reach the backend"
+echo "ok: external API proxy"
 assert_code 200 "carddav proxy" -X PROPFIND "$BASE/carddav/"
 assert_code 200 "carddav discovery proxy" "$BASE/.well-known/carddav"
 assert_code 200 "SPA route falls back to index.html" "$BASE/contacts/some-id"
