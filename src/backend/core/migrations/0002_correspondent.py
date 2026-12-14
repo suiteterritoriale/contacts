@@ -6,6 +6,18 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+def delete_correspondent_interactions(apps, schema_editor):
+    """Delete the interactions of the correspondents.
+
+    The rollback drops the correspondents and the ``correspondent`` column.
+    The old ``interaction_one_target`` constraint refuses an interaction
+    without a contact or a group. Thus these interactions go first. The
+    rollback loses the collected addresses and their scores.
+    """
+    Interaction = apps.get_model("core", "Interaction")
+    Interaction.objects.filter(correspondent__isnull=False).delete()
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -48,6 +60,9 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name='interaction',
             constraint=models.CheckConstraint(condition=models.Q(models.Q(('contact__isnull', False), ('correspondent__isnull', True), ('group__isnull', True)), models.Q(('contact__isnull', True), ('correspondent__isnull', True), ('group__isnull', False)), models.Q(('contact__isnull', True), ('correspondent__isnull', False), ('group__isnull', True)), _connector='OR'), name='interaction_one_target'),
+        ),
+        migrations.RunPython(
+            migrations.RunPython.noop, delete_correspondent_interactions
         ),
         migrations.AddConstraint(
             model_name='interaction',
