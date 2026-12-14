@@ -112,3 +112,48 @@ def test_valid_settings_entitlement_claims(
         OIDC_USERINFO_ORGANIZATION_CLAIM = organization_claim
 
     TestSettings().post_setup()
+
+
+@pytest.mark.parametrize(
+    "logout_endpoint, store_id_token, missing",
+    [
+        (None, True, "OIDC_OP_LOGOUT_ENDPOINT"),
+        ("https://oidc.test/logout", False, "OIDC_STORE_ID_TOKEN"),
+        (None, False, "OIDC_OP_LOGOUT_ENDPOINT, OIDC_STORE_ID_TOKEN"),
+    ],
+)
+def test_silent_login_warns_when_logout_keeps_sso(
+    caplog, logout_endpoint, store_id_token, missing
+):
+    """Silent login logs a warning if logout cannot end the SSO session."""
+
+    class TestSettings(Base):
+        """Fake test settings."""
+
+        FRONTEND_SILENT_LOGIN_ENABLED = True
+        OIDC_OP_LOGOUT_ENDPOINT = logout_endpoint
+        OIDC_STORE_ID_TOKEN = store_id_token
+
+    TestSettings().post_setup()
+
+    assert f"settings are not set: {missing}." in caplog.text
+    assert "set FRONTEND_SILENT_LOGIN_ENABLED=False" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "silent_login_enabled, logout_endpoint",
+    [(True, "https://oidc.test/logout"), (False, None)],
+)
+def test_silent_login_no_warning(caplog, silent_login_enabled, logout_endpoint):
+    """Silent login logs no warning if it is off or logout ends the SSO session."""
+
+    class TestSettings(Base):
+        """Fake test settings."""
+
+        FRONTEND_SILENT_LOGIN_ENABLED = silent_login_enabled
+        OIDC_OP_LOGOUT_ENDPOINT = logout_endpoint
+        OIDC_STORE_ID_TOKEN = True
+
+    TestSettings().post_setup()
+
+    assert "FRONTEND_SILENT_LOGIN_ENABLED" not in caplog.text
