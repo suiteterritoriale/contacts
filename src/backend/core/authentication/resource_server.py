@@ -9,14 +9,17 @@ keystroke, so a successful introspection is reused for a short while.
 import hashlib
 import logging
 import time
+from urllib.parse import quote_plus
 
 from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import SuspiciousOperation, ValidationError
 from django.db import IntegrityError
 
+import requests
 from joserfc.errors import JoseError
 from lasuite.oidc_resource_server.backend import ResourceServerBackend
+from lasuite.oidc_resource_server.clients import AuthorizationServerClient
 from requests.exceptions import ConnectionError as RequestsConnectionError
 from requests.exceptions import HTTPError, Timeout
 from rest_framework import status
@@ -48,6 +51,29 @@ def introspection_cache_key(access_token):
     return f"{CACHE_KEY_PREFIX}:{digest}"
 
 
+class BasicAuthAuthorizationServerClient(AuthorizationServerClient):
+    """Client that sends its credentials in an Authorization: Basic header.
+
+    lasuite's client sends them in the form body. Some authorization
+    servers, for example Pocket ID, accept only the header for the
+    introspection. RFC 6749 tells to encode the id and the secret as form
+    values before the base64.
+    """
+
+    def get_introspection(self, client_id, client_secret, token):
+        response = requests.post(
+            self._url_introspection,
+            data={"token": token},
+            auth=(quote_plus(client_id), quote_plus(client_secret)),
+            headers=self._introspection_headers,
+            verify=self._verify_ssl,
+            timeout=self._timeout,
+            proxies=self._proxy,
+        )
+        response.raise_for_status()
+        return response.text
+
+
 class ContactsResourceServerBackend(ResourceServerBackend):
     """lasuite's resource server backend, with an introspection cache.
 
@@ -56,7 +82,17 @@ class ContactsResourceServerBackend(ResourceServerBackend):
     for ``OIDC_RS_INTROSPECTION_CACHE_TIMEOUT`` seconds, never past the
     token's own ``exp``. A token revoked at the authorization server keeps
     working here until its entry expires.
+
+    ``OIDC_RS_INTROSPECTION_AUTH_METHOD`` selects how the introspection
+    request sends the credentials of Contacts.
     """
+
+    @property
+    def authorization_server_client_class(self):
+        """The client class for ``OIDC_RS_INTROSPECTION_AUTH_METHOD``."""
+        if settings.OIDC_RS_INTROSPECTION_AUTH_METHOD == "client_secret_basic":
+            return BasicAuthAuthorizationServerClient
+        return AuthorizationServerClient
 
     def get_user_info_with_introspection(self, access_token):
         timeout = settings.OIDC_RS_INTROSPECTION_CACHE_TIMEOUT

@@ -1,5 +1,6 @@
 """Who may call /external_api/: a user token, issued to an allowed app."""
 
+import base64
 import time
 from unittest import mock
 
@@ -47,6 +48,26 @@ def test_a_token_of_an_allowed_app_is_served(user):
     sent = responses.calls[0].request.body
     assert f"token={TOKEN}" in sent
     assert f"client_id={settings.OIDC_RS_CLIENT_ID}" in sent
+
+
+@responses.activate
+@override_settings(OIDC_RS_INTROSPECTION_AUTH_METHOD="client_secret_basic")
+def test_basic_auth_sends_the_credentials_in_the_header(user):
+    """With client_secret_basic, the credentials are in the header only."""
+    responses.add(
+        responses.POST,
+        settings.OIDC_OP_INTROSPECTION_ENDPOINT,
+        json=introspection(user),
+    )
+
+    response = _client().get(URL)
+
+    assert response.status_code == 200
+    request = responses.calls[0].request
+    assert request.body == f"token={TOKEN}"
+    credentials = f"{settings.OIDC_RS_CLIENT_ID}:{settings.OIDC_RS_CLIENT_SECRET}"
+    expected = base64.b64encode(credentials.encode()).decode()
+    assert request.headers["Authorization"] == f"Basic {expected}"
 
 
 def test_no_token_is_refused():
