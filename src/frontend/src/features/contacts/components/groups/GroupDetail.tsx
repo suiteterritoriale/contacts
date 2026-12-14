@@ -21,6 +21,7 @@ import {
 } from "@gouvfr-lasuite/ui-components/icons";
 import {
   useAddContactToGroup,
+  useAddMeToGroup,
   useContactsList,
   useFavoriteGroup,
   useGroupContacts,
@@ -28,6 +29,8 @@ import {
   useRemoveContactFromGroup,
   useUnfavoriteGroup,
 } from "../../hooks/useContactsQueries";
+import { useAuth } from "@/features/auth/Auth";
+import { addErrorToast } from "@/features/ui/components/toaster/Toaster";
 import { useContactsModals } from "../../modals";
 import type { ContactGroup, ContactListItem } from "../../types";
 import { canJoinGroup, contactMatches } from "../../utils";
@@ -75,11 +78,14 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
   const favorite = useFavoriteGroup();
   const unfavorite = useUnfavoriteGroup();
   const addToGroup = useAddContactToGroup();
+  const addMe = useAddMeToGroup();
+  const { user } = useAuth();
   const { contacts: members, isLoading } = useGroupContacts(group.id);
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
 
   useEffect(() => {
     setQuery("");
@@ -95,13 +101,33 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
     { enabled: group.is_writable && !!debouncedQuery },
   );
   const memberIds = useMemo(() => new Set(members.map((member) => member.id)), [members]);
+  const myEmail = user?.email?.toLowerCase();
+  const isMine = (contact: { emails?: { value: string }[] }) =>
+    !!myEmail && !!contact.emails?.some((email) => email.value?.toLowerCase() === myEmail);
+  const isMember = members.some(isMine);
+  // The user is offered as a candidate when the search is focused and
+  // empty, or when the query matches their name or email address.
+  const me = user?.email
+    ? { display_name: user.full_name || user.email, emails: [{ value: user.email }] }
+    : null;
+  const showMe =
+    !!me &&
+    group.is_writable &&
+    !isLoading &&
+    !isMember &&
+    (debouncedQuery ? contactMatches(me, debouncedQuery) : searchFocused && !query);
   const visibleMembers = query.trim()
     ? members.filter((member) => contactMatches(member, query.trim()))
     : members;
   const candidates =
     group.is_writable && debouncedQuery
       ? searchResults
-          .filter((contact) => !memberIds.has(contact.id) && canJoinGroup(contact, group))
+          .filter(
+            (contact) =>
+              !memberIds.has(contact.id) &&
+              canJoinGroup(contact, group) &&
+              !(showMe && isMine(contact)),
+          )
           .slice(0, MAX_CANDIDATES)
       : [];
 
@@ -215,12 +241,41 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
           value={query}
           data-testid="group-member-search"
           onChange={(event) => setQuery(event.target.value)}
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
         />
       </div>
 
-      {candidates.length > 0 && (
+      {(showMe || candidates.length > 0) && (
         <div className="member-candidates" aria-label={t("contacts.groups.addCandidates")}>
           <p className="member-candidates__title">{t("contacts.groups.addCandidates")}</p>
+          {showMe && me && (
+            <button
+              type="button"
+              className="member-candidates__item"
+              disabled={addMe.isPending}
+              data-testid="group-add-me"
+              // Keep the focus in the search: a blur would hide this row
+              // before the click lands.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                addMe.mutate(
+                  { id: group.id },
+                  { onError: () => addErrorToast(t("contacts.groups.addMeFailed")) },
+                );
+                setQuery("");
+              }}
+            >
+              <ContactAvatar name={me.display_name} />
+              <span className="member-row__body">
+                <span className="member-row__name">
+                  {t("contacts.groups.me", { name: me.display_name })}
+                </span>
+                <span className="member-row__email">{me.emails[0].value}</span>
+              </span>
+              <Plus size={20} />
+            </button>
+          )}
           {candidates.map((contact) => (
             <button
               key={contact.id}

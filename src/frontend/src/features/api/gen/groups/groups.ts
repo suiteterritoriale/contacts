@@ -872,6 +872,102 @@ export const useGroupsAddContactCreate = <TError = ErrorType<unknown>, TContext 
 > => {
   return useMutation(getGroupsAddContactCreateMutationOptions(options), queryClient);
 };
+export type groupsAddMeCreateResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type groupsAddMeCreateResponseSuccess = groupsAddMeCreateResponse204 & {
+  headers: Headers;
+};
+
+export type groupsAddMeCreateResponse = groupsAddMeCreateResponseSuccess;
+
+export const getGroupsAddMeCreateUrl = (id: string) => {
+  return `/api/v1.0/groups/${id}/add-me/`;
+};
+
+/**
+ * Add the card of the acting user to the group.
+ *
+ * The card is the one the user sees under their own email address.
+ * Without one, a personal card is created from the account. A shared
+ * group takes only a card of the organization directory.
+ */
+export const groupsAddMeCreate = async (
+  id: string,
+  options?: Parameters<typeof fetchAPI>[1],
+): Promise<groupsAddMeCreateResponse> => {
+  return fetchAPI<groupsAddMeCreateResponse>(getGroupsAddMeCreateUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getGroupsAddMeCreateMutationKey = () => ["groupsAddMeCreate"] as const;
+
+export const getGroupsAddMeCreateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof groupsAddMeCreate>>,
+    TError,
+    GroupsAddMeCreateMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof fetchAPI>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof groupsAddMeCreate>>,
+  TError,
+  GroupsAddMeCreateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getGroupsAddMeCreateMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof groupsAddMeCreate>>,
+    GroupsAddMeCreateMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return groupsAddMeCreate(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GroupsAddMeCreateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof groupsAddMeCreate>>
+>;
+
+export type GroupsAddMeCreateMutationError = ErrorType<unknown>;
+export type GroupsAddMeCreateMutationVariables = { id: string };
+
+export const useGroupsAddMeCreate = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof groupsAddMeCreate>>,
+      TError,
+      GroupsAddMeCreateMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof groupsAddMeCreate>>,
+  TError,
+  GroupsAddMeCreateMutationVariables,
+  TContext
+> => {
+  return useMutation(getGroupsAddMeCreateMutationOptions(options), queryClient);
+};
 export type groupsContactsListResponse200 = {
   data: ContactList[];
   status: 200;

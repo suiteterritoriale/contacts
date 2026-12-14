@@ -1373,6 +1373,41 @@
                 }
             }
         },
+        "/api/v1.0/groups/{id}/add-me/": {
+            "post": {
+                "operationId": "groups_add_me_create",
+                "description": "Add the card of the acting user to the group.\n\nThe card is the one the user sees under their own email address.\nWithout one, a personal card is created from the account. A shared\ngroup takes only a card of the organization directory.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1.0/groups/{id}/contacts/": {
             "get": {
                 "operationId": "groups_contacts_list",

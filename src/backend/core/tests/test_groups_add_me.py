@@ -1,0 +1,96 @@
+"""Tests for adding one's own card to a group."""
+
+# pylint: disable=missing-function-docstring,redefined-outer-name,unused-argument
+
+import pytest
+from rest_framework.test import APIClient
+
+from core import factories, models
+from core.entitlements.backends.local import LocalEntitlementsBackend
+
+pytestmark = pytest.mark.django_db
+
+GROUPS_URL = "/api/v1.0/groups/"
+
+
+@pytest.fixture
+def user():
+    return factories.UserFactory(email="me@example.org", full_name="Camille Martin")
+
+
+@pytest.fixture
+def client(user):
+    client = APIClient()
+    client.force_login(user)
+    return client
+
+
+@pytest.fixture
+def admins(monkeypatch):
+    """The subs of the users ``is_admin`` grants; everyone else is not."""
+    subs = set()
+
+    def entitlements(self, user_sub, user_email, user_info=None, force_refresh=False):  # pylint: disable=unused-argument
+        return {"can_access": True, "is_admin": user_sub in subs}
+
+    monkeypatch.setattr(LocalEntitlementsBackend, "get_user_entitlements", entitlements)
+    return subs
+
+
+def add_me(client, group):
+    return client.post(f"{GROUPS_URL}{group.id}/add-me/")
+
+
+def test_add_me_creates_a_card_from_the_account(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+
+    assert add_me(client, group).status_code == 204
+
+    card = group.members.get()
+    assert card.owner == user
+    assert card.full_name == "Camille Martin"
+    assert card.email_values == ["me@example.org"]
+
+
+def test_add_me_uses_the_card_the_user_has(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    mine = factories.ContactFactory(
+        owner=user, emails=[{"type": "work", "value": "Me@Example.org"}]
+    )
+
+    assert add_me(client, group).status_code == 204
+    assert add_me(client, group).status_code == 204
+
+    assert list(group.members.all()) == [mine]
+    assert models.Contact.objects.filter(owner=user).count() == 1
+
+
+def test_add_me_to_a_shared_group_uses_the_directory_card(client, user, admins):
+    admins.add(user.sub)
+    group = factories.ContactGroupFactory(owner=None, organization=user.organization)
+    directory = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        emails=[{"type": "work", "value": "me@example.org"}],
+    )
+    models.Contact.objects.create(
+        owner=user, organization=user.organization, overlay_of=directory
+    )
+
+    assert add_me(client, group).status_code == 204
+    assert list(group.members.all()) == [directory]
+
+
+def test_add_me_to_a_shared_group_without_a_directory_card(client, user, admins):
+    admins.add(user.sub)
+    group = factories.ContactGroupFactory(owner=None, organization=user.organization)
+
+    assert add_me(client, group).status_code == 400
+    assert not group.members.exists()
+    assert not models.Contact.objects.filter(owner=user).exists()
+
+
+def test_add_me_refuses_a_read_only_group(client, user, admins):
+    group = factories.ContactGroupFactory(owner=None, organization=user.organization)
+
+    assert add_me(client, group).status_code == 403

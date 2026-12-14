@@ -33,6 +33,7 @@ from core.authentication.silent_login import get_silent_login_blockers
 from core.entitlements import user_is_admin
 from core.enums import ChannelScope, Scope
 from core.phones import phone_query_digits
+from core.services import address_book, user_transactions
 from core.services.import_validation import validate_import_file
 from core.utils import strip_diacritics
 
@@ -877,6 +878,49 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
         except IntegrityError, DjangoValidationError:
             # Added concurrently: the membership exists, which is the goal.
             pass
+        return response.Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(request=None, responses={204: None})
+    @action(detail=True, methods=["post"], url_path="add-me")
+    def add_me(self, request, pk=None):  # pylint: disable=unused-argument
+        """Add the card of the acting user to the group.
+
+        The card is the one the user sees under their own email address.
+        Without one, a personal card is created from the account. A shared
+        group takes only a card of the organization directory.
+        """
+        group = self.get_object()
+        self._check_writable(group)
+        user = self.acting_user
+        if not user.email:
+            raise drf_exceptions.ValidationError(
+                {"detail": "Your account has no email address."}
+            )
+        with user_transactions.serialize_for_user(user):
+            card = address_book.find(user, user.email)
+            if card is None and not group.is_org_group:
+                card = models.Contact.objects.create(
+                    owner=user,
+                    organization_id=user.organization_id,
+                    scope=Scope.PERSONAL,
+                    full_name=user.full_name or "",
+                    emails=[{"type": "", "value": user.email}],
+                    created_by=user,
+                    updated_by=user,
+                )
+            canonical = (card.overlay_of or card) if card else None
+            if canonical is None or (group.is_org_group and canonical.owner_id):
+                raise drf_exceptions.ValidationError(
+                    {"detail": "You have no card in the organization directory."}
+                )
+            try:
+                with transaction.atomic():
+                    models.ContactGroupMembership.objects.get_or_create(
+                        group=group, contact=canonical
+                    )
+            except IntegrityError, DjangoValidationError:
+                # Added concurrently: the membership exists, which is the goal.
+                pass
         return response.Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(request=serializers.GroupMemberSerializer, responses={204: None})

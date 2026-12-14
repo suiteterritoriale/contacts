@@ -909,11 +909,17 @@ $radius: 4px;
   }
 }
 
+// The suggestions hang from the search field, as one dropdown.
+.member-search:has(+ .member-candidates) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 .member-candidates {
-  margin-top: var(--c--globals--spacings--xs);
   padding: var(--c--globals--spacings--3xs);
   border: 1px solid $border;
-  border-radius: $radius;
+  border-top: none;
+  border-radius: 0 0 $radius $radius;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 
   &__title {
