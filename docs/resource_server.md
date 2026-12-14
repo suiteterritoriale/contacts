@@ -44,6 +44,7 @@ the web app's schema, so the frontend client doesn't list these endpoints.
 | `OIDC_OP_URL` | | issuer of the authorization server |
 | `OIDC_OP_INTROSPECTION_ENDPOINT` | | RFC 7662 introspection URL |
 | `OIDC_RS_CLIENT_ID` / `OIDC_RS_CLIENT_SECRET` | | Contacts' own credentials at the authorization server, used to introspect |
+| `OIDC_RS_INTROSPECTION_AUTH_METHOD` | `client_secret_post` | how the introspection request sends these credentials: `client_secret_post` (form body) or `client_secret_basic` (`Authorization: Basic` header). |
 | `OIDC_RS_ALLOWED_AUDIENCES` | `[]` | apps allowed to call, e.g. `drive,docs` |
 | `OIDC_RS_AUDIENCE_CLAIM` | `client_id` | introspection claim naming the app a token was issued to |
 | `OIDC_RS_SCOPES` | `openid` | a token must carry at least one of them |

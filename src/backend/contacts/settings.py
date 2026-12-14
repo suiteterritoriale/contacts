@@ -669,6 +669,15 @@ class Base(Configuration):
     OIDC_RS_CLIENT_SECRET = SecretFileValue(
         None, environ_name="OIDC_RS_CLIENT_SECRET", environ_prefix=None
     )
+    # How Contacts sends its credentials to the introspection endpoint
+    # (RFC 6749, section 2.3.1; names from OpenID Connect Core, section 9):
+    # "client_secret_post" in the form body, or "client_secret_basic" in an
+    # Authorization: Basic header.
+    OIDC_RS_INTROSPECTION_AUTH_METHOD = values.Value(
+        "client_secret_post",
+        environ_name="OIDC_RS_INTROSPECTION_AUTH_METHOD",
+        environ_prefix=None,
+    )
     # Introspection claim naming the app the token was issued to.
     OIDC_RS_AUDIENCE_CLAIM = values.Value(
         "client_id", environ_name="OIDC_RS_AUDIENCE_CLAIM", environ_prefix=None
@@ -842,6 +851,15 @@ class Base(Configuration):
                 integrations=[DjangoIntegration()],
             )
             sentry_sdk.set_tag("application", "backend")
+
+        if cls.OIDC_RS_INTROSPECTION_AUTH_METHOD not in (
+            "client_secret_post",
+            "client_secret_basic",
+        ):
+            raise ValueError(
+                "OIDC_RS_INTROSPECTION_AUTH_METHOD must be client_secret_post "
+                "or client_secret_basic."
+            )
 
         if (
             cls.OIDC_FALLBACK_TO_EMAIL_FOR_IDENTIFICATION
