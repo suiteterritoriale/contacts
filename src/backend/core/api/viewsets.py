@@ -470,6 +470,30 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
                 contact.overlay_of.favorited_by.remove(user)
         return response.Response(status=status.HTTP_204_NO_CONTENT)
 
+    @extend_schema(request=None, responses={204: None})
+    @action(detail=True, methods=["post", "delete"], url_path="me")
+    def set_me_card(self, request, pk=None):  # pylint: disable=unused-argument
+        """Set (POST) or unset (DELETE) the contact as the acting user's own card.
+
+        The user keeps one own card. It is stored as the canonical row, so
+        an overlay stands for the row it overlays. DELETE unsets the card
+        only when it is this contact.
+        """
+        contact = self.get_object()
+        user = self.acting_user
+        canonical_id = contact.overlay_of_id or contact.pk
+        if request.method == "POST":
+            if contact.deleted_at is not None:
+                raise drf_exceptions.ValidationError(
+                    "This contact is in the trash; restore it first."
+                )
+            user.me_card_id = canonical_id
+            user.save(update_fields=["me_card"])
+        elif user.me_card_id == canonical_id:
+            user.me_card = None
+            user.save(update_fields=["me_card"])
+        return response.Response(status=status.HTTP_204_NO_CONTENT)
+
     # Contact writes run in a transaction so that the post_save receivers
     # (the CardDAV change journal, overlay search fields) commit with them
     # or not at all.
@@ -885,33 +909,22 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
     def add_me(self, request, pk=None):  # pylint: disable=unused-argument
         """Add the card of the acting user to the group.
 
-        The card is the one the user sees under their own email address.
-        Without one, a personal card is created from the account. A shared
-        group takes only a card of the organization directory.
+        The card is the one the user set as their own card. Without one, it
+        is the card the user sees under their own email address, and it
+        becomes their own card. Without such a card, a personal card is
+        created from the account. A shared group takes only a card of the
+        organization directory.
         """
         group = self.get_object()
         self._check_writable(group)
         user = self.acting_user
-        if not user.email:
-            raise drf_exceptions.ValidationError(
-                {"detail": "Your account has no email address."}
-            )
         with user_transactions.serialize_for_user(user):
-            card = address_book.find(
-                user, user.email, directory_only=group.is_org_group
-            )
-            if card is None and not group.is_org_group:
-                card = models.Contact.objects.create(
-                    owner=user,
-                    organization_id=user.organization_id,
-                    scope=Scope.PERSONAL,
-                    full_name=user.full_name or "",
-                    emails=[{"type": "", "value": user.email}],
-                    created_by=user,
-                    updated_by=user,
+            if not user.email and user.me_card_id is None:
+                raise drf_exceptions.ValidationError(
+                    {"detail": "Your account has no email address."}
                 )
-            canonical = (card.overlay_of or card) if card else None
-            if canonical is None or (group.is_org_group and canonical.owner_id):
+            canonical = address_book.own_card(user, directory_only=group.is_org_group)
+            if canonical is None:
                 raise drf_exceptions.ValidationError(
                     {"detail": "You have no card in the organization directory."}
                 )
@@ -923,6 +936,9 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
             except IntegrityError, DjangoValidationError:
                 # Added concurrently: the membership exists, which is the goal.
                 pass
+            if user.me_card_id is None:
+                user.me_card = canonical
+                user.save(update_fields=["me_card"])
         return response.Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(request=serializers.GroupMemberSerializer, responses={204: None})

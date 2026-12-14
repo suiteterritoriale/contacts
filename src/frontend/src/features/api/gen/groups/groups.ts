@@ -890,9 +890,11 @@ export const getGroupsAddMeCreateUrl = (id: string) => {
 /**
  * Add the card of the acting user to the group.
  *
- * The card is the one the user sees under their own email address.
- * Without one, a personal card is created from the account. A shared
- * group takes only a card of the organization directory.
+ * The card is the one the user set as their own card. Without one, it
+ * is the card the user sees under their own email address, and it
+ * becomes their own card. Without such a card, a personal card is
+ * created from the account. A shared group takes only a card of the
+ * organization directory.
  */
 export const groupsAddMeCreate = async (
   id: string,

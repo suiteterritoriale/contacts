@@ -29,6 +29,8 @@ export interface ContactList {
   readonly photo: string;
   /** Whether the acting user starred this contact or the row it overlays. */
   readonly is_favorite: boolean;
+  /** Whether this contact, or the row it overlays, is the user's own card. */
+  readonly is_me: boolean;
   /** In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards. */
   is_org_contact?: boolean;
   /** Whether the acting user may edit this contact. */

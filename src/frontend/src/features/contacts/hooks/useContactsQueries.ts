@@ -13,6 +13,8 @@ import {
   useContactsDestroy,
   useContactsFavoriteCreate,
   useContactsFavoriteDestroy,
+  useContactsMeCreate,
+  useContactsMeDestroy,
   useContactsForkCreate,
   useContactsListInfinite,
   useContactsPartialUpdate,
@@ -178,6 +180,9 @@ export const useForkContact = withInvalidation(useContactsForkCreate);
 export const useShareContact = withInvalidation(useContactsShareCreate);
 export const useFavoriteContact = withInvalidation(useContactsFavoriteCreate);
 export const useUnfavoriteContact = withInvalidation(useContactsFavoriteDestroy);
+/** Set or unset a contact as the user's own card. */
+export const useSetMeCard = withInvalidation(useContactsMeCreate);
+export const useUnsetMeCard = withInvalidation(useContactsMeDestroy);
 
 export const useCreateGroup = withInvalidation(useGroupsCreate);
 export const useUpdateGroup = withInvalidation(useGroupsPartialUpdate);

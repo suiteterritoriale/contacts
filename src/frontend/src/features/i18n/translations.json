@@ -101,6 +101,11 @@
           "is": "Favorite",
           "empty": "No favorites yet"
         },
+        "me": {
+          "set": "This is me",
+          "unset": "This is not me",
+          "mark": "(you)"
+        },
         "types": {
           "work": "Work",
           "home": "Personal",
@@ -590,6 +595,11 @@
           "is": "Favori",
           "empty": "Aucun favori pour l'instant"
         },
+        "me": {
+          "set": "C'est moi",
+          "unset": "Ce n'est pas moi",
+          "mark": "(vous)"
+        },
         "types": {
           "work": "Travail",
           "home": "Perso",
@@ -1078,6 +1088,11 @@
           "remove": "Verwijderen uit favorieten",
           "is": "Favoriet",
           "empty": "Nog geen favorieten"
+        },
+        "me": {
+          "set": "Dit ben ik",
+          "unset": "Dit ben ik niet",
+          "mark": "(u)"
         },
         "types": {
           "work": "Werk",

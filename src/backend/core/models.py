@@ -208,6 +208,18 @@ class User(AbstractBaseUser, BaseModel, auth_models.PermissionsMixin):
         help_text="Claims from the OIDC token.",
     )
 
+    me_card = models.ForeignKey(
+        "Contact",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text=(
+            "The card of the user themselves. Always a canonical row: the "
+            "user sees their overlay of it, if they have one."
+        ),
+    )
+
     objects = UserManager()
 
     USERNAME_FIELD = "admin_email"

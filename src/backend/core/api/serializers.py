@@ -192,6 +192,7 @@ class ContactSerializer(serializers.ModelSerializer):
     )
     is_writable = serializers.SerializerMethodField(read_only=True)
     is_favorite = serializers.SerializerMethodField(read_only=True)
+    is_me = serializers.SerializerMethodField(read_only=True)
     group_ids = serializers.SerializerMethodField(read_only=True)
     label_ids = serializers.PrimaryKeyRelatedField(
         source="labels",
@@ -224,6 +225,7 @@ class ContactSerializer(serializers.ModelSerializer):
             "notes",
             "photo",
             "is_favorite",
+            "is_me",
             "is_org_contact",
             "is_writable",
             "source",
@@ -240,6 +242,7 @@ class ContactSerializer(serializers.ModelSerializer):
             "id",
             "display_name",
             "is_favorite",
+            "is_me",
             "is_writable",
             "source",
             "external_id",
@@ -280,6 +283,13 @@ class ContactSerializer(serializers.ModelSerializer):
         return models.Contact.favorited_by.through.objects.filter(
             contact_id__in=rows, user_id=user.pk
         ).exists()
+
+    def get_is_me(self, contact) -> bool:
+        """Whether this contact, or the row it overlays, is the user's own card."""
+        user = _acting_user(self.context)
+        if user is None or user.me_card_id is None:
+            return False
+        return user.me_card_id in (contact.pk, contact.overlay_of_id)
 
     @extend_schema_field(serializers.ListField(child=serializers.UUIDField()))
     def get_group_ids(self, contact):
@@ -436,6 +446,7 @@ class ContactListSerializer(ContactSerializer):
             "job_title",
             "photo",
             "is_favorite",
+            "is_me",
             "is_org_contact",
             "is_writable",
             "source",

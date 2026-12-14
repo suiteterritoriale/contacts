@@ -704,6 +704,74 @@
                 }
             }
         },
+        "/api/v1.0/contacts/{id}/me/": {
+            "post": {
+                "operationId": "contacts_me_create",
+                "description": "Set (POST) or unset (DELETE) the contact as the acting user's own card.\n\nThe user keeps one own card. It is stored as the canonical row, so\nan overlay stands for the row it overlays. DELETE unsets the card\nonly when it is this contact.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "contacts"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "contacts_me_destroy",
+                "description": "Set (POST) or unset (DELETE) the contact as the acting user's own card.\n\nThe user keeps one own card. It is stored as the canonical row, so\nan overlay stands for the row it overlays. DELETE unsets the card\nonly when it is this contact.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "contacts"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1.0/contacts/{id}/restore/": {
             "post": {
                 "operationId": "contacts_restore_create",
@@ -1376,7 +1444,7 @@
         "/api/v1.0/groups/{id}/add-me/": {
             "post": {
                 "operationId": "groups_add_me_create",
-                "description": "Add the card of the acting user to the group.\n\nThe card is the one the user sees under their own email address.\nWithout one, a personal card is created from the account. A shared\ngroup takes only a card of the organization directory.",
+                "description": "Add the card of the acting user to the group.\n\nThe card is the one the user set as their own card. Without one, it\nis the card the user sees under their own email address, and it\nbecomes their own card. Without such a card, a personal card is\ncreated from the account. A shared group takes only a card of the\norganization directory.",
                 "parameters": [
                     {
                         "in": "path",
@@ -2450,6 +2518,11 @@
                         "description": "Whether the acting user starred this contact or the row it overlays.",
                         "readOnly": true
                     },
+                    "is_me": {
+                        "type": "boolean",
+                        "description": "Whether this contact, or the row it overlays, is the user's own card.",
+                        "readOnly": true
+                    },
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
@@ -2525,6 +2598,7 @@
                     "group_ids",
                     "id",
                     "is_favorite",
+                    "is_me",
                     "is_writable",
                     "overlay_of",
                     "overridden_fields",
@@ -2756,6 +2830,11 @@
                         "description": "Whether the acting user starred this contact or the row it overlays.",
                         "readOnly": true
                     },
+                    "is_me": {
+                        "type": "boolean",
+                        "description": "Whether this contact, or the row it overlays, is the user's own card.",
+                        "readOnly": true
+                    },
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
@@ -2805,6 +2884,7 @@
                     "group_ids",
                     "id",
                     "is_favorite",
+                    "is_me",
                     "is_writable",
                     "job_title",
                     "kind",

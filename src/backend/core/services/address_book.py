@@ -1,4 +1,4 @@
-"""The contact a user knows under an email address.
+"""The contact a user knows under an email address, and the user's own card.
 
 The books are those of the search (``ContactQuerySet.personal_book`` and
 ``organization_book``): the cards the user sees, with their overlays in
@@ -7,7 +7,10 @@ the card shows it: an overlay shows the addresses it inherits, or the ones
 it overrides them with.
 """
 
+from django.db.models import Q
+
 from core import models
+from core.enums import Scope
 from core.utils import fold
 
 # Number of candidates fetched per batch during an email lookup.
@@ -47,3 +50,51 @@ def find(
             if address in contact.email_values:
                 return contact
     return None
+
+
+def me(user: models.User) -> models.Contact | None:
+    """The card that *user* set as their own card, as the user sees it, or None.
+
+    The user sees their overlay of the card, if they have one. A card in
+    the trash, or an overlay in the trash, gives None.
+    """
+    if user.me_card_id is None:
+        return None
+    return (
+        models.Contact.objects.visible_to(user)
+        .filter(Q(pk=user.me_card_id) | Q(overlay_of_id=user.me_card_id, owner=user))
+        .effective(user)
+        .first()
+    )
+
+
+def own_card(
+    user: models.User, *, directory_only: bool = False
+) -> models.Contact | None:
+    """The canonical row of the card that stands for *user*, or None.
+
+    The card the user set as their own card comes first. Then comes the
+    card the user knows under their email address (see ``find``). Without
+    one, a personal card is created from the account. With
+    *directory_only*, only a row of the organization directory fits, and
+    no card is created.
+    """
+    card = me(user)
+    if card is not None:
+        canonical = card.overlay_of or card
+        if not directory_only or canonical.owner_id is None:
+            return canonical
+    card = find(user, user.email, directory_only=directory_only)
+    if card is not None:
+        return card.overlay_of or card
+    if directory_only or not user.email:
+        return None
+    return models.Contact.objects.create(
+        owner=user,
+        organization_id=user.organization_id,
+        scope=Scope.PERSONAL,
+        full_name=user.full_name or "",
+        emails=[{"type": "", "value": user.email}],
+        created_by=user,
+        updated_by=user,
+    )

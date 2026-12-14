@@ -110,3 +110,44 @@ def test_add_me_refuses_a_read_only_group(client, user, admins):
     group = factories.ContactGroupFactory(owner=None, organization=user.organization)
 
     assert add_me(client, group).status_code == 403
+
+
+def test_add_me_uses_the_own_card_first(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    factories.ContactFactory(
+        owner=user, emails=[{"type": "work", "value": "me@example.org"}]
+    )
+    own = factories.ContactFactory(owner=user, emails=[])
+    user.me_card = own
+    user.save()
+
+    assert add_me(client, group).status_code == 204
+    assert list(group.members.all()) == [own]
+
+
+def test_add_me_sets_the_own_card(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+
+    assert add_me(client, group).status_code == 204
+
+    user.refresh_from_db()
+    assert user.me_card == group.members.get()
+
+
+def test_add_me_to_a_shared_group_skips_a_personal_own_card(client, user, admins):
+    admins.add(user.sub)
+    group = factories.ContactGroupFactory(owner=None, organization=user.organization)
+    personal = factories.ContactFactory(owner=user, emails=[])
+    user.me_card = personal
+    user.save()
+    directory = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        emails=[{"type": "work", "value": "me@example.org"}],
+    )
+
+    assert add_me(client, group).status_code == 204
+
+    assert list(group.members.all()) == [directory]
+    user.refresh_from_db()
+    assert user.me_card == personal

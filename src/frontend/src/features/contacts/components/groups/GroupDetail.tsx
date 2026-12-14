@@ -102,8 +102,9 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
   );
   const memberIds = useMemo(() => new Set(members.map((member) => member.id)), [members]);
   const myEmail = user?.email?.toLowerCase();
-  const isMine = (contact: { emails?: { value: string }[] }) =>
-    !!myEmail && !!contact.emails?.some((email) => email.value?.toLowerCase() === myEmail);
+  const isMine = (contact: { is_me?: boolean; emails?: { value: string }[] }) =>
+    !!contact.is_me ||
+    (!!myEmail && !!contact.emails?.some((email) => email.value?.toLowerCase() === myEmail));
   const isMember = members.some(isMine);
   // The user is offered as a candidate when the search is focused and
   // empty, or when the query matches their name or email address.
@@ -325,7 +326,10 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
                   photo={member.photo}
                 />
                 <span className="member-row__body">
-                  <span className="member-row__name">{member.display_name}</span>
+                  <span className="member-row__name">
+                    {member.display_name}
+                    {member.is_me && <span className="me-mark">{t("contacts.me.mark")}</span>}
+                  </span>
                   {member.emails?.[0]?.value && (
                     <span className="member-row__email">{member.emails[0].value}</span>
                   )}
