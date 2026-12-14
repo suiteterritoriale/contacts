@@ -51,3 +51,9 @@
     @include toaster-theme("warning");
   }
 }
+
+// Cunningham's toast container stays in the page when it is empty. Its
+// padding covers the bottom-left corner, over the help button of the sidebar.
+.c__toast__container:empty {
+  pointer-events: none;
+}
