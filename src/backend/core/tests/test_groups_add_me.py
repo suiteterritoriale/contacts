@@ -81,6 +81,22 @@ def test_add_me_to_a_shared_group_uses_the_directory_card(client, user, admins):
     assert list(group.members.all()) == [directory]
 
 
+def test_add_me_to_a_shared_group_skips_a_personal_card(client, user, admins):
+    admins.add(user.sub)
+    group = factories.ContactGroupFactory(owner=None, organization=user.organization)
+    factories.ContactFactory(
+        owner=user, emails=[{"type": "home", "value": "me@example.org"}]
+    )
+    directory = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        emails=[{"type": "work", "value": "me@example.org"}],
+    )
+
+    assert add_me(client, group).status_code == 204
+    assert list(group.members.all()) == [directory]
+
+
 def test_add_me_to_a_shared_group_without_a_directory_card(client, user, admins):
     admins.add(user.sub)
     group = factories.ContactGroupFactory(owner=None, organization=user.organization)

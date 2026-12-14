@@ -14,17 +14,24 @@ from core.utils import fold
 CANDIDATE_BATCH_SIZE = 20
 
 
-def find(user: models.User, address: str | None) -> models.Contact | None:
+def find(
+    user: models.User, address: str | None, *, directory_only: bool = False
+) -> models.Contact | None:
     """The card *user* knows under the email *address*, or None.
 
     A card of the user's own book comes before one of the organization's.
-    In a book, the oldest card comes first, then the smallest id.
+    In a book, the oldest card comes first, then the smallest id. With
+    *directory_only*, the own book gives only the overlays of directory
+    cards.
     """
     address = models.normalize_email(address)
     if not address:
         return None
+    personal = models.Contact.objects.personal_book(user)
+    if directory_only:
+        personal = personal.filter(overlay_of__isnull=False)
     for book in (
-        models.Contact.objects.personal_book(user).select_related("overlay_of"),
+        personal.select_related("overlay_of"),
         models.Contact.objects.organization_book(user),
     ):
         # Every address the card shows is a word of its search_text (an

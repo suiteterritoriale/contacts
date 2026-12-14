@@ -897,7 +897,9 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
                 {"detail": "Your account has no email address."}
             )
         with user_transactions.serialize_for_user(user):
-            card = address_book.find(user, user.email)
+            card = address_book.find(
+                user, user.email, directory_only=group.is_org_group
+            )
             if card is None and not group.is_org_group:
                 card = models.Contact.objects.create(
                     owner=user,
