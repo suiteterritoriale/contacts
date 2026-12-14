@@ -65,6 +65,23 @@ const nextPage = (lastPage: { data: { next?: string | null } }) => {
   return page ? Number(page) : undefined;
 };
 
+/**
+ * The paging options of an infinite list. During a search, the list keeps
+ * the previous rows until the new rows arrive. Thus it does not go blank
+ * between keystrokes.
+ */
+const pagingOptions = (searching: boolean) => ({
+  placeholderData: searching ? keepPreviousData : undefined,
+  initialPageParam: 1,
+  getNextPageParam: nextPage,
+});
+
+/** The rows of the loaded pages, and the total count of the list. */
+const usePagedRows = <T>(pages: { data: { results: T[]; count: number } }[] | undefined) => {
+  const rows = useMemo(() => (pages ?? []).flatMap((page) => page.data.results), [pages]);
+  return { rows, count: pages?.[0]?.data.count ?? rows.length };
+};
+
 const listParams = (filters: ContactFilters): ContactsListParams => {
   const params: ContactsListParams = { page_size: PAGE_SIZE };
   if (filters.q) params.q = filters.q;
@@ -79,23 +96,9 @@ const listParams = (filters: ContactFilters): ContactsListParams => {
 /** Infinite contact list for the given filters. */
 export const useContactsList = (filters: ContactFilters, { enabled = true } = {}) => {
   const result = useContactsListInfinite(listParams(filters), {
-    query: {
-      enabled,
-      // A search keeps the previous rows until the new ones arrive.
-      // The list does not blank out between keystrokes.
-      placeholderData: filters.q ? keepPreviousData : undefined,
-      initialPageParam: 1,
-      getNextPageParam: nextPage,
-    },
+    query: { enabled, ...pagingOptions(!!filters.q) },
   });
-
-  const contacts = useMemo(
-    () => (result.data?.pages ?? []).flatMap((page) => page.data.results),
-    [result.data],
-  );
-
-  const count = result.data?.pages?.[0]?.data.count ?? contacts.length;
-
+  const { rows: contacts, count } = usePagedRows(result.data?.pages);
   return { ...result, contacts, count };
 };
 
@@ -126,20 +129,9 @@ export const useCorrespondents = (q?: string) => {
   const params: CorrespondentsListParams = { page_size: PAGE_SIZE };
   if (q) params.q = q;
   const result = useCorrespondentsListInfinite(params, {
-    query: {
-      placeholderData: q ? keepPreviousData : undefined,
-      initialPageParam: 1,
-      getNextPageParam: nextPage,
-    },
+    query: pagingOptions(!!q),
   });
-
-  const correspondents = useMemo(
-    () => (result.data?.pages ?? []).flatMap((page) => page.data.results),
-    [result.data],
-  );
-
-  const count = result.data?.pages?.[0]?.data.count ?? correspondents.length;
-
+  const { rows: correspondents, count } = usePagedRows(result.data?.pages);
   return { ...result, correspondents, count };
 };
 

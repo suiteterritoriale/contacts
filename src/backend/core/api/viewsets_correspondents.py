@@ -68,10 +68,14 @@ class CorrespondentViewSet(
         """Add this correspondent to the user's contacts, with its score.
 
         ``201`` with the new contact, made from ``contact``. Only an
-        administrator can make it an organization contact. When the user
-        already sees a contact under the address, its score goes to that
-        contact instead, and ``200`` returns it. So does a retry, also after
-        the correspondent went away: ``email`` finds the contact then.
+        administrator can make it an organization contact.
+
+        ``200`` with a contact that the user already sees under the address.
+        The server does not apply ``contact`` to it. When the correspondent
+        exists, its score goes to that contact. A retry finds the contact
+        for ``email`` in the address book of now. It can be a different
+        contact.
+
         ``404`` when the correspondent is gone and no contact has ``email``.
         """
         try:
@@ -82,11 +86,11 @@ class CorrespondentViewSet(
         body.is_valid(raise_exception=True)
         address = body.validated_data["email"]
         context = {**self.get_serializer_context(), "acting_user": request.user}
-        serializer = serializers.ContactSerializer(
-            data=body.validated_data["contact"], context=context
-        )
 
         def create():
+            serializer = serializers.ContactSerializer(
+                data=body.validated_data["contact"], context=context
+            )
             serializer.is_valid(raise_exception=True)
             _deny_org_contact_to_non_admins(
                 self, request.user, serializer.validated_data

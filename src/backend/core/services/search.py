@@ -19,9 +19,10 @@ Dumarais).
 Each queue is asked only for the places still missing, skips the rows
 already placed, and the search stops as soon as every place is filled. It
 is exact (a queue that returns fewer rows than asked for has no more, and a
-later queue only holds lower-priority rows) and fast (no query reads more
-than a few dozen rows, whatever the size of the address book). See
-docs/resource_server.md, "Performance".
+later queue only holds lower-priority rows) and fast (no query returns more
+than a few dozen rows, whatever the size of the address book; PostgreSQL
+can read more rows to find them). See docs/resource_server.md,
+"Performance".
 
 "Matching" means every word of the query is found in the row's
 ``search_text``: names, nickname, company, department, emails and phone
@@ -256,10 +257,10 @@ class _Search:
         """Rows matching a condition, alphabetical, at most ``missing``.
 
         Shared by steps 2, 3 and 4. *condition_for(kind)* gives the filter
-        for each kind, or None to skip the kind. The personal book, the
-        organization book, the correspondents and the groups are queried
-        apart, each read in order and stopped after ``size`` rows, then the
-        short lists are merged.
+        for each kind. For the correspondents, None skips them. The personal
+        book, the organization book, the correspondents and the groups are
+        queried apart, each read in order and stopped after ``size`` rows,
+        then the short lists are merged.
         """
         size = self.missing + SELF_MARGIN
         rows = []

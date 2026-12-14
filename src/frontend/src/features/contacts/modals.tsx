@@ -11,21 +11,19 @@ import { DeleteGroupModal } from "./components/groups/DeleteGroupModal";
 import { GroupFormModal } from "./components/groups/GroupFormModal";
 import { ImportContactsModal } from "./components/import/ImportContactsModal";
 import { SettingsModal } from "./components/settings/SettingsModal";
+import type { Correspondent } from "@/features/api/gen/models";
 import type { Contact, ContactGroup, ContactListItem } from "./types";
 
 type ModalState =
   /**
    * `forkSourceId`: edit a local copy of that read-only contact.
-   * `prefill`: initial values of a new contact (see `ContactFormModal`).
-   * `promote`: the correspondent (id and address) that the new contact
-   *   replaces.
+   * `promote`: the correspondent that the new contact replaces.
    */
   | {
       kind: "contact-form";
       contact: Contact | null;
       forkSourceId?: string;
-      prefill?: Partial<Contact>;
-      promote?: { id: string; email: string };
+      promote?: Correspondent;
     }
   | { kind: "delete-contact"; contact: Contact | ContactListItem; permanent: boolean }
   | { kind: "share-contact"; contact: Contact }
@@ -56,7 +54,6 @@ export const ContactsModalsProvider = ({ children }: PropsWithChildren) => {
           isOpen
           contact={modal.contact}
           forkSourceId={modal.forkSourceId}
-          prefill={modal.prefill}
           promote={modal.promote}
           onClose={close}
           onSaved={(saved) =>

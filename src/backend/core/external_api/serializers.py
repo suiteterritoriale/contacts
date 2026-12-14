@@ -158,8 +158,10 @@ class ContactCardSerializer(_CardSerializer):
             "isCollected": serializers.BooleanField(
                 required=False,
                 help_text="Only as true: an address collected from the user's "
-                "interactions, not in their address book. Report it by address, "
-                "not by uid.",
+                "interactions, not in their address book. Its uid works until "
+                "the address merges into a contact or the user deletes it. "
+                "Prefer to report it by address: the address still resolves "
+                "after the merge.",
             ),
             "source": serializers.CharField(
                 allow_blank=True,
@@ -261,8 +263,10 @@ MAX_CHANNEL_ITEMS = 500
 class InteractionItemSerializer(serializers.Serializer):
     """A card the user interacted with, by uid or by address.
 
-    ``{"uid": …}`` for a card picked from the search, of any kind (their
-    ids never collide); ``{"email": …}`` when the app only knows the
+    ``{"uid": …}`` for a card picked from the search, of any kind. The uid
+    of a collected address works until it merges or the user deletes it.
+    Contacts looks up a uid in each table and expects at most one match:
+    the ids are random UUIDs. ``{"email": …}`` when the app only knows the
     address: Contacts finds the contact or group behind it. Else, for a
     kind that collects, Contacts keeps the address for the user, with
     ``name``.

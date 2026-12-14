@@ -462,7 +462,9 @@ def reconcile_correspondents_task(contact_id=None, user_id=None, addresses=None)
 
     With *contact_id*, see ``correspondents.reconcile_contact``. Without it,
     reconcile the correspondents of *user_id*: only those of *addresses*,
-    when given. A user who changed meanwhile is skipped.
+    when given. The task loads the user when it runs. It skips a user who is
+    missing or inactive, or whose organization changed between that load
+    and the lock.
     """
     from django.core.exceptions import PermissionDenied  # noqa: PLC0415
 

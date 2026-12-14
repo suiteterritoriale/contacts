@@ -472,7 +472,9 @@ page. Its Postgres runs with default settings on shared machines, so compare
 its numbers with earlier runs rather than with production.
 
 Measured on a laptop (dev stack, `DEBUG` on), 1,000,035 contacts (210,000
-in the user's organization), 10.5M interactions, 20 runs per query, limit 10:
+in the user's organization), 10.5M interactions, 20 runs per query, limit 10.
+These numbers are from before the search returned collected addresses. Now
+most steps send one more query, for the collected addresses:
 
 | Query | Results | SQL queries | p50 ms | p95 ms |
 | --- | ---: | ---: | ---: | ---: |

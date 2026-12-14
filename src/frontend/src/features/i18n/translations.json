@@ -212,7 +212,7 @@
           "removePhoto": "Remove",
           "photoError": "This image could not be read.",
           "promoteGone": "This other contact is no longer available.",
-          "promoteExisting": "{{name}} already has this address. The other contact is now part of {{name}}. Your changes are not saved. To keep them in a new contact, save again.",
+          "promoteExisting": "{{name}} already has this address. Your changes are not saved. Save again to create a separate contact, or open {{name}}.",
           "promoteExistingOpen": "Open {{name}}",
           "rgpdNotice": "The details you enter are used only to reach your contacts. Deleted contacts are kept in the trash for {{days}} days, then permanently erased."
         },
@@ -699,7 +699,7 @@
           "removePhoto": "Retirer",
           "photoError": "Cette image n'a pas pu être lue.",
           "promoteGone": "Cet autre contact n'est plus disponible.",
-          "promoteExisting": "{{name}} a déjà cette adresse. L'autre contact fait maintenant partie de {{name}}. Vos modifications ne sont pas enregistrées. Pour les garder dans un nouveau contact, enregistrez à nouveau.",
+          "promoteExisting": "{{name}} a déjà cette adresse. Vos modifications ne sont pas enregistrées. Enregistrez à nouveau pour créer un contact séparé, ou ouvrez {{name}}.",
           "promoteExistingOpen": "Ouvrir {{name}}",
           "rgpdNotice": "Les coordonnées saisies servent uniquement à joindre vos interlocuteurs. Les contacts supprimés sont conservés {{days}} jours dans la corbeille, puis effacés définitivement."
         },
@@ -1186,7 +1186,7 @@
           "removePhoto": "Verwijderen",
           "photoError": "Deze afbeelding kon niet worden gelezen.",
           "promoteGone": "Dit andere contact is niet meer beschikbaar.",
-          "promoteExisting": "{{name}} heeft dit adres al. Het andere contact hoort nu bij {{name}}. Uw wijzigingen zijn niet opgeslagen. Sla opnieuw op om ze in een nieuw contact te bewaren.",
+          "promoteExisting": "{{name}} heeft dit adres al. Uw wijzigingen zijn niet opgeslagen. Sla opnieuw op om een apart contact te maken, of open {{name}}.",
           "promoteExistingOpen": "{{name}} openen",
           "rgpdNotice": "De gegevens die u invoert worden alleen gebruikt om uw contacten te bereiken. Verwijderde contacten blijven {{days}} dagen in de prullenbak en worden daarna definitief gewist."
         },

@@ -1024,7 +1024,7 @@
         "/api/v1.0/correspondents/{id}/promote/": {
             "post": {
                 "operationId": "correspondents_promote_create",
-                "description": "Add this correspondent to the user's contacts, with its score.\n\n``201`` with the new contact, made from ``contact``. Only an\nadministrator can make it an organization contact. When the user\nalready sees a contact under the address, its score goes to that\ncontact instead, and ``200`` returns it. So does a retry, also after\nthe correspondent went away: ``email`` finds the contact then.\n``404`` when the correspondent is gone and no contact has ``email``.",
+                "description": "Add this correspondent to the user's contacts, with its score.\n\n``201`` with the new contact, made from ``contact``. Only an\nadministrator can make it an organization contact.\n\n``200`` with a contact that the user already sees under the address.\nThe server does not apply ``contact`` to it. When the correspondent\nexists, its score goes to that contact. A retry finds the contact\nfor ``email`` in the address book of now. It can be a different\ncontact.\n\n``404`` when the correspondent is gone and no contact has ``email``.",
                 "parameters": [
                     {
                         "in": "path",

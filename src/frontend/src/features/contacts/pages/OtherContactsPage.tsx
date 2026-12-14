@@ -1,9 +1,4 @@
-/**
- * The "Other contacts" page lists the user's correspondents: addresses the
- * user interacted with in other apps, not in their contacts. A row can become a contact (the create form opens with
- * its name and address, and the contact takes its score) or be deleted.
- * The header search filters the list, and the list loads more rows on scroll.
- */
+/** The "Other contacts" page: the addresses the user collected in other apps. */
 
 import { useTranslation } from "react-i18next";
 import { Button, Spinner } from "@gouvfr-lasuite/ui-components";
@@ -69,11 +64,7 @@ export const OtherContactsPage = ({ search }: { search: OtherContactsSearch }) =
                         openModal({
                           kind: "contact-form",
                           contact: null,
-                          promote: { id: other.id, email: other.email },
-                          prefill: {
-                            full_name: other.name,
-                            emails: [{ type: "work", value: other.email }],
-                          },
+                          promote: other,
                         })
                       }
                     />

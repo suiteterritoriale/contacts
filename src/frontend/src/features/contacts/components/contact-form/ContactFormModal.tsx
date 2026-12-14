@@ -30,6 +30,7 @@ import {
 } from "../../hooks/useContactsQueries";
 import { composedNameOf, isOrganization } from "../../utils";
 import { ContactAvatar } from "../avatar/ContactAvatar";
+import type { Correspondent } from "@/features/api/gen/models";
 import type { Contact, ContactPayload, TypedValue } from "../../types";
 
 const PHOTO_SIZE = 192;
@@ -175,17 +176,11 @@ interface ContactFormModalProps {
    */
   forkSourceId?: string;
   /**
-   * Initial values of a new contact, when `contact` is null. Only the name
-   * fields, `kind` and `emails` are read.
+   * The correspondent that the new contact replaces, when `contact` is null.
+   * The form starts with its name and address. The save sends its original
+   * address, also when the user edits the emails of the form.
    */
-  prefill?: Partial<Contact>;
-  /**
-   * The correspondent that the new contact replaces. `email` is its
-   * original address. It stays the same when the user edits the emails of
-   * the form. The server returns the contact the user already has under
-   * that address, or creates the contact. The contact gets the score.
-   */
-  promote?: { id: string; email: string };
+  promote?: Correspondent;
   onSaved?: (contact: Contact) => void;
 }
 
@@ -194,7 +189,6 @@ export const ContactFormModal = ({
   contact,
   onClose,
   forkSourceId,
-  prefill,
   promote,
   onSaved,
 }: ContactFormModalProps) => {
@@ -207,7 +201,9 @@ export const ContactFormModal = ({
   const { labels } = useLabels();
   const photoInputRef = useRef<HTMLInputElement>(null);
 
-  const initial: Partial<Contact> = contact ?? prefill ?? {};
+  const initial: Partial<Contact> =
+    contact ??
+    (promote ? { full_name: promote.name, emails: [{ type: "work", value: promote.email }] } : {});
   const [isOrg, setIsOrg] = useState(isOrganization(initial));
   const [formOfAddress, setFormOfAddress] = useState<string>(initial.form_of_address ?? "");
   const [honorificPrefix, setHonorificPrefix] = useState(initial.honorific_prefix ?? "");
@@ -285,8 +281,9 @@ export const ContactFormModal = ({
   const [addresses, setAddresses] = useState<TypedValue[]>(contact?.addresses ?? []);
   const [urls, setUrls] = useState<TypedValue[]>(contact?.urls ?? []);
   const [error, setError] = useState<string | null>(null);
-  // The contact that already had the promoted address. The server merged the
-  // other contact into it, but did not apply the draft.
+  // An existing contact that the server returned for the promoted address.
+  // The server did not apply the draft. The form stays open, so the user can
+  // decide what to do next.
   const [existing, setExisting] = useState<Contact | null>(null);
 
   const isEdit = contact !== null;

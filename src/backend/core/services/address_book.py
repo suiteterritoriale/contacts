@@ -31,25 +31,12 @@ def find(user: models.User, address: str | None) -> models.Contact | None:
         # overlay's includes what it inherits), so the trigram index finds
         # the candidates. The filter also matches a longer address
         # (bob@example.org.uk) or the address typed in another field: the
-        # exact address is checked on each candidate, one batch at a time.
+        # exact address is checked on each candidate. The iterator reads
+        # the candidates in batches and stops at the first match.
         candidates = book.filter(search_text__contains=f" {fold(address)}").order_by(
             "created_at", "pk"
         )
-        if (contact := _first_with_address(candidates, address)) is not None:
-            return contact
-    return None
-
-
-def _first_with_address(
-    candidates: models.ContactQuerySet, address: str
-) -> models.Contact | None:
-    """The first of the ordered *candidates* that shows *address*, or None."""
-    start = 0
-    while True:
-        batch = list(candidates[start : start + CANDIDATE_BATCH_SIZE])
-        for contact in batch:
+        for contact in candidates.iterator(chunk_size=CANDIDATE_BATCH_SIZE):
             if address in contact.email_values:
                 return contact
-        if len(batch) < CANDIDATE_BATCH_SIZE:
-            return None
-        start += CANDIDATE_BATCH_SIZE
+    return None

@@ -179,7 +179,8 @@ def test_authentication_getter_existing_user_with_email(
 
     monkeypatch.setattr(OIDCAuthenticationBackend, "get_userinfo", get_userinfo_mocked)
 
-    # Only 1 query because email and names have not changed
+    # No update: the email and the names did not change. The second query
+    # looks for a correspondent of the user's own address.
     with django_assert_num_queries(2):
         authenticated_user = klass.get_or_create_user(
             access_token="test-token", id_token=None, payload=None

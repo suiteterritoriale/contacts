@@ -5,18 +5,18 @@ creates it, for the kinds that collect (see ``interactions.collects``). The
 search suggests it.
 
 When the user sees a contact under the address, the correspondent merges
-into that contact. Its score moves to the contact, then the correspondent
-goes away. Two triggers start the merge:
+into that contact. Its score moves to the contact. Then the merge deletes
+the correspondent. The merge runs in two modes:
 
-- Promotion (``promote``): the user adds the correspondent to their
-  contacts. The merge runs in the same request.
-- Reconciliation (``reconcile``): a contact write makes the address resolve
-  to a card. The write queues a task for after the commit
-  (``core.tasks.queue_reconciliation``), and takes no lock for it. A report
-  that creates a correspondent also queues one for its new addresses. Thus
-  a contact save and a first report that commit in either order merge.
-  Delivery is best effort. The command ``reconcile_correspondents`` merges what a
-  lost task left.
+- In the request: a promotion (``promote``), or a contact that another
+  Suite app adds (``merge_address``).
+- In a task after the commit (``reconcile``): a contact write can make
+  the address resolve to a card. The write queues the task
+  (``core.tasks.queue_reconciliation``) and takes no lock for it. A report
+  that creates a correspondent also queues a task for its new addresses.
+  Thus a contact save and a first report merge in either commit order.
+  Delivery is best effort. The command ``reconcile_correspondents`` merges
+  what a lost task left.
 
 A correspondent can exist next to a saved contact until a reconciliation
 succeeds. In that time, the search can suggest both.
@@ -88,7 +88,8 @@ def forget_own_address(user: models.User) -> None:
     """Delete the correspondent of *user* for their own email address.
 
     A user can get a new address that they collected before. Contacts does
-    not keep the user's own address. Does nothing for a stale user.
+    not keep the user's own address. Does nothing for a user who is missing
+    or inactive, or whose organization changed after the load of *user*.
     """
     if find(user, user.email) is None:
         return
@@ -123,18 +124,19 @@ def fill_name(correspondent: models.Correspondent, name: str) -> None:
     )
 
 
-def merge_correspondent_into_contact(
-    correspondent: models.Correspondent, contact: models.Contact
+def _merge(
+    user: models.User, correspondent: models.Correspondent, contact: models.Contact
 ) -> None:
-    """Move the history of *correspondent* to *contact*, then delete it.
+    """Move the history of *correspondent* to *contact*.
 
-    The score and the count join those of the contact (``Interaction.add``;
-    the history of an overlay goes to the row it covers). Call it under the
-    lock of the correspondent's user, in one transaction.
+    Then delete *correspondent*. The score and the count join those of the
+    contact (``Interaction.add``). The history of an overlay goes to the row
+    that it covers. *user* owns *correspondent*. Call this function under
+    the lock of *user*, in one transaction.
     """
     for interaction in correspondent.interactions.all():
         models.Interaction.add(
-            correspondent.user,
+            user,
             contact=contact,
             weight=interaction.score,
             count=interaction.count,
@@ -151,8 +153,7 @@ def merge_address(user: models.User, address: str, contact: models.Contact) -> N
     correspondent = find(user, address)
     if correspondent is None:
         return
-    correspondent.user = user
-    merge_correspondent_into_contact(correspondent, contact)
+    _merge(user, correspondent, contact)
 
 
 def reconcile(user: models.User, addresses: Iterable[str] | None = None) -> int:
@@ -162,8 +163,8 @@ def reconcile(user: models.User, addresses: Iterable[str] | None = None) -> int:
     merges into the card that ``address_book.find`` gives for its address.
     It is safe to repeat: a merged correspondent is gone. A later run can
     merge correspondents that became eligible since. Returns how many
-    merged. Raises ``PermissionDenied`` for a deleted, inactive or moved
-    user.
+    merged. Raises ``PermissionDenied`` for a user who is missing or
+    inactive, or whose organization changed after the load of *user*.
     """
     with user_transactions.serialize_for_user(user):
         rows = models.Correspondent.objects.filter(
@@ -178,8 +179,7 @@ def reconcile(user: models.User, addresses: Iterable[str] | None = None) -> int:
             contact = address_book.find(user, correspondent.value)
             if contact is None:
                 continue
-            correspondent.user = user
-            merge_correspondent_into_contact(correspondent, contact)
+            _merge(user, correspondent, contact)
             merged += 1
         return merged
 
@@ -202,7 +202,8 @@ def reconcile_contact(
     card is not always the saved contact. For example, a personal contact
     comes before an organization contact with the same address.
 
-    It skips a user who is now deleted, inactive or in another organization.
+    It skips a user who is missing or inactive, or whose organization
+    changed between the load of the user and the lock.
     It does nothing for a deleted contact or a contact with no email.
     It returns the number of merged correspondents.
     """
@@ -242,7 +243,7 @@ def promote(
     address: str,
     create: Callable[[], models.Contact],
 ) -> tuple[models.Contact, bool]:
-    """Make sure *user* has a contact for a correspondent, with its score.
+    """Promote a correspondent, or return the contact for its address.
 
     *correspondent_id* names the correspondent. *address* is its address as
     the user saw it. The form can change the emails of the new contact, but
@@ -253,9 +254,9 @@ def promote(
     - Else, when the correspondent exists, ``create()`` makes the contact.
     - The correspondent, if it exists, merges into the contact.
 
-    No record links a promotion to its contact. A retry gets the contact
-    that resolves the address now. This is the first contact only while it
-    has the address. Returns ``(contact, created)``.
+    No record links a promotion to its contact. A retry resolves the
+    address against the address book of now. It can return a different
+    contact. Returns ``(contact, created)``.
 
     Raises ``Correspondent.DoesNotExist`` when the correspondent is gone and
     no card has the address. The request is stale, and nothing is created.
@@ -265,7 +266,6 @@ def promote(
             user=user, pk=correspondent_id
         ).first()
         if correspondent is not None:
-            correspondent.user = user
             address = correspondent.value
         contact = address_book.find(user, address)
         if correspondent is None:
@@ -275,5 +275,5 @@ def promote(
         created = contact is None
         if created:
             contact = create()
-        merge_correspondent_into_contact(correspondent, contact)
+        _merge(user, correspondent, contact)
         return contact, created
