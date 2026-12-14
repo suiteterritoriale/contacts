@@ -7,7 +7,7 @@ import { baseApiUrl } from "../api/utils";
 import { APIError } from "../api/APIError";
 import { SpinnerPage } from "@/features/ui/components/spinner/SpinnerPage";
 import { useConfig } from "@/features/config/ConfigProvider";
-import { attemptSilentLogin } from "./silent-login";
+import { attemptSilentLogin, clearPendingSilentLogin } from "./silent-login";
 
 export const logout = () => {
   window.location.replace(new URL("logout/", baseApiUrl()).href);
@@ -32,9 +32,9 @@ export const AuthContext = React.createContext<AuthContextInterface>({});
 export const useAuth = () => React.useContext(AuthContext);
 
 export const Auth = ({ children, redirect }: PropsWithChildren & { redirect?: boolean }) => {
-  const { config } = useConfig();
   const [user, setUser] = useState<User | null>();
-  const [silentLoginPending, setSilentLoginPending] = useState(false);
+  const { config } = useConfig();
+  const silentLoginEnabled = config.FRONTEND_SILENT_LOGIN_ENABLED;
 
   const init = useCallback(async () => {
     try {
@@ -42,20 +42,25 @@ export const Auth = ({ children, redirect }: PropsWithChildren & { redirect?: bo
       // branches below decide whether to redirect.
       const response = await fetchAPI(`users/me/`, { skipAuthRedirect: true });
       const data = (await response.json()) as User;
+      clearPendingSilentLogin();
       setUser(data);
       return data;
     } catch (error) {
-      if (error instanceof APIError && error.code === 401) {
-        if (config.FRONTEND_SILENT_LOGIN_ENABLED && attemptSilentLogin()) {
-          setSilentLoginPending(true);
-        } else if (redirect) {
-          login(typeof window !== "undefined" ? window.location.href : undefined);
-        }
+      const is401 = error instanceof APIError && error.code === 401;
+
+      // Keep the user state during the redirect, so the spinner stays on first load.
+      if (is401 && silentLoginEnabled && attemptSilentLogin()) {
+        return null;
       }
-      setUser(null);
+
+      if (redirect && is401) {
+        login(typeof window !== "undefined" ? window.location.href : undefined);
+      } else {
+        setUser(null);
+      }
       return null;
     }
-  }, [config.FRONTEND_SILENT_LOGIN_ENABLED, redirect]);
+  }, [redirect, silentLoginEnabled]);
 
   const refreshUser = async () => {
     void init();
@@ -81,7 +86,7 @@ export const Auth = ({ children, redirect }: PropsWithChildren & { redirect?: bo
     }
   }, [user?.language]);
 
-  if (user === undefined || shouldRedirectNoAccess || silentLoginPending) {
+  if (user === undefined || shouldRedirectNoAccess) {
     return <SpinnerPage />;
   }
 

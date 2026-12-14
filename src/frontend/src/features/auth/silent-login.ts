@@ -1,54 +1,64 @@
 import { baseApiUrl } from "@/features/api/utils";
 
-/** Minimum delay between two silent login attempts. */
+// The pending marker is per tab, so it uses sessionStorage.
+// The cooldown applies to all tabs, so it uses localStorage.
+const SILENT_LOGIN_RETRY_KEY = "contacts_silent-login-retry";
+const SILENT_LOGIN_PENDING_KEY = "contacts_silent-login-pending";
 const SILENT_LOGIN_RETRY_INTERVAL = 30 * 1000;
 
-const SILENT_LOGIN_RETRY_KEY = "silent_login_retry";
+const hasRetryCooldownElapsed = () => {
+  const nextRetryTime = Number(localStorage.getItem(SILENT_LOGIN_RETRY_KEY));
+  // A missing or corrupted value does not block silent login.
+  if (!nextRetryTime || Number.isNaN(nextRetryTime)) {
+    return true;
+  }
+  return Date.now() > nextRetryTime;
+};
+
+const startCooldown = () => {
+  localStorage.setItem(SILENT_LOGIN_RETRY_KEY, String(Date.now() + SILENT_LOGIN_RETRY_INTERVAL));
+};
+
+/** Clear the pending attempt of this tab after login. Keep the shared cooldown. */
+export const clearPendingSilentLogin = () => {
+  try {
+    sessionStorage.removeItem(SILENT_LOGIN_PENDING_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+};
 
 /**
- * Replace the current window location with the silent login URL.
+ * Start a silent login, or clear a pending attempt. Call it only for an anonymous visitor.
  *
- * The silent login URL is the same as the login URL, but with the silent
- * parameter set to true and the returnTo parameter set to the current window
- * location so the OIDC callback redirects the user back to where they were.
+ * Sends silent=true and the current URL as returnTo to the backend.
+ * The backend then asks the provider for prompt=none.
+ * Returns true if the redirect starts.
  */
-const silentLogin = () => {
+export const attemptSilentLogin = () => {
+  try {
+    // The earlier attempt did not log the visitor in.
+    // End it and restart the cooldown, so the app does not retry at once.
+    if (sessionStorage.getItem(SILENT_LOGIN_PENDING_KEY)) {
+      sessionStorage.removeItem(SILENT_LOGIN_PENDING_KEY);
+      startCooldown();
+      return false;
+    }
+
+    if (!hasRetryCooldownElapsed()) {
+      return false;
+    }
+
+    startCooldown();
+    sessionStorage.setItem(SILENT_LOGIN_PENDING_KEY, "1");
+  } catch {
+    // Without saved retry state, do not start a silent login.
+    return false;
+  }
+
   const url = new URL("authenticate/", baseApiUrl());
   url.searchParams.set("silent", "true");
   url.searchParams.set("returnTo", window.location.href);
   window.location.replace(url.href);
-};
-
-/** Check if a silent login can be triggered according to the last retry time. */
-export const canAttemptSilentLogin = () => {
-  try {
-    const lastRetryDate = Number(localStorage.getItem(SILENT_LOGIN_RETRY_KEY));
-    if (!lastRetryDate || Number.isNaN(lastRetryDate)) return true;
-    return Date.now() > lastRetryDate;
-  } catch {
-    // Storage unavailable (private browsing, quota): allow the attempt.
-    return true;
-  }
-};
-
-/** Set the next retry time in localStorage. */
-const setNextRetryTime = () => {
-  try {
-    localStorage.setItem(SILENT_LOGIN_RETRY_KEY, String(Date.now() + SILENT_LOGIN_RETRY_INTERVAL));
-  } catch {
-    // Storage unavailable: the navigation started below still guards this run.
-  }
-};
-
-/**
- * Attempt to perform a silent login.
- *
- * Returns false when the retry interval has not elapsed yet, so callers can
- * fall back to the regular login flow.
- */
-export const attemptSilentLogin = () => {
-  if (!canAttemptSilentLogin()) return false;
-  setNextRetryTime();
-  silentLogin();
   return true;
 };
