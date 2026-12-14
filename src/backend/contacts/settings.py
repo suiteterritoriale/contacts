@@ -769,18 +769,26 @@ class Base(Configuration):
         30, environ_name="INTERACTION_HALF_LIFE_DAYS", environ_prefix=None
     )
     # What one interaction of each kind adds to the score: writing to
-    # someone says more than receiving mail from them.
+    # someone says more than receiving mail from them. A kind with
+    # "collects" adds an unknown address to the user's correspondents. An
+    # email received does not: anyone can send one.
     INTERACTION_KINDS = values.DictValue(
         default={
-            "share": {"weight": 1.0},
-            "email_sent": {"weight": 1.0},
-            "event_invite": {"weight": 1.0},
-            "mention": {"weight": 0.5},
+            "share": {"weight": 1.0, "collects": True},
+            "email_sent": {"weight": 1.0, "collects": True},
+            "event_invite": {"weight": 1.0, "collects": True},
+            "mention": {"weight": 0.5, "collects": True},
             "email_received": {"weight": 0.2},
             "added_as_contact": {"weight": 2.0},
         },
         environ_name="INTERACTION_KINDS",
         environ_prefix=None,
+    )
+    # Factor on the rank of a correspondent in the search: below 1, a saved
+    # contact with the same score comes first. The stored score stays whole.
+    # 0 or more.
+    CORRESPONDENTS_RANK_WEIGHT = values.FloatValue(
+        0.5, environ_name="CORRESPONDENTS_RANK_WEIGHT", environ_prefix=None
     )
     # An interaction with more people than this (a mass mailing, a share
     # with a whole team) weighs threshold / n per person.
@@ -876,6 +884,8 @@ class Base(Configuration):
                 "OIDC_ALLOW_DUPLICATE_EMAILS cannot be set to True simultaneously. "
             )
 
+        if cls.CORRESPONDENTS_RANK_WEIGHT < 0:
+            raise ValueError("CORRESPONDENTS_RANK_WEIGHT must be 0 or more.")
         if cls.FRONTEND_SILENT_LOGIN_ENABLED:
             missing = get_silent_login_blockers(cls)
             if missing:

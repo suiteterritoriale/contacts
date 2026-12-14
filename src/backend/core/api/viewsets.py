@@ -44,6 +44,15 @@ logger = logging.getLogger(__name__)
 # pylint: disable=too-many-ancestors
 
 
+def _deny_org_contact_to_non_admins(view, user, validated_data):
+    """Refuse an organization contact from a user who is not an administrator."""
+    if validated_data.get("is_org_contact") and not user_is_admin(user):
+        view.permission_denied(
+            view.request,
+            message="Only an administrator can create an organization contact.",
+        )
+
+
 class SerializerPerActionMixin:
     """
     A mixin to allow to define serializer classes for each action.
@@ -465,13 +474,9 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
     # or not at all.
 
     def perform_create(self, serializer):
-        if serializer.validated_data.get("is_org_contact") and not user_is_admin(
-            self.acting_user
-        ):
-            self.permission_denied(
-                self.request,
-                message="Only an administrator can create an organization contact.",
-            )
+        _deny_org_contact_to_non_admins(
+            self, self.acting_user, serializer.validated_data
+        )
         with transaction.atomic():
             serializer.save()
 

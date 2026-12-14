@@ -54,8 +54,8 @@ make test-front         # vitest
 ### Backend Structure (`src/backend/`)
 - `contacts/` - Django project configuration (settings, urls, wsgi)
 - `core/` - Main application code:
-  - `models.py` - Organization, User, Contact, ContactGroup, ContactLabel, Channel, Interaction
-  - `api/` - DRF viewsets/serializers (+ `viewsets_channels.py`, `viewsets_task.py`)
+  - `models.py` - Organization, User, Contact, ContactGroup, ContactLabel, Channel, Interaction, Correspondent ("other contacts" in the UI)
+  - `api/` - DRF viewsets/serializers (+ `viewsets_channels.py`, `viewsets_correspondents.py`, `viewsets_task.py`)
   - `authentication/` - OIDC backend + channel API-key authentication
   - `services/vcf_service.py`, `services/csv_service.py` - vCard / CSV parse+serialize
   - `services/search.py`, `external_api/` - ranked people/group search and

@@ -4,7 +4,7 @@
  * rows offer restore and delete-forever instead.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button, DropdownMenu, Spinner } from "@gouvfr-lasuite/ui-components";
@@ -28,6 +28,7 @@ import type { ContactListItem } from "../../types";
 import { isOrganization, sectionLetterOf, sortNameOf, splitAroundFamilyName } from "../../utils";
 import { ContactAvatar } from "../avatar/ContactAvatar";
 import { LabelBadge } from "../labels/LabelBadge";
+import { NextPageSentinel } from "./NextPageSentinel";
 
 const exportUrl = (format: "vcf" | "csv") =>
   new URL(`contacts/export-${format}/`, baseApiUrl("1.0")).href;
@@ -161,8 +162,8 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
   const { openModal } = useContactsModals();
   const isTrash = mode === "trash";
   const filters = isTrash ? { trash: true } : filtersFromSearch(search);
-  const { contacts, count, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useContactsList(filters);
+  const list = useContactsList(filters);
+  const { contacts, count, isLoading } = list;
   const { labels } = useLabels();
   const restoreContact = useRestoreContact();
 
@@ -192,19 +193,6 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
     }
     return [...buckets.entries()].map(([letter, items]) => ({ letter, items }));
   }, [contacts, isTrash, search.q]);
-
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel || !hasNextPage) return undefined;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting) && !isFetchingNextPage) {
-        void fetchNextPage();
-      }
-    });
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, contacts.length]);
 
   const emptyMessage = isTrash
     ? t("contacts.trash.empty")
@@ -317,9 +305,7 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
               })}
             </div>
           ))}
-          <div ref={sentinelRef} className="contact-list__sentinel">
-            {isFetchingNextPage && <Spinner size="sm" />}
-          </div>
+          <NextPageSentinel {...list} />
         </div>
       )}
     </div>

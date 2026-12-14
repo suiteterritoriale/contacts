@@ -81,7 +81,8 @@
           "contacts": "Contacts",
           "groups": "Groups",
           "favorites": "Favorites",
-          "trash": "Trash"
+          "trash": "Trash",
+          "otherContacts": "Other contacts"
         },
         "sidebar": {
           "navigation": "Address book",
@@ -91,6 +92,7 @@
         },
         "search": {
           "placeholder": "Search contacts",
+          "otherPlaceholder": "Search other contacts",
           "clear": "Clear the search"
         },
         "favorites": {
@@ -113,6 +115,8 @@
           "empty": "No contacts yet. Create one or import a file.",
           "noResults": "No contact matches your search.",
           "noMatch": "No contact matches this filter.",
+          "loadMoreError": "The rest of the list could not be loaded.",
+          "retry": "Retry",
           "filter": "Filter",
           "filterAll": "All contacts",
           "sortAsc": "Sort A to Z",
@@ -207,6 +211,9 @@
           "changePhoto": "Change photo",
           "removePhoto": "Remove",
           "photoError": "This image could not be read.",
+          "promoteGone": "This other contact is no longer available.",
+          "promoteExisting": "{{name}} already has this address. Your changes are not saved. Save again to create a separate contact, or open {{name}}.",
+          "promoteExistingOpen": "Open {{name}}",
           "rgpdNotice": "The details you enter are used only to reach your contacts. Deleted contacts are kept in the trash for {{days}} days, then permanently erased."
         },
         "deleteModal": {
@@ -299,6 +306,14 @@
           "deleteForeverNamed": "Delete {{name}} forever",
           "banner": "This contact is in the trash.",
           "retention": "Contacts in the trash are permanently deleted after {{days}} days."
+        },
+        "otherContacts": {
+          "notice": "People you wrote to, shared with or invited in other apps, who are not in your contacts. Apps suggest them to you.",
+          "empty": "No other contacts.",
+          "add": "Add to contacts",
+          "addNamed": "Add {{name}} to contacts",
+          "delete": "Delete",
+          "deleteNamed": "Delete {{name}}"
         },
         "import": {
           "title": "Import contacts",
@@ -553,7 +568,8 @@
           "contacts": "Contacts",
           "groups": "Groupes",
           "favorites": "Favoris",
-          "trash": "Corbeille"
+          "trash": "Corbeille",
+          "otherContacts": "Autres contacts"
         },
         "sidebar": {
           "navigation": "Carnet d'adresses",
@@ -563,6 +579,7 @@
         },
         "search": {
           "placeholder": "Rechercher un contact",
+          "otherPlaceholder": "Rechercher dans les autres contacts",
           "clear": "Effacer la recherche"
         },
         "favorites": {
@@ -585,6 +602,8 @@
           "empty": "Aucun contact. Créez-en un ou importez un fichier.",
           "noResults": "Aucun contact ne correspond à votre recherche.",
           "noMatch": "Aucun contact ne correspond à ce filtre.",
+          "loadMoreError": "La suite de la liste n'a pas pu être chargée.",
+          "retry": "Réessayer",
           "filter": "Filtrer",
           "filterAll": "Tous les contacts",
           "sortAsc": "Trier de A à Z",
@@ -679,6 +698,9 @@
           "changePhoto": "Changer la photo",
           "removePhoto": "Retirer",
           "photoError": "Cette image n'a pas pu être lue.",
+          "promoteGone": "Cet autre contact n'est plus disponible.",
+          "promoteExisting": "{{name}} a déjà cette adresse. Vos modifications ne sont pas enregistrées. Enregistrez à nouveau pour créer un contact séparé, ou ouvrez {{name}}.",
+          "promoteExistingOpen": "Ouvrir {{name}}",
           "rgpdNotice": "Les coordonnées saisies servent uniquement à joindre vos interlocuteurs. Les contacts supprimés sont conservés {{days}} jours dans la corbeille, puis effacés définitivement."
         },
         "deleteModal": {
@@ -771,6 +793,14 @@
           "deleteForeverNamed": "Supprimer définitivement {{name}}",
           "banner": "Ce contact est dans la corbeille.",
           "retention": "Les contacts de la corbeille sont supprimés définitivement après {{days}} jours."
+        },
+        "otherContacts": {
+          "notice": "Les personnes à qui vous avez écrit, partagé ou envoyé une invitation dans les autres applications, et qui ne sont pas dans vos contacts. Les applications vous les suggèrent.",
+          "empty": "Aucun autre contact.",
+          "add": "Ajouter aux contacts",
+          "addNamed": "Ajouter {{name}} aux contacts",
+          "delete": "Supprimer",
+          "deleteNamed": "Supprimer {{name}}"
         },
         "import": {
           "title": "Importer des contacts",
@@ -1025,7 +1055,8 @@
           "contacts": "Contacten",
           "groups": "Groepen",
           "favorites": "Favorieten",
-          "trash": "Prullenbak"
+          "trash": "Prullenbak",
+          "otherContacts": "Andere contacten"
         },
         "sidebar": {
           "navigation": "Adresboek",
@@ -1035,6 +1066,7 @@
         },
         "search": {
           "placeholder": "Contacten zoeken",
+          "otherPlaceholder": "Andere contacten zoeken",
           "clear": "Zoekopdracht wissen"
         },
         "favorites": {
@@ -1057,6 +1089,8 @@
           "empty": "Nog geen contacten. Maak er een aan of importeer een bestand.",
           "noResults": "Geen contact komt overeen met uw zoekopdracht.",
           "noMatch": "Geen contact komt overeen met dit filter.",
+          "loadMoreError": "De rest van de lijst kon niet worden geladen.",
+          "retry": "Opnieuw proberen",
           "filter": "Filteren",
           "filterAll": "Alle contacten",
           "sortAsc": "Sorteren van A tot Z",
@@ -1151,6 +1185,9 @@
           "changePhoto": "Foto wijzigen",
           "removePhoto": "Verwijderen",
           "photoError": "Deze afbeelding kon niet worden gelezen.",
+          "promoteGone": "Dit andere contact is niet meer beschikbaar.",
+          "promoteExisting": "{{name}} heeft dit adres al. Uw wijzigingen zijn niet opgeslagen. Sla opnieuw op om een apart contact te maken, of open {{name}}.",
+          "promoteExistingOpen": "{{name}} openen",
           "rgpdNotice": "De gegevens die u invoert worden alleen gebruikt om uw contacten te bereiken. Verwijderde contacten blijven {{days}} dagen in de prullenbak en worden daarna definitief gewist."
         },
         "deleteModal": {
@@ -1243,6 +1280,14 @@
           "deleteForeverNamed": "{{name}} definitief verwijderen",
           "banner": "Dit contact staat in de prullenbak.",
           "retention": "Contacten in de prullenbak worden na {{days}} dagen definitief verwijderd."
+        },
+        "otherContacts": {
+          "notice": "Mensen naar wie u schreef, met wie u deelde of die u uitnodigde in andere apps, en die niet in uw contacten staan. Apps stellen ze aan u voor.",
+          "empty": "Geen andere contacten.",
+          "add": "Toevoegen aan contacten",
+          "addNamed": "{{name}} toevoegen aan contacten",
+          "delete": "Verwijderen",
+          "deleteNamed": "{{name}} verwijderen"
         },
         "import": {
           "title": "Contacten importeren",

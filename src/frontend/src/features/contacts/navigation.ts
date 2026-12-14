@@ -21,6 +21,14 @@ export const parseContactsSearch = (search: Record<string, unknown>): ContactsSe
   sort: search.sort === "desc" ? "desc" : undefined,
 });
 
+export interface OtherContactsSearch {
+  q?: string;
+}
+
+export const parseOtherContactsSearch = (search: Record<string, unknown>): OtherContactsSearch => ({
+  q: nonEmpty(search.q),
+});
+
 export const filtersFromSearch = (search: ContactsSearch): ContactFilters => ({
   q: search.q,
   label: search.label,

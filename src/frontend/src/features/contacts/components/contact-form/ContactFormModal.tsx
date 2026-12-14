@@ -19,16 +19,18 @@ import {
 } from "@gouvfr-lasuite/ui-components";
 import { useAuth } from "@/features/auth/Auth";
 import { ImageAdd, Plus, XMark } from "@gouvfr-lasuite/ui-components/icons";
-import { errorToString } from "@/features/api/APIError";
+import { APIError, errorToString } from "@/features/api/APIError";
 import { useConfig } from "@/features/config/ConfigProvider";
 import {
   useCreateContact,
   useForkContact,
   useLabels,
+  usePromoteCorrespondent,
   useUpdateContact,
 } from "../../hooks/useContactsQueries";
 import { composedNameOf, isOrganization } from "../../utils";
 import { ContactAvatar } from "../avatar/ContactAvatar";
+import type { Correspondent } from "@/features/api/gen/models";
 import type { Contact, ContactPayload, TypedValue } from "../../types";
 
 const PHOTO_SIZE = 192;
@@ -173,6 +175,12 @@ interface ContactFormModalProps {
    * to pre-fill the form.
    */
   forkSourceId?: string;
+  /**
+   * The correspondent that the new contact replaces, when `contact` is null.
+   * The form starts with its name and address. The save sends its original
+   * address, also when the user edits the emails of the form.
+   */
+  promote?: Correspondent;
   onSaved?: (contact: Contact) => void;
 }
 
@@ -181,6 +189,7 @@ export const ContactFormModal = ({
   contact,
   onClose,
   forkSourceId,
+  promote,
   onSaved,
 }: ContactFormModalProps) => {
   const { t } = useTranslation();
@@ -188,10 +197,13 @@ export const ContactFormModal = ({
   const createContact = useCreateContact();
   const updateContact = useUpdateContact();
   const forkContact = useForkContact();
+  const promoteCorrespondent = usePromoteCorrespondent();
   const { labels } = useLabels();
   const photoInputRef = useRef<HTMLInputElement>(null);
 
-  const initial: Partial<Contact> = contact ?? {};
+  const initial: Partial<Contact> =
+    contact ??
+    (promote ? { full_name: promote.name, emails: [{ type: "work", value: promote.email }] } : {});
   const [isOrg, setIsOrg] = useState(isOrganization(initial));
   const [formOfAddress, setFormOfAddress] = useState<string>(initial.form_of_address ?? "");
   const [honorificPrefix, setHonorificPrefix] = useState(initial.honorific_prefix ?? "");
@@ -261,7 +273,7 @@ export const ContactFormModal = ({
   const [photo, setPhoto] = useState(contact?.photo ?? "");
   const [labelIds, setLabelIds] = useState<string[]>(contact?.label_ids ?? []);
   const [emails, setEmails] = useState<TypedValue[]>(
-    contact?.emails?.length ? contact.emails : [{ type: "work", value: "" }],
+    initial.emails?.length ? initial.emails : [{ type: "work", value: "" }],
   );
   const [phones, setPhones] = useState<TypedValue[]>(
     contact?.phones?.length ? contact.phones : [{ type: "work", value: "" }],
@@ -269,9 +281,17 @@ export const ContactFormModal = ({
   const [addresses, setAddresses] = useState<TypedValue[]>(contact?.addresses ?? []);
   const [urls, setUrls] = useState<TypedValue[]>(contact?.urls ?? []);
   const [error, setError] = useState<string | null>(null);
+  // An existing contact that the server returned for the promoted address.
+  // The server did not apply the draft. The form stays open, so the user can
+  // decide what to do next.
+  const [existing, setExisting] = useState<Contact | null>(null);
 
   const isEdit = contact !== null;
-  const isPending = createContact.isPending || updateContact.isPending || forkContact.isPending;
+  const isPending =
+    createContact.isPending ||
+    updateContact.isPending ||
+    forkContact.isPending ||
+    promoteCorrespondent.isPending;
   const { user } = useAuth();
   const [shareOnCreate, setShareOnCreate] = useState(false);
   // Editing a shared contact itself (administrators), or creating one.
@@ -328,13 +348,23 @@ export const ContactFormModal = ({
         saved = await updateContact.mutateAsync({ id: overlay.data.id, data: payload });
       } else if (isEdit) {
         saved = await updateContact.mutateAsync({ id: contact.id, data: payload });
+      } else if (promote && !existing) {
+        saved = await promoteCorrespondent.mutateAsync({
+          id: promote.id,
+          data: { email: promote.email, contact: payload },
+        });
+        if (saved.status === 200) {
+          setExisting(saved.data);
+          return;
+        }
       } else {
         saved = await createContact.mutateAsync({ data: payload });
       }
       onClose();
       onSaved?.(saved.data);
     } catch (err) {
-      setError(errorToString(err as Error));
+      const gone = promote && err instanceof APIError && err.code === 404;
+      setError(gone ? t("contacts.form.promoteGone") : errorToString(err as Error));
     }
   };
 
@@ -362,6 +392,18 @@ export const ContactFormModal = ({
     >
       <div className="contact-form">
         {error && <Alert type={VariantType.ERROR}>{error}</Alert>}
+        {existing && (
+          <Alert
+            type={VariantType.WARNING}
+            tertiaryLabel={t("contacts.form.promoteExistingOpen", { name: existing.display_name })}
+            tertiaryOnClick={() => {
+              onClose();
+              onSaved?.(existing);
+            }}
+          >
+            {t("contacts.form.promoteExisting", { name: existing.display_name })}
+          </Alert>
+        )}
         {!isEdit && !forkSourceId && user?.is_admin && (
           <Checkbox
             label={t("contacts.form.shareWithOrg")}
