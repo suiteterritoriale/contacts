@@ -252,8 +252,9 @@ happened**, so the ranking reflects real shares and messages, not clicks.
   [Interaction kinds](#interaction-kinds)). An app may only report the kinds
   `EXTERNAL_API` lists for it, else **403**: Drive can't report emails.
 - **Items by uid**: for an app whose user picked from `GET /search/`; send
-  the card's `uid` back as is. Contacts, groups and collected addresses alike:
-  their ids are random UUIDs, so a uid matches at most one of them.
+  the card's `uid` back as is. Contacts, groups and collected addresses alike.
+  Contacts looks up a uid in each table and expects at most one match: the
+  ids are random UUIDs.
   The uid of a card with `numerique.gouv.fr:isCollected` is valid only
   while the address is collected. When the address becomes a contact, that
   uid matches nothing. Use it to tell the results apart. To report an

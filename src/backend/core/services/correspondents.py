@@ -255,7 +255,7 @@ def promote(
     - The correspondent, if it exists, merges into the contact.
 
     No record links a promotion to its contact. A retry resolves the
-    address against the address book of now. It can return a different
+    address against the current address book. It can return a different
     contact. Returns ``(contact, created)``.
 
     Raises ``Correspondent.DoesNotExist`` when the correspondent is gone and

@@ -501,7 +501,7 @@ export const getCorrespondentsPromoteCreateUrl = (id: string) => {
  * ``200`` with a contact that the user already sees under the address.
  * The server does not apply ``contact`` to it. When the correspondent
  * exists, its score goes to that contact. A retry finds the contact
- * for ``email`` in the address book of now. It can be a different
+ * for ``email`` in the current address book. It can be a different
  * contact.
  *
  * ``404`` when the correspondent is gone and no contact has ``email``.

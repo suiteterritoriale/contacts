@@ -8,8 +8,8 @@ a message to 200 people says little about any of them.
 An item names a contact, group or correspondent by the uid of its card (an app
 that picked it from the search) or by email address (an app that only
 knows addresses, like Messages): ``resolve_email`` finds the row behind an
-address. A uid doesn't say which table it is in, and doesn't need to: ids
-are random UUIDs, so one exists in at most one of them.
+address. A uid does not say which table it is in. Contacts looks it up in
+each table and expects at most one match: the ids are random UUIDs.
 
 An address that matches no contact or group counts on the user's
 correspondent for it (``core.services.correspondents``). Only the kinds that
@@ -87,7 +87,8 @@ def resolve_email(user, address):
 def _visible(user, items):
     """The contacts, groups and correspondents *items* name by uid that *user* sees.
 
-    Each uid is looked up in every table: it matches in at most one.
+    Each uid is looked up in every table. The function expects at most one
+    match, because the ids are random UUIDs.
     """
     ids = {item["id"] for item in items}
     contacts = (

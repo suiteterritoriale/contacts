@@ -10,7 +10,7 @@ it overrides them with.
 from core import models
 from core.utils import fold
 
-# How many candidates one query reads to check for an exact email match.
+# Number of candidates fetched per batch during an email lookup.
 CANDIDATE_BATCH_SIZE = 20
 
 
