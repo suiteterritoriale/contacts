@@ -84,6 +84,12 @@ $radius: 4px;
     padding-left: 0;
   }
 
+  // Inside the toggle, the chevron is a flex child of the link: cancel the
+  // link gap so the icon lines up with the other rows.
+  &__link--toggle &__chevron {
+    margin-right: calc(-1 * var(--c--globals--spacings--xs));
+  }
+
   &__chevron {
     @include reset-button;
     display: flex;
@@ -208,6 +214,12 @@ $radius: 4px;
     display: flex;
     align-items: center;
     gap: var(--c--globals--spacings--3xs);
+  }
+
+  // HelpMenu wraps its inline-flex button in a block div. The line box of
+  // that div is taller than the button and moves it up from the gear.
+  &__actions .c__dropdown-menu-trigger > div {
+    display: flex;
   }
 
   &__suite {
