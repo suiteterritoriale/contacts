@@ -776,6 +776,7 @@ class ConfigSerializer(serializers.Serializer):  # pylint: disable=abstract-meth
     FRONTEND_LAGAUFRE_ENABLED = serializers.BooleanField()
     FRONTEND_LAGAUFRE_WIDGET_PATH = serializers.CharField(allow_null=True)
     FRONTEND_LAGAUFRE_WIDGET_API_URL = serializers.CharField(allow_null=True)
+    FRONTEND_SILENT_LOGIN_ENABLED = serializers.BooleanField()
     FRONTEND_MESSAGES_COMPOSE_URL = serializers.CharField(allow_blank=True)
     TRASHBIN_CUTOFF_DAYS = serializers.IntegerField()
     IMPORT_MAX_FILE_SIZE = serializers.IntegerField(

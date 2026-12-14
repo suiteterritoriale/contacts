@@ -31,6 +31,9 @@ pytestmark = pytest.mark.django_db
     FRONTEND_LAGAUFRE_ENABLED=False,
     FRONTEND_LAGAUFRE_WIDGET_PATH="https://static.example.com/lagaufre.js",
     FRONTEND_LAGAUFRE_WIDGET_API_URL="https://example.com/api/services",
+    FRONTEND_SILENT_LOGIN_ENABLED=True,
+    OIDC_OP_LOGOUT_ENDPOINT="https://oidc.test/logout",
+    OIDC_STORE_ID_TOKEN=True,
     FRONTEND_MESSAGES_COMPOSE_URL="https://messages.example/compose?to={email}",
     TRASHBIN_CUTOFF_DAYS=30,
     CONTACTS_VCF_MAX_FILE_SIZE=5 * 2**20,
@@ -64,6 +67,7 @@ def test_api_config(is_authenticated):
         "FRONTEND_LAGAUFRE_ENABLED": False,
         "FRONTEND_LAGAUFRE_WIDGET_PATH": "https://static.example.com/lagaufre.js",
         "FRONTEND_LAGAUFRE_WIDGET_API_URL": "https://example.com/api/services",
+        "FRONTEND_SILENT_LOGIN_ENABLED": True,
         "FRONTEND_MESSAGES_COMPOSE_URL": "https://messages.example/compose?to={email}",
         "TRASHBIN_CUTOFF_DAYS": 30,
         "IMPORT_MAX_FILE_SIZE": 5 * 2**20,
@@ -76,6 +80,38 @@ def test_api_config(is_authenticated):
         "LANGUAGE_CODE": "en-us",
         "theme_customization": {},
     }
+
+
+@pytest.mark.parametrize(
+    "logout_endpoint, store_id_token",
+    [(None, True), ("", True), ("https://oidc.test/logout", False)],
+)
+def test_api_config_silent_login_disabled_when_logout_keeps_sso(
+    logout_endpoint, store_id_token
+):
+    """The config API disables silent login if logout keeps the SSO session."""
+    with override_settings(
+        FRONTEND_SILENT_LOGIN_ENABLED=True,
+        OIDC_OP_LOGOUT_ENDPOINT=logout_endpoint,
+        OIDC_STORE_ID_TOKEN=store_id_token,
+    ):
+        response = APIClient().get("/api/v1.0/config/")
+
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["FRONTEND_SILENT_LOGIN_ENABLED"] is False
+
+
+@override_settings(
+    FRONTEND_SILENT_LOGIN_ENABLED=False,
+    OIDC_OP_LOGOUT_ENDPOINT="https://oidc.test/logout",
+    OIDC_STORE_ID_TOKEN=True,
+)
+def test_api_config_silent_login_off():
+    """The config API keeps silent login off when the flag is off."""
+    response = APIClient().get("/api/v1.0/config/")
+
+    assert response.status_code == HTTP_200_OK
+    assert response.json()["FRONTEND_SILENT_LOGIN_ENABLED"] is False
 
 
 @override_settings(

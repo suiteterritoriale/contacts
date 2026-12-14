@@ -29,6 +29,7 @@ from rest_framework.permissions import AllowAny
 
 from core import models
 from core.authentication.channel import resolve_acting_user
+from core.authentication.silent_login import get_silent_login_blockers
 from core.entitlements import user_is_admin
 from core.enums import ChannelScope, Scope
 from core.phones import phone_query_digits
@@ -136,6 +137,10 @@ class ConfigView(views.APIView):
             "FRONTEND_LAGAUFRE_ENABLED": settings.FRONTEND_LAGAUFRE_ENABLED,
             "FRONTEND_LAGAUFRE_WIDGET_PATH": settings.FRONTEND_LAGAUFRE_WIDGET_PATH,
             "FRONTEND_LAGAUFRE_WIDGET_API_URL": settings.FRONTEND_LAGAUFRE_WIDGET_API_URL,
+            "FRONTEND_SILENT_LOGIN_ENABLED": (
+                settings.FRONTEND_SILENT_LOGIN_ENABLED
+                and not get_silent_login_blockers(settings)
+            ),
             "FRONTEND_MESSAGES_COMPOSE_URL": settings.FRONTEND_MESSAGES_COMPOSE_URL,
             "TRASHBIN_CUTOFF_DAYS": settings.TRASHBIN_CUTOFF_DAYS,
             "IMPORT_MAX_FILE_SIZE": settings.CONTACTS_VCF_MAX_FILE_SIZE,
