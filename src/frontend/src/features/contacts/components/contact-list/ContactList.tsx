@@ -4,7 +4,7 @@
  * rows offer restore and delete-forever instead.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button, DropdownMenu, Spinner } from "@gouvfr-lasuite/ui-components";
@@ -22,6 +22,7 @@ import clsx from "clsx";
 import { baseApiUrl } from "@/features/api/utils";
 import { useConfig } from "@/features/config/ConfigProvider";
 import { useContactsList, useLabels, useRestoreContact } from "../../hooks/useContactsQueries";
+import { useNextPageSentinel } from "../../hooks/useNextPageSentinel";
 import { useContactsModals } from "../../modals";
 import { filtersFromSearch, type ContactsSearch } from "../../navigation";
 import type { ContactListItem } from "../../types";
@@ -193,18 +194,10 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
     return [...buckets.entries()].map(([letter, items]) => ({ letter, items }));
   }, [contacts, isTrash, search.q]);
 
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel || !hasNextPage) return undefined;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting) && !isFetchingNextPage) {
-        void fetchNextPage();
-      }
-    });
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, contacts.length]);
+  const sentinelRef = useNextPageSentinel(
+    { hasNextPage, isFetchingNextPage, fetchNextPage },
+    contacts.length,
+  );
 
   const emptyMessage = isTrash
     ? t("contacts.trash.empty")

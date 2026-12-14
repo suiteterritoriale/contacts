@@ -92,6 +92,7 @@
         },
         "search": {
           "placeholder": "Search contacts",
+          "otherPlaceholder": "Search other contacts",
           "clear": "Clear the search"
         },
         "favorites": {
@@ -574,6 +575,7 @@
         },
         "search": {
           "placeholder": "Rechercher un contact",
+          "otherPlaceholder": "Rechercher dans les autres contacts",
           "clear": "Effacer la recherche"
         },
         "favorites": {
@@ -1056,6 +1058,7 @@
         },
         "search": {
           "placeholder": "Contacten zoeken",
+          "otherPlaceholder": "Andere contacten zoeken",
           "clear": "Zoekopdracht wissen"
         },
         "favorites": {

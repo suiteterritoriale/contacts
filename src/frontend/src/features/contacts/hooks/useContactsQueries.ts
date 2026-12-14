@@ -39,7 +39,7 @@ import {
 } from "@/features/api/gen/labels/labels";
 import {
   useCorrespondentsDestroy,
-  useCorrespondentsList,
+  useCorrespondentsListInfinite,
   useCorrespondentsPromoteCreate,
 } from "@/features/api/gen/correspondents/correspondents";
 import {
@@ -47,11 +47,23 @@ import {
   useChannelsDestroy,
   useChannelsList,
 } from "@/features/api/gen/channels/channels";
-import type { ContactsListParams, ScopeEnum } from "@/features/api/gen/models";
+import type {
+  ContactsListParams,
+  CorrespondentsListParams,
+  ScopeEnum,
+} from "@/features/api/gen/models";
 import { pollImportTask } from "../api";
 import type { ContactFilters } from "../types";
 
 const PAGE_SIZE = 50;
+
+/** The number of the page that the `next` URL of a list response names. */
+const nextPage = (lastPage: { data: { next?: string | null } }) => {
+  const next = lastPage.data.next;
+  if (!next) return undefined;
+  const page = new URL(next, window.location.origin).searchParams.get("page");
+  return page ? Number(page) : undefined;
+};
 
 const listParams = (filters: ContactFilters): ContactsListParams => {
   const params: ContactsListParams = { page_size: PAGE_SIZE };
@@ -73,12 +85,7 @@ export const useContactsList = (filters: ContactFilters, { enabled = true } = {}
       // The list does not blank out between keystrokes.
       placeholderData: filters.q ? keepPreviousData : undefined,
       initialPageParam: 1,
-      getNextPageParam: (lastPage) => {
-        const next = lastPage.data.next;
-        if (!next) return undefined;
-        const page = new URL(next, window.location.origin).searchParams.get("page");
-        return page ? Number(page) : undefined;
-      },
+      getNextPageParam: nextPage,
     },
   });
 
@@ -114,14 +121,26 @@ export const useGroupContacts = (groupId: string | undefined) => {
   return { ...query, contacts: query.data?.data ?? [] };
 };
 
-/** The user's correspondents, by rank: the first page only. */
-export const useCorrespondents = () => {
-  const query = useCorrespondentsList({ page_size: PAGE_SIZE });
-  return {
-    ...query,
-    correspondents: query.data?.data.results ?? [],
-    count: query.data?.data.count ?? 0,
-  };
+/** Infinite list of the user's correspondents, by rank, that match *q*. */
+export const useCorrespondents = (q?: string) => {
+  const params: CorrespondentsListParams = { page_size: PAGE_SIZE };
+  if (q) params.q = q;
+  const result = useCorrespondentsListInfinite(params, {
+    query: {
+      placeholderData: q ? keepPreviousData : undefined,
+      initialPageParam: 1,
+      getNextPageParam: nextPage,
+    },
+  });
+
+  const correspondents = useMemo(
+    () => (result.data?.pages ?? []).flatMap((page) => page.data.results),
+    [result.data],
+  );
+
+  const count = result.data?.pages?.[0]?.data.count ?? correspondents.length;
+
+  return { ...result, correspondents, count };
 };
 
 /** Orval keys plain queries as ["/api/v1.0/contacts/", …] but infinite ones

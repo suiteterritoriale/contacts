@@ -3,16 +3,20 @@
  * contacts API
  * OpenAPI spec version: 1.0.0 (v1.0)
  */
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import type {
   DataTag,
   DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
   DefinedUseQueryResult,
+  InfiniteData,
   MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
   UseMutationOptions,
   UseMutationResult,
   UseQueryOptions,
@@ -92,9 +96,179 @@ export const correspondentsList = async (
   });
 };
 
+export const getCorrespondentsListInfiniteQueryKey = (params?: CorrespondentsListParams) => {
+  return ["infinite", `/api/v1.0/correspondents/`, ...(params ? [params] : [])] as const;
+};
+
 export const getCorrespondentsListQueryKey = (params?: CorrespondentsListParams) => {
   return [`/api/v1.0/correspondents/`, ...(params ? [params] : [])] as const;
 };
+
+export const getCorrespondentsListInfiniteQueryOptions = <
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof correspondentsList>>,
+    CorrespondentsListParams["page"]
+  >,
+  TError = ErrorType<unknown>,
+>(
+  params?: CorrespondentsListParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof correspondentsList>>,
+        TError,
+        TData,
+        QueryKey,
+        CorrespondentsListParams["page"]
+      >
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getCorrespondentsListInfiniteQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof correspondentsList>>,
+    QueryKey,
+    CorrespondentsListParams["page"]
+  > = ({ signal, pageParam }) =>
+    correspondentsList(
+      { ...params, page: pageParam ?? params?.["page"] },
+      { signal, ...requestOptions },
+    );
+
+  return { queryKey, queryFn, ...queryOptions } as UseInfiniteQueryOptions<
+    Awaited<ReturnType<typeof correspondentsList>>,
+    TError,
+    TData,
+    QueryKey,
+    CorrespondentsListParams["page"]
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type CorrespondentsListInfiniteQueryResult = NonNullable<
+  Awaited<ReturnType<typeof correspondentsList>>
+>;
+export type CorrespondentsListInfiniteQueryError = ErrorType<unknown>;
+
+export function useCorrespondentsListInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof correspondentsList>>,
+    CorrespondentsListParams["page"]
+  >,
+  TError = ErrorType<unknown>,
+>(
+  params: undefined | CorrespondentsListParams,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof correspondentsList>>,
+        TError,
+        TData,
+        QueryKey,
+        CorrespondentsListParams["page"]
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof correspondentsList>>,
+          TError,
+          Awaited<ReturnType<typeof correspondentsList>>,
+          QueryKey
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useCorrespondentsListInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof correspondentsList>>,
+    CorrespondentsListParams["page"]
+  >,
+  TError = ErrorType<unknown>,
+>(
+  params?: CorrespondentsListParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof correspondentsList>>,
+        TError,
+        TData,
+        QueryKey,
+        CorrespondentsListParams["page"]
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof correspondentsList>>,
+          TError,
+          Awaited<ReturnType<typeof correspondentsList>>,
+          QueryKey
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useCorrespondentsListInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof correspondentsList>>,
+    CorrespondentsListParams["page"]
+  >,
+  TError = ErrorType<unknown>,
+>(
+  params?: CorrespondentsListParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof correspondentsList>>,
+        TError,
+        TData,
+        QueryKey,
+        CorrespondentsListParams["page"]
+      >
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+export function useCorrespondentsListInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof correspondentsList>>,
+    CorrespondentsListParams["page"]
+  >,
+  TError = ErrorType<unknown>,
+>(
+  params?: CorrespondentsListParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof correspondentsList>>,
+        TError,
+        TData,
+        QueryKey,
+        CorrespondentsListParams["page"]
+      >
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getCorrespondentsListInfiniteQueryOptions(params, options);
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as UseInfiniteQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
 
 export const getCorrespondentsListQueryOptions = <
   TData = Awaited<ReturnType<typeof correspondentsList>>,
