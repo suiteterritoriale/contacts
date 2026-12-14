@@ -7,7 +7,7 @@ import { baseApiUrl } from "../api/utils";
 import { APIError } from "../api/APIError";
 import { SpinnerPage } from "@/features/ui/components/spinner/SpinnerPage";
 import { useConfig } from "@/features/config/ConfigProvider";
-import { attemptSilentLogin, clearPendingSilentLogin } from "./silent-login";
+import { attemptSilentLogin, clearPendingSilentLogin } from "./silentLogin";
 
 export const logout = () => {
   window.location.replace(new URL("logout/", baseApiUrl()).href);

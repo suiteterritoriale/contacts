@@ -1,4 +1,4 @@
-import { attemptSilentLogin, clearPendingSilentLogin } from "../silent-login";
+import { attemptSilentLogin, clearPendingSilentLogin } from "../silentLogin";
 
 vi.mock("@/features/api/utils", () => ({
   baseApiUrl: () => "http://api.test/api/v1.0/",
