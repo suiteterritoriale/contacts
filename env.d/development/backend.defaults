@@ -28,18 +28,20 @@ OIDC_RP_SCOPES="openid email"
 LOGIN_REDIRECT_URL=http://localhost:8970
 LOGIN_REDIRECT_URL_FAILURE=http://localhost:8970
 LOGOUT_REDIRECT_URL=http://localhost:8970
+# Logout must end the Keycloak session. If not, silent login logs the user in again.
+OIDC_OP_LOGOUT_ENDPOINT=http://localhost:8975/realms/contacts/protocol/openid-connect/logout
 
 # host:port, compared with the netloc of the post-login redirect URL
 OIDC_REDIRECT_ALLOWED_HOSTS=localhost:8970
-OIDC_AUTH_REQUEST_EXTRA_PARAMS={"acr_values": "eidas1"}
 
 OIDC_OP_URL=http://localhost:8975/realms/contacts
 
 # Frontend
 FRONTEND_THEME=anct-light
 FRONTEND_LAGAUFRE_ENABLED=true
-# Try an OIDC prompt=none login before showing the login page.
-# FRONTEND_SILENT_LOGIN_ENABLED=True
+# Try an OIDC prompt=none login before the landing page. To try it, set it
+# to True in backend.local.
+FRONTEND_SILENT_LOGIN_ENABLED=False
 FRONTEND_MORE_LINK=https://lasuite.numerique.gouv.fr
 FRONTEND_FEEDBACK_BUTTON_SHOW=True
 FRONTEND_FEEDBACK_BUTTON_IDLE=False
