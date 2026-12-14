@@ -439,7 +439,7 @@ def import_contacts_task(user_id, file_format, file_key, scope=Scope.PERSONAL.va
     return {"status": "SUCCESS", "result": result, "error": None}
 
 
-def queue_reconciliation(*, contact_id=None, user_id=None):
+def queue_reconciliation(*, contact_id=None, user_id=None, addresses=None):
     """Queue ``reconcile_correspondents_task`` after the commit.
 
     A failure to queue it (the broker is down) is logged, and the write goes
@@ -450,18 +450,19 @@ def queue_reconciliation(*, contact_id=None, user_id=None):
         reconcile_correspondents_task.send(
             contact_id=str(contact_id) if contact_id else None,
             user_id=str(user_id) if user_id else None,
+            addresses=list(addresses) if addresses is not None else None,
         )
 
     transaction.on_commit(queue, robust=True)
 
 
 @register_task(queue="default", store_results=False)
-def reconcile_correspondents_task(contact_id=None, user_id=None):
-    """Merge the correspondents that a contact write made redundant.
+def reconcile_correspondents_task(contact_id=None, user_id=None, addresses=None):
+    """Merge the correspondents that a write made redundant.
 
     With *contact_id*, see ``correspondents.reconcile_contact``. Without it,
-    reconcile every correspondent of *user_id*. A user who changed
-    meanwhile is skipped.
+    reconcile the correspondents of *user_id*: only those of *addresses*,
+    when given. A user who changed meanwhile is skipped.
     """
     from django.core.exceptions import PermissionDenied  # noqa: PLC0415
 
@@ -475,6 +476,6 @@ def reconcile_correspondents_task(contact_id=None, user_id=None):
     if user is None:
         return
     try:
-        correspondents.reconcile(user)
+        correspondents.reconcile(user, addresses)
     except PermissionDenied:
         return

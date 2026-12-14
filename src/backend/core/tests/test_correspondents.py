@@ -780,6 +780,52 @@ def test_a_report_waits_for_another_report_of_the_user():
 
 
 @pytest.mark.django_db(transaction=True)
+def test_a_save_during_a_first_report_merges_after_the_report():
+    """The save commits first and sees no correspondent; the report merges."""
+    user = factories.UserFactory()
+    collected = threading.Event()
+    saved = threading.Event()
+
+    def report():
+        with transaction.atomic():
+            _report(user, "sam@example.org")
+            collected.set()
+            assert saved.wait(10)
+
+    worker = _Worker(report)
+    assert collected.wait(10)
+    sam = _contact(user, "sam@example.org")
+    assert not models.Correspondent.objects.exists()
+    saved.set()
+    worker.result()
+
+    assert not models.Correspondent.objects.exists()
+    interaction = models.Interaction.objects.get()
+    assert (interaction.contact, interaction.count) == (sam, 1)
+
+    models.Contact.objects.all().delete()
+    models.User.objects.all().delete()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_first_report_during_a_save_merges_after_the_save():
+    """The report commits first; the reconciliation of the save merges."""
+    user = factories.UserFactory()
+
+    with transaction.atomic():
+        sam = _contact(user, "sam@example.org")
+        _Worker(lambda: _report(user, "sam@example.org")).result()
+        assert models.Correspondent.objects.exists()
+
+    assert not models.Correspondent.objects.exists()
+    interaction = models.Interaction.objects.get()
+    assert (interaction.contact, interaction.count) == (sam, 1)
+
+    models.Contact.objects.all().delete()
+    models.User.objects.all().delete()
+
+
+@pytest.mark.django_db(transaction=True)
 def test_a_report_by_uid_during_a_save_counts_on_the_contact():
     user = factories.UserFactory()
     correspondent = _correspondent(user, "sam@example.org")

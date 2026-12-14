@@ -23,6 +23,7 @@ from django.utils import timezone
 
 from core import models
 from core.services import address_book, correspondents, user_transactions
+from core.tasks import queue_reconciliation
 
 CONTACT = "contact"
 GROUP = "group"
@@ -125,26 +126,38 @@ def record(user, kind, items):
     merge, a contact and its correspondent are two rows: an item for each
     counts on each. Returns how many rows were bumped. It runs under the
     user lock, one at a time with the other reports and merges of this user.
+
+    A contact save can commit while this report holds a new correspondent
+    that is not committed yet. The reconciliation of that save does not see
+    the correspondent. Thus the report queues a reconciliation of the new
+    addresses for after its own commit.
     """
+    collected = []
     with user_transactions.serialize_for_user(user):
-        return _record(user, kind, items)
+        bumped = _record(user, kind, items, collected)
+    if collected:
+        queue_reconciliation(user_id=user.pk, addresses=collected)
+    return bumped
 
 
-def _correspondent(user, address, name, *, create):
+def _correspondent(user, address, name, *, create, collected):
     """The correspondent of *user* for *address*, named with *name*.
 
-    With *create*, a missing correspondent is created. Without it, the
-    function returns None for a missing correspondent.
+    With *create*, a missing correspondent is created, and its address goes
+    into *collected*. Without it, the function returns None for a missing
+    correspondent.
     """
-    if create:
-        return correspondents.collect(user, address, name=name)
     correspondent = correspondents.find(user, address)
     if correspondent is not None:
         correspondents.fill_name(correspondent, name)
-    return correspondent
+        return correspondent
+    if not create:
+        return None
+    collected.append(address)
+    return correspondents.collect(user, address, name=name)
 
 
-def _record(user, kind, items):
+def _record(user, kind, items, collected):
     unique = {_item_key(item): item for item in items}
     rows = _visible(user, [item for item in unique.values() if item["type"] != EMAIL])
     targets = {_target(row): row for row in rows}
@@ -157,7 +170,7 @@ def _record(user, kind, items):
             people -= 1  # the user themself (a copy to self)
             continue
         row = resolve_email(user, item["value"]) or _correspondent(
-            user, key[1], item.get("name", ""), create=create
+            user, key[1], item.get("name", ""), create=create, collected=collected
         )
         if row is not None:
             if _target(row) in targets:

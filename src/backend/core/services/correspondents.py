@@ -12,8 +12,10 @@ goes away. Two triggers start the merge:
   contacts. The merge runs in the same request.
 - Reconciliation (``reconcile``): a contact write makes the address resolve
   to a card. The write queues a task for after the commit
-  (``core.tasks.queue_reconciliation``), and takes no lock for it. Delivery
-  is best effort. The command ``reconcile_correspondents`` merges what a
+  (``core.tasks.queue_reconciliation``), and takes no lock for it. A report
+  that creates a correspondent also queues one for its new addresses. Thus
+  a contact save and a first report that commit in either order merge.
+  Delivery is best effort. The command ``reconcile_correspondents`` merges what a
   lost task left.
 
 A correspondent can exist next to a saved contact until a reconciliation
