@@ -59,6 +59,9 @@ class BasicAuthAuthorizationServerClient(AuthorizationServerClient):
     (client_secret_post). Some authorization servers accept only the header
     for the introspection. RFC 6749, section 2.3.1, tells to encode the id
     and the secret as form values before the base64.
+
+    Remove this class when lasuite supports the header
+    (suitenumerique/django-lasuite#89).
     """
 
     def get_introspection(self, client_id, client_secret, token):
