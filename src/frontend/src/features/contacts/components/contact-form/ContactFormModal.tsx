@@ -285,6 +285,9 @@ export const ContactFormModal = ({
   const [addresses, setAddresses] = useState<TypedValue[]>(contact?.addresses ?? []);
   const [urls, setUrls] = useState<TypedValue[]>(contact?.urls ?? []);
   const [error, setError] = useState<string | null>(null);
+  // The contact that already had the promoted address. The server merged the
+  // other contact into it, but did not apply the draft.
+  const [existing, setExisting] = useState<Contact | null>(null);
 
   const isEdit = contact !== null;
   const isPending =
@@ -348,11 +351,15 @@ export const ContactFormModal = ({
         saved = await updateContact.mutateAsync({ id: overlay.data.id, data: payload });
       } else if (isEdit) {
         saved = await updateContact.mutateAsync({ id: contact.id, data: payload });
-      } else if (promote) {
+      } else if (promote && !existing) {
         saved = await promoteCorrespondent.mutateAsync({
           id: promote.id,
           data: { email: promote.email, contact: payload },
         });
+        if (saved.status === 200) {
+          setExisting(saved.data);
+          return;
+        }
       } else {
         saved = await createContact.mutateAsync({ data: payload });
       }
@@ -388,6 +395,18 @@ export const ContactFormModal = ({
     >
       <div className="contact-form">
         {error && <Alert type={VariantType.ERROR}>{error}</Alert>}
+        {existing && (
+          <Alert
+            type={VariantType.WARNING}
+            tertiaryLabel={t("contacts.form.promoteExistingOpen", { name: existing.display_name })}
+            tertiaryOnClick={() => {
+              onClose();
+              onSaved?.(existing);
+            }}
+          >
+            {t("contacts.form.promoteExisting", { name: existing.display_name })}
+          </Alert>
+        )}
         {!isEdit && !forkSourceId && user?.is_admin && (
           <Checkbox
             label={t("contacts.form.shareWithOrg")}

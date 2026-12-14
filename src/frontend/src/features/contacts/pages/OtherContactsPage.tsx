@@ -9,21 +9,17 @@ import { useTranslation } from "react-i18next";
 import { Button, Spinner } from "@gouvfr-lasuite/ui-components";
 import { Trash, UserAdd } from "@gouvfr-lasuite/ui-components/icons";
 import { ContactAvatar } from "../components/avatar/ContactAvatar";
+import { NextPageSentinel } from "../components/contact-list/NextPageSentinel";
 import { useCorrespondents, useDeleteCorrespondent } from "../hooks/useContactsQueries";
-import { useNextPageSentinel } from "../hooks/useNextPageSentinel";
 import { useContactsModals } from "../modals";
 import type { OtherContactsSearch } from "../navigation";
 
 export const OtherContactsPage = ({ search }: { search: OtherContactsSearch }) => {
   const { t } = useTranslation();
   const { openModal } = useContactsModals();
-  const { correspondents, count, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useCorrespondents(search.q);
+  const list = useCorrespondents(search.q);
+  const { correspondents, count, isLoading } = list;
   const deleteCorrespondent = useDeleteCorrespondent();
-  const sentinelRef = useNextPageSentinel(
-    { hasNextPage, isFetchingNextPage, fetchNextPage },
-    correspondents.length,
-  );
 
   return (
     <div className="contact-list other-contacts" data-testid="other-contacts">
@@ -96,9 +92,7 @@ export const OtherContactsPage = ({ search }: { search: OtherContactsSearch }) =
               );
             })}
           </div>
-          <div ref={sentinelRef} className="contact-list__sentinel">
-            {isFetchingNextPage && <Spinner size="sm" />}
-          </div>
+          <NextPageSentinel {...list} />
         </div>
       )}
     </div>

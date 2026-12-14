@@ -22,13 +22,13 @@ import clsx from "clsx";
 import { baseApiUrl } from "@/features/api/utils";
 import { useConfig } from "@/features/config/ConfigProvider";
 import { useContactsList, useLabels, useRestoreContact } from "../../hooks/useContactsQueries";
-import { useNextPageSentinel } from "../../hooks/useNextPageSentinel";
 import { useContactsModals } from "../../modals";
 import { filtersFromSearch, type ContactsSearch } from "../../navigation";
 import type { ContactListItem } from "../../types";
 import { isOrganization, sectionLetterOf, sortNameOf, splitAroundFamilyName } from "../../utils";
 import { ContactAvatar } from "../avatar/ContactAvatar";
 import { LabelBadge } from "../labels/LabelBadge";
+import { NextPageSentinel } from "./NextPageSentinel";
 
 const exportUrl = (format: "vcf" | "csv") =>
   new URL(`contacts/export-${format}/`, baseApiUrl("1.0")).href;
@@ -162,8 +162,8 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
   const { openModal } = useContactsModals();
   const isTrash = mode === "trash";
   const filters = isTrash ? { trash: true } : filtersFromSearch(search);
-  const { contacts, count, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useContactsList(filters);
+  const list = useContactsList(filters);
+  const { contacts, count, isLoading } = list;
   const { labels } = useLabels();
   const restoreContact = useRestoreContact();
 
@@ -193,11 +193,6 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
     }
     return [...buckets.entries()].map(([letter, items]) => ({ letter, items }));
   }, [contacts, isTrash, search.q]);
-
-  const sentinelRef = useNextPageSentinel(
-    { hasNextPage, isFetchingNextPage, fetchNextPage },
-    contacts.length,
-  );
 
   const emptyMessage = isTrash
     ? t("contacts.trash.empty")
@@ -310,9 +305,7 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
               })}
             </div>
           ))}
-          <div ref={sentinelRef} className="contact-list__sentinel">
-            {isFetchingNextPage && <Spinner size="sm" />}
-          </div>
+          <NextPageSentinel {...list} />
         </div>
       )}
     </div>
