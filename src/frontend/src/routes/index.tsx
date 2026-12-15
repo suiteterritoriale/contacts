@@ -8,7 +8,6 @@ import { HomePage } from "@/features/home/HomePage";
 import { HeaderIcon, HeaderRight } from "@/features/layouts/components/header/Header";
 import { LeftPanelMobile } from "@/features/layouts/components/left-panel/LeftPanelMobile";
 import { SpinnerPage } from "@/features/ui/components/spinner/SpinnerPage";
-import { Toaster } from "@/features/ui/components/toaster/Toaster";
 
 /** Where to go once signed in: the page a 401 interrupted, else the address book. */
 const popRedirectAfterLogin = (): string => {
@@ -37,7 +36,6 @@ const AnonymousView = () => (
     >
       <HomePage />
     </MainLayout>
-    <Toaster />
   </div>
 );
 
