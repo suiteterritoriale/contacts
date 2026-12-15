@@ -768,6 +768,8 @@ class Base(Configuration):
             "group_members": {"enabled": True},
             # "Add as contact": creates a personal contact for the user.
             "contacts": {"enabled": True},
+            # PATCH /contacts/{uid}/: changes a contact of the user.
+            "update_contact": {"enabled": True},
         },
         environ_name="EXTERNAL_API",
         environ_prefix=None,

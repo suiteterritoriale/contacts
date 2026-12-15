@@ -11,8 +11,10 @@ the access control).
 """
 
 import logging
+import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import OperationalError, connection, transaction
 from django.db.models import Exists, OuterRef, Q
 from django.http import Http404, HttpRequest, HttpResponse
@@ -22,9 +24,11 @@ from django.views.decorators.http import require_safe
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from lasuite.oidc_resource_server.authentication import ResourceServerAuthentication
 from rest_framework import exceptions, response, status, views
+from rest_framework.request import Request
 
 from core import models
 from core.api.permissions import IsEntitledToAccess, channel_scope
+from core.api.serializers import ContactSerializer
 from core.api.viewsets import Pagination
 from core.authentication.channel import (
     ChannelApiKeyAuthentication,
@@ -35,6 +39,7 @@ from core.services import (
     address_book,
     correspondents,
     jscontact,
+    jscontact_patch,
     photos,
     user_transactions,
 )
@@ -189,7 +194,8 @@ class AddContactView(ExternalAPIView):
         ``201`` with the new contact, or ``200`` with the contact the user
         already sees under that address (their own or the organization's):
         calling twice is harmless. A new contact gets a one-time boost in
-        the ranking (the ``added_as_contact`` kind).
+        the ranking (the ``added_as_contact`` kind). A known contact does not
+        change: ``PATCH /contacts/{uid}/`` changes it.
         """
         body = serializers.AddContactSerializer(data=request.data)
         body.is_valid(raise_exception=True)
@@ -224,6 +230,127 @@ class AddContactView(ExternalAPIView):
             jscontact.contact_card(contact),
             status=status.HTTP_201_CREATED,
         )
+
+
+class UpdateContactView(ExternalAPIView):
+    """Change a contact of the user with a partial JSContact card."""
+
+    throttle_scope = "external_contacts"
+
+    @extend_schema(
+        operation_id="external_update_contact",
+        request=serializers.ContactCardPatchSerializer,
+        responses=serializers.ContactCardSerializer,
+        tags=["external"],
+    )
+    def patch(self, request: Request, uid: str) -> response.Response:
+        """Replace the properties in the body, and return the merged card.
+
+        Each property in the body replaces the value of the contact as a
+        whole, and ``null`` clears it. A property that is not in the body
+        does not change. Exception: ``name`` also sets the form of address.
+
+        A contact the user can't edit (synced, or the organization's for a
+        user who is not an administrator) is changed in the user's own copy
+        (an overlay). The card that comes back has the uid of the copy.
+
+        The fields of the body are compared with the current card. Only the
+        fields that are different are written. Thus an overlay keeps the
+        live value of the other fields. A body that changes nothing writes
+        nothing and creates no copy. A card that the client got before can
+        overwrite changes made since then.
+        """
+        try:
+            fields = jscontact_patch.contact_fields(request.data)
+        except DjangoValidationError as exc:
+            raise exceptions.ValidationError(
+                exc.message_dict if hasattr(exc, "error_dict") else exc.messages
+            ) from exc
+        user = request.user
+        with user_transactions.serialize_for_user(user):
+            contact = parent = self.locked_contact(user, uid)
+            writable = parent.is_writable(user)
+            if not writable:
+                contact = self.locked_overlay(user, parent) or parent
+            card = jscontact.contact_card(contact)
+            fields = jscontact_patch.changed_fields(
+                request.data, fields, card, contact.merged_value("full_name")
+            )
+            if not fields:
+                return response.Response(card)
+            if not writable and contact is parent:
+                contact = self.locked_overlay(user, parent, create=True)
+            serializer = ContactSerializer(
+                contact,
+                data=fields,
+                partial=True,
+                context={"request": request, "acting_user": user},
+            )
+            if not serializer.is_valid():
+                raise exceptions.ValidationError(
+                    jscontact_patch.card_errors(serializer.errors, request.data)
+                )
+            serializer.save()
+        return response.Response(jscontact.contact_card(serializer.instance))
+
+    @staticmethod
+    def locked_contact(user: models.User, uid: str) -> models.Contact:
+        """The row of the card *uid*, locked. A trashed row is not found.
+
+        Call it inside ``serialize_for_user``: the user lock comes before
+        the row lock. A concurrent write or trash of the row waits for the
+        end of the transaction.
+
+        For an overlay, the parent row is locked first: the parent lock
+        comes before the overlay lock. A save of the parent writes the
+        search fields of its overlays. The parent lock makes a concurrent
+        save wait for this change. Thus it does not write search fields
+        from the old values of the overlay.
+        """
+        try:
+            row_id = uuid.UUID(jscontact.parse_uid(uid))
+        except ValueError as exc:
+            raise exceptions.NotFound("Contact not found.") from exc
+        rows = models.Contact.objects.visible_to(user).filter(
+            pk=row_id, deleted_at__isnull=True
+        )
+        found = rows.order_by().values("overlay_of_id").first()
+        if found is None:
+            raise exceptions.NotFound("Contact not found.")
+        parent_id = found["overlay_of_id"]
+        if parent_id is not None:
+            parent = models.Contact.objects.select_for_update().filter(pk=parent_id)
+            parent.order_by().values_list("pk", flat=True).first()
+        contact = (
+            rows.select_for_update(of=("self",)).select_related("overlay_of").first()
+        )
+        if contact is None or contact.overlay_of_id != parent_id:
+            raise exceptions.NotFound("Contact not found.")
+        return contact
+
+    @staticmethod
+    def locked_overlay(
+        user: models.User, parent: models.Contact, *, create: bool = False
+    ) -> models.Contact | None:
+        """The overlay of *user* on *parent*, locked, or None.
+
+        Lock *parent* first: the parent lock comes before the overlay lock.
+        With *create*, a missing overlay is created. A trashed overlay is
+        not found: the user does not see the card.
+        """
+        if create:
+            parent.overlay_for(user)
+        overlay = (
+            models.Contact.objects.select_for_update(of=("self",))
+            .filter(owner=user, overlay_of=parent)
+            .first()
+        )
+        if overlay is None:
+            return None
+        if overlay.deleted_at is not None:
+            raise exceptions.NotFound("Contact not found.")
+        overlay.overlay_of = parent
+        return overlay
 
 
 class GroupMembersPagination(Pagination):
