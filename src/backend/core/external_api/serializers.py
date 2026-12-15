@@ -18,12 +18,6 @@ from core.services import search as search_service
 
 # pylint: disable=abstract-method
 
-# JSContact card kinds to the search service's kinds.
-SEARCH_KINDS = {
-    jscontact.INDIVIDUAL: search_service.CONTACT,
-    jscontact.GROUP: search_service.GROUP,
-}
-
 
 class NameComponentSerializer(serializers.Serializer):
     """One part of a name."""
@@ -92,7 +86,7 @@ class MediaSerializer(serializers.Serializer):
 class _CardSerializer(serializers.Serializer):
     """Base of the card schemas: fields whose keys aren't Python names."""
 
-    card_kind = ""
+    card_kinds = ()
 
     def card_fields(self):
         """Fields specific to the kind of card, keyed by property name."""
@@ -107,7 +101,7 @@ class _CardSerializer(serializers.Serializer):
             "@type": serializers.ChoiceField(choices=["Card"]),
             "version": serializers.ChoiceField(choices=[jscontact.VERSION]),
             "uid": serializers.CharField(help_text='"urn:uuid:" and the row id.'),
-            "kind": serializers.ChoiceField(choices=[self.card_kind]),
+            "kind": serializers.ChoiceField(choices=list(self.card_kinds)),
             "name": NameSerializer(),
             **self.card_fields(),
         }
@@ -120,10 +114,10 @@ class ContactCardSerializer(_CardSerializer):
     """A contact as a JSContact card (schema only).
 
     An overlay (the user's local copy of a read-only contact) is shown
-    merged, under its own uid.
+    merged, under its own uid. A structure is of kind ``org``.
     """
 
-    card_kind = jscontact.INDIVIDUAL
+    card_kinds = (jscontact.INDIVIDUAL, jscontact.ORG)
 
     def card_fields(self):
         return {
@@ -181,7 +175,7 @@ class GroupCardSerializer(_CardSerializer):
     is, and the group members endpoint lists them.
     """
 
-    card_kind = jscontact.GROUP
+    card_kinds = (jscontact.GROUP,)
 
     def card_fields(self):
         return {
@@ -222,6 +216,7 @@ class SearchResponseSerializer(serializers.Serializer):
         component_name="Card",
         serializers={
             jscontact.INDIVIDUAL: ContactCardSerializer,
+            jscontact.ORG: ContactCardSerializer,
             jscontact.GROUP: GroupCardSerializer,
         },
         resource_type_field_name="kind",
@@ -243,21 +238,22 @@ class SearchQuerySerializer(serializers.Serializer):
     kind = serializers.CharField(
         required=False,
         default=",".join(jscontact.KINDS),
-        help_text='Comma-separated card kinds to return: "individual", "group".',
+        help_text="Comma-separated card kinds to return. "
+        '"individual": persons. "org": structures. "group": groups.',
     )
     limit = serializers.IntegerField(
         required=False, default=10, min_value=1, max_value=50
     )
 
     def validate_kind(self, value):
-        """A non-empty subset of the card kinds, as the search's kinds."""
+        """A non-empty subset of the card kinds."""
         kinds = [kind.strip() for kind in value.split(",") if kind.strip()]
         unknown = sorted(set(kinds) - set(jscontact.KINDS))
         if unknown or not kinds:
             raise serializers.ValidationError(
                 f"Use a comma-separated list of: {', '.join(jscontact.KINDS)}."
             )
-        return tuple(dict.fromkeys(SEARCH_KINDS[kind] for kind in kinds))
+        return tuple(dict.fromkeys(kinds))
 
 
 # Items per interactions call: an email to a whole department, reported by a

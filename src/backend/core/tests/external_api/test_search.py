@@ -374,13 +374,90 @@ def test_an_empty_query_lists_only_picked_rows(api, user):
 # Parameters
 
 
-def test_types_filters_the_kinds(api, user):
-    """Types filters the kinds."""
-    contact(user, full_name="Team member")
-    group(user, name="Team")
+def _kinds_fixture(user):
+    """A person, a structure, a contact of no stated kind and a group."""
+    rows = [
+        contact(user, full_name="Team member", kind="individual"),
+        contact(user, full_name="Team library", kind="org"),
+        contact(user, full_name="Team unstated", kind=""),
+        group(user, name="Team"),
+    ]
+    for row in rows:
+        _pick(user, row)
 
-    assert _names(api.get(URL, {"q": "team", "kind": "group"})) == ["Team"]
-    assert _names(api.get(URL, {"q": "team", "kind": "individual"})) == ["Team member"]
+
+@pytest.mark.parametrize("q", ["team", ""])
+@pytest.mark.parametrize(
+    ("kind", "expected"),
+    [
+        ("individual", {"Team member", "Team unstated"}),
+        ("org", {"Team library"}),
+        ("group", {"Team"}),
+        ("org,group", {"Team library", "Team"}),
+        (None, {"Team member", "Team library", "Team unstated", "Team"}),
+    ],
+)
+def test_kind_filters_the_card_kinds(api, user, q, kind, expected):
+    """Kind filters the card kinds, with a query and with an empty one."""
+    _kinds_fixture(user)
+    params = {"q": q} if kind is None else {"q": q, "kind": kind}
+
+    assert set(_names(api.get(URL, params))) == expected
+
+
+@pytest.mark.parametrize("q", ["claire", ""])
+@pytest.mark.parametrize(
+    "case",
+    [
+        # Kind of the parent, of the overlay, overridden fields, kind found.
+        ("org", "", [], "org"),
+        ("org", "individual", ["kind"], "individual"),
+        ("individual", "org", ["kind"], "org"),
+    ],
+)
+def test_kind_filters_on_the_kind_of_an_overlay(api, user, q, case):
+    """Kind filters on the kind the user sees: an overlay may change it."""
+    parent_kind, overlay_kind, overridden, found_as = case
+    synced = contact(
+        org=user.organization,
+        full_name="Claire",
+        kind=parent_kind,
+        source="ldap",
+        external_id="cn=claire",
+    )
+    overlay = models.Contact(
+        owner=user,
+        organization=user.organization,
+        overlay_of=synced,
+        full_name="Claire D.",
+        kind=overlay_kind,
+        overridden_fields=["full_name", *overridden],
+    )
+    overlay.save()
+    _pick(user, synced)
+    other = "individual" if found_as == "org" else "org"
+
+    found = api.get(URL, {"q": q, "kind": found_as}).json()["results"]
+    assert [(card_id(row), row["kind"]) for row in found] == [
+        (str(overlay.pk), found_as)
+    ]
+    assert _names(api.get(URL, {"q": q, "kind": other})) == []
+
+
+@pytest.mark.parametrize("q", ["team", ""])
+def test_the_org_kind_fills_the_limit(api, user, q):
+    """The org kind fills the limit, however many persons match first."""
+    for index in range(6):
+        row = contact(user, full_name=f"Team a person {index}", kind="individual")
+        _pick(user, row, times=2)
+    for index in range(6):
+        row = contact(user, full_name=f"Team b library {index}", kind="org")
+        _pick(user, row)
+
+    rows = api.get(URL, {"q": q, "kind": "org", "limit": 5}).json()["results"]
+
+    assert len(rows) == 5
+    assert {row["kind"] for row in rows} == {"org"}
 
 
 def test_limit_caps_the_results_across_kinds(api, user):
@@ -396,6 +473,7 @@ def test_limit_caps_the_results_across_kinds(api, user):
     "params",
     [
         {"kind": "contact"},
+        {"kind": "individual,person"},
         {"kind": " , "},
         {"limit": 0},
         {"limit": 51},

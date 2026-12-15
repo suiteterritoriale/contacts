@@ -28,6 +28,62 @@ def test_a_card_has_the_required_properties():
     assert card["kind"] == "individual"
 
 
+@pytest.mark.parametrize(
+    ("kind", "card_kind"),
+    [("org", "org"), ("individual", "individual"), ("", "individual")],
+)
+def test_the_card_kind_is_the_contact_kind(kind, card_kind):
+    """A structure is of kind org; any other contact is of kind individual."""
+    card = jscontact.contact_card(_contact(full_name="Médiathèque", kind=kind))
+
+    assert card["kind"] == card_kind
+
+
+@pytest.mark.parametrize(
+    ("parent_kind", "overlay_kind", "overridden", "card_kind"),
+    [
+        ("org", "", [], "org"),
+        ("org", "individual", ["kind"], "individual"),
+        ("", "org", ["kind"], "org"),
+    ],
+)
+def test_an_overlay_card_has_the_kind_the_user_sees(
+    parent_kind, overlay_kind, overridden, card_kind
+):
+    """An overlay reads the kind of its parent, unless it overrides it."""
+    user = factories.UserFactory()
+    synced = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        scope=Scope.ORGANIZATION,
+        full_name="Médiathèque",
+        kind=parent_kind,
+        source="ldap",
+        external_id="1",
+    )
+    overlay = models.Contact(
+        owner=user,
+        organization=user.organization,
+        overlay_of=synced,
+        full_name="Médiathèque",
+        kind=overlay_kind,
+        overridden_fields=overridden,
+    )
+    overlay.save()
+
+    assert jscontact.contact_card(overlay)["kind"] == card_kind
+
+
+def test_a_correspondent_card_is_of_kind_individual():
+    """A collected address is of kind individual."""
+    user = factories.UserFactory()
+    correspondent = models.Correspondent.objects.create(
+        user=user, value="mediatheque@brigny.example"
+    )
+
+    assert jscontact.correspondent_card(correspondent)["kind"] == "individual"
+
+
 def test_the_name_has_its_full_form_and_its_parts():
     """name.full is the displayed name; the stored parts are components."""
     contact = _contact(

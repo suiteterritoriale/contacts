@@ -34,6 +34,10 @@ The user's correspondents (``core.models.Correspondent``: addresses they
 interacted with but have no contact for) are individuals too: they join
 the contacts in every queue but the favorites, matched on their name and
 address.
+
+The ``kinds`` of a search are card kinds (``core.services.jscontact``):
+``individual``, ``org`` and ``group``. Every query filters on them, so a
+queue holds only rows of these kinds.
 """
 
 from dataclasses import dataclass
@@ -45,12 +49,22 @@ from django.db.models.functions import Coalesce, Lower
 from core import models
 from core.enums import Scope
 from core.phones import phone_query_digits
+from core.services import jscontact
 from core.utils import fold
 
+# The tables a result row comes from.
 CONTACT = "contact"
-GROUP = "group"
+GROUP = jscontact.GROUP
 CORRESPONDENT = "correspondent"
-KINDS = (CONTACT, GROUP)
+KINDS = jscontact.KINDS
+# The contact kinds behind each card kind (``jscontact.contact_card``).
+CONTACT_KINDS = {
+    jscontact.INDIVIDUAL: (
+        models.ContactKind.UNSPECIFIED.value,
+        models.ContactKind.INDIVIDUAL.value,
+    ),
+    jscontact.ORG: (models.ContactKind.ORG.value,),
+}
 
 # Interactions considered for ranking, most recent first. A pick older
 # than a year weighs under 1/4000 of a fresh one with the default half-life.
@@ -121,6 +135,15 @@ def _has_email(personal):
     return own | inherited
 
 
+def _kind_in(values, personal):
+    """Rows of a kind in *values*; an overlay may read its parent's."""
+    own = Q(kind__in=values)
+    if not personal:
+        return own
+    inherited = Q(overlay_of__isnull=False) & ~Q(overridden_fields__contains=["kind"])
+    return (own & ~inherited) | (inherited & Q(overlay_of__kind__in=values))
+
+
 # Columns a result needs (core.services.jscontact.contact_card, the self
 # filter); the rest (notes, vCard extras, addresses, search_text...) stays
 # in the database.
@@ -132,6 +155,7 @@ CONTACT_FIELDS = (
     "source",
     "overlay_of_id",
     "overridden_fields",
+    "kind",
     "form_of_address",
     "full_name",
     "honorific_prefix",
@@ -150,13 +174,15 @@ CONTACT_FIELDS = (
 GROUP_FIELDS = ("id", "organization_id", "owner_id", "scope", "source", "name", "email")
 
 
-def contact_books(user):
+def contact_books(user, kinds=None):
     """The user's searchable contacts, as two querysets: personal, organization.
 
     Kept apart so each walks the ``(organization, owner, sort_key)`` index
     on its own: an OR of both books can't be read in order from one index.
     The books show the cards the user sees (``ContactQuerySet.effective``).
     Contacts without any email are left out (consumers invite by email).
+    *kinds* keeps only the contacts of these kinds, as the user sees them.
+    None keeps all.
     """
     personal = (
         models.Contact.objects.personal_book(user)
@@ -169,6 +195,9 @@ def contact_books(user):
         .filter(_has_email(personal=False))
         .only(*CONTACT_FIELDS)
     )
+    if kinds is not None:
+        personal = personal.filter(_kind_in(kinds, personal=True))
+        organization = organization.filter(_kind_in(kinds, personal=False))
     return personal, organization
 
 
@@ -223,6 +252,28 @@ class _Search:
         self.own_email = models.normalize_email(user.email)
 
     @property
+    def contact_kinds(self):
+        """The contact kinds to find. None finds all of them."""
+        values = [value for kind in self.kinds for value in CONTACT_KINDS.get(kind, ())]
+        if set(values) >= set(models.ContactKind.values):
+            return None
+        return values
+
+    @property
+    def finds_contacts(self):
+        """Whether the search finds contacts."""
+        return self.contact_kinds != []
+
+    @property
+    def finds_correspondents(self):
+        """Whether the search finds correspondents: they are individuals."""
+        return jscontact.INDIVIDUAL in self.kinds
+
+    def books(self):
+        """The contact books, with only the contacts of the kinds to find."""
+        return contact_books(self.user, self.contact_kinds)
+
+    @property
     def missing(self):
         """How many more rows the response needs."""
         return self.limit - len(self.results)
@@ -264,20 +315,21 @@ class _Search:
         """
         size = self.missing + SELF_MARGIN
         rows = []
-        if CONTACT in self.kinds:
-            for book in contact_books(self.user):
+        if self.finds_contacts:
+            for book in self.books():
                 matches = self._untaken(book.filter(condition_for(CONTACT)), CONTACT)
                 rows += [
                     (CONTACT, row) for row in matches.order_by("sort_key", "pk")[:size]
                 ]
-            if (condition := condition_for(CORRESPONDENT)) is not None:
-                matches = self._untaken(
-                    correspondent_book(self.user).filter(condition), CORRESPONDENT
-                )
-                rows += [
-                    (CORRESPONDENT, row)
-                    for row in matches.order_by("sort_key", "pk")[:size]
-                ]
+        condition = condition_for(CORRESPONDENT)
+        if self.finds_correspondents and condition is not None:
+            matches = self._untaken(
+                correspondent_book(self.user).filter(condition), CORRESPONDENT
+            )
+            rows += [
+                (CORRESPONDENT, row)
+                for row in matches.order_by("sort_key", "pk")[:size]
+            ]
         if GROUP in self.kinds:
             groups = self._untaken(group_book(self.user), GROUP)
             groups = groups.filter(condition_for(GROUP)).order_by(Lower("name"), "pk")
@@ -329,8 +381,8 @@ class _Search:
             ]
 
         rows = []
-        if CONTACT in self.kinds:
-            personal, organization = contact_books(self.user)
+        if self.finds_contacts:
+            personal, organization = self.books()
             rows += ranked_rows(
                 personal,
                 CONTACT,
@@ -338,6 +390,7 @@ class _Search:
                 overlays=True,
             )
             rows += ranked_rows(organization, CONTACT, OuterRef("pk"))
+        if self.finds_correspondents:
             rows += ranked_rows(
                 correspondent_book(self.user),
                 CORRESPONDENT,
@@ -368,7 +421,7 @@ class _Search:
                     user_id=user.pk
                 ).values_list("contact_id", flat=True)
             )
-            if CONTACT in self.kinds
+            if self.finds_contacts
             else [],
             GROUP: list(
                 models.ContactGroup.favorited_by.through.objects.filter(
@@ -427,8 +480,9 @@ class _Search:
 def search(user, text="", *, kinds=KINDS, limit=10):
     """The contacts and groups suggested to *user* for *text*, in order.
 
-    Returns ``(kind, row)`` pairs; the kind of a correspondent is CORRESPONDENT,
-    and groups carry ``members_count``. An empty
+    *kinds* are card kinds (``KINDS``). Returns ``(kind, row)`` pairs, where
+    the kind is the table of the row: CONTACT, GROUP or CORRESPONDENT. Groups
+    carry ``members_count``. An empty
     *text* returns only what the user interacted with, by rank: the "people
     you share with" list a share modal shows when it opens.
     """

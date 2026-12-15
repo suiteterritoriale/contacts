@@ -164,7 +164,7 @@ with nothing to say are left out.
 | Contacts | Card |
 | --- | --- |
 | id | `uid`: `urn:uuid:<id>`; an overlay has its own |
-| contact / group | `kind`: `individual` / `group` |
+| person (kind `individual` or not stated) / structure (kind `org`) / group | `kind`: `individual` / `org` / `group`; a collected address is `individual` |
 | displayed name | `name.full` |
 | prefix, given, middle, family name, suffix | `name.components`: `title`, `given`, `given2`, `surname`, `credential` |
 | nickname | `nicknames.k1.name` |
@@ -193,7 +193,7 @@ with nothing to say are left out.
 | Param | Default | |
 | --- | --- | --- |
 | `q` | `""` | empty: the user's most picked contacts and groups |
-| `kind` | `individual,group` | card kinds to return |
+| `kind` | `individual,org,group` | card kinds to return: `individual` (persons and collected addresses), `org` (structures), `group` (groups) |
 | `limit` | `10` | 1 to 50 |
 
 Each word of `q` must match, accents and case ignored. A word matches the
@@ -204,7 +204,8 @@ characters. Addresses are also split into words, so "dubois" finds
 Contacts without an email are left out (apps invite by email), and so is
 the user's own card. The **collected addresses** of the user (see
 [`POST /interactions/`](#post-interactions)) come with the contacts, with
-`numerique.gouv.fr:isCollected`. Order:
+`numerique.gouv.fr:isCollected`. The `kind` filter applies to the kind
+that the user sees: a user can change the kind of a synced contact. Order:
 
 1. what the user picked, by decayed rank (see [Ranking](#ranking));
 2. the user's favorites;
@@ -222,6 +223,10 @@ returned.
      "emails": {"e1": {"address": "felix.marchand@brigny.example",
                        "contexts": {"work": true}, "pref": 1}},
      "numerique.gouv.fr:scope": "personal", "numerique.gouv.fr:source": ""},
+    {"@type": "Card", "version": "1.0", "uid": "urn:uuid:a41f…",
+     "kind": "org", "name": {"full": "Médiathèque de Brigny"},
+     "emails": {"e1": {"address": "mediatheque@brigny.example", "pref": 1}},
+     "numerique.gouv.fr:scope": "organization", "numerique.gouv.fr:source": ""},
     {"@type": "Card", "version": "1.0", "uid": "urn:uuid:5d0b…",
      "kind": "group", "name": {"full": "Marchés publics"},
      "emails": {"e1": {"address": "marches@brigny.example", "pref": 1}},
