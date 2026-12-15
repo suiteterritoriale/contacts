@@ -45,10 +45,11 @@ def find(
             overlay_of__scope=Scope.ORGANIZATION.value,
             overlay_of__owner__isnull=True,
         )
-    for book in (
-        personal.select_related("overlay_of"),
-        models.Contact.objects.organization_book(user).select_related("overlay_of"),
-    ):
+    organization = models.Contact.objects.organization_book(user)
+    if skip_trashed_parents:
+        personal = personal.exclude(overlay_of__deleted_at__isnull=False)
+        organization = organization.exclude(overlay_of__deleted_at__isnull=False)
+    for book in (personal.select_related("overlay_of"), organization):
         # Every address the card shows is a word of its search_text (an
         # overlay's includes what it inherits), so the trigram index finds
         # the candidates. The filter also matches a longer address
@@ -59,8 +60,6 @@ def find(
             "created_at", "pk"
         )
         for contact in candidates.iterator(chunk_size=CANDIDATE_BATCH_SIZE):
-            if skip_trashed_parents and in_trash(contact):
-                continue
             if address in contact.email_values:
                 return contact
     return None
