@@ -3,6 +3,7 @@
  * contacts API
  * OpenAPI spec version: 1.0.0 (v1.0)
  */
+import type { AddressBookEnum } from "./address_book_enum";
 import type { FormOfAddressEnum } from "./form_of_address_enum";
 import type { KindEnum } from "./kind_enum";
 import type { TypedValue } from "./typed_value";
@@ -40,6 +41,13 @@ export interface Contact {
   readonly is_favorite: boolean;
   /** In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards. */
   is_org_contact?: boolean;
+  /**
+   * The address book the contact shows in. An overlay shows in the address book of the contact it overlays.
+   *
+   * * `personal` - personal
+   * * `organization` - organization
+   */
+  readonly address_book: AddressBookEnum;
   /** Whether the acting user may edit this contact. */
   readonly is_writable: boolean;
   readonly source: string;

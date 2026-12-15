@@ -386,8 +386,10 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
                 "Label not found.",
             )
             queryset = queryset.filter(labels=label)
-        # A local copy stands for the organization contact it hides.
-        from_organization = Q(scope=Scope.ORGANIZATION) | Q(overlay_of__isnull=False)
+        # An overlay goes with the contact it overlays (``address_book``).
+        from_organization = Q(scope=Scope.ORGANIZATION) | Q(
+            overlay_of__scope=Scope.ORGANIZATION
+        )
         if params.get("book") == Scope.ORGANIZATION:
             queryset = queryset.filter(from_organization)
         elif params.get("book") == Scope.PERSONAL:

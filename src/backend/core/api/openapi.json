@@ -2074,6 +2074,14 @@
                     "contact"
                 ]
             },
+            "AddressBookEnum": {
+                "enum": [
+                    "personal",
+                    "organization"
+                ],
+                "type": "string",
+                "description": "* `personal` - personal\n* `organization` - organization"
+            },
             "Channel": {
                 "type": "object",
                 "description": "Read serializer for Channel model.",
@@ -2525,6 +2533,15 @@
                         "default": false,
                         "description": "In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards."
                     },
+                    "address_book": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AddressBookEnum"
+                            }
+                        ],
+                        "readOnly": true,
+                        "description": "The address book the contact shows in. An overlay shows in the address book of the contact it overlays.\n\n* `personal` - personal\n* `organization` - organization"
+                    },
                     "is_writable": {
                         "type": "boolean",
                         "description": "Whether the acting user may edit this contact.",
@@ -2588,6 +2605,7 @@
                     }
                 },
                 "required": [
+                    "address_book",
                     "created_at",
                     "deleted_at",
                     "display_name",
@@ -2831,6 +2849,15 @@
                         "default": false,
                         "description": "In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards."
                     },
+                    "address_book": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AddressBookEnum"
+                            }
+                        ],
+                        "readOnly": true,
+                        "description": "The address book the contact shows in. An overlay shows in the address book of the contact it overlays.\n\n* `personal` - personal\n* `organization` - organization"
+                    },
                     "is_writable": {
                         "type": "boolean",
                         "description": "Whether the acting user may edit this contact.",
@@ -2865,6 +2892,7 @@
                     }
                 },
                 "required": [
+                    "address_book",
                     "company",
                     "department",
                     "display_name",

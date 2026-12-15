@@ -24,7 +24,12 @@ import { baseApiUrl } from "@/features/api/utils";
 import { useConfig } from "@/features/config/ConfigProvider";
 import { useContactsList, useLabels, useRestoreContact } from "../../hooks/useContactsQueries";
 import { useContactsModals } from "../../modals";
-import { filtersFromSearch, type ContactsSearch } from "../../navigation";
+import {
+  filtersFromSearch,
+  listFilterChoices,
+  type ContactsSearch,
+  type ListFilterChoice,
+} from "../../navigation";
 import type { ContactListItem } from "../../types";
 import { isOrganization, sectionLetterOf, sortNameOf, splitAroundFamilyName } from "../../utils";
 import { ContactAvatar } from "../avatar/ContactAvatar";
@@ -43,7 +48,15 @@ const ListToolbar = ({ search }: { search: ContactsSearch }) => {
   const [moreOpen, setMoreOpen] = useState(false);
   const sortDesc = search.sort === "desc";
   const isFiltered = !!(search.label || search.favorites || search.book);
-  const noFilter = { label: undefined, favorites: undefined, book: undefined };
+  const labelsById = new Map(labels.map((label) => [label.id, label]));
+  const choiceLabel = ({ kind, value }: ListFilterChoice) => {
+    if (kind === "all") return t("contacts.list.filterAll");
+    if (kind === "favorites") return t("contacts.nav.favorites");
+    if (kind === "label") return labelsById.get(value ?? "")?.name ?? "";
+    return t(
+      value === "organization" ? "contacts.list.bookOrganization" : "contacts.list.bookPersonal",
+    );
+  };
 
   const setSearch = (patch: Partial<ContactsSearch>) =>
     void navigate({
@@ -57,35 +70,18 @@ const ListToolbar = ({ search }: { search: ContactsSearch }) => {
       <DropdownMenu
         isOpen={filterOpen}
         onOpenChange={setFilterOpen}
-        options={[
-          {
-            label: t("contacts.list.filterAll"),
-            isChecked: !isFiltered,
-            callback: () => setSearch(noFilter),
-          },
-          {
-            label: t("contacts.nav.favorites"),
-            isChecked: !!search.favorites,
-            callback: () => setSearch({ ...noFilter, favorites: "1" }),
-            showSeparator: true,
-          },
-          ...labels.map((label, index) => ({
-            label: label.name,
-            isChecked: search.label === label.id,
-            callback: () => setSearch({ ...noFilter, label: label.id }),
-            showSeparator: index === labels.length - 1,
-          })),
-          {
-            label: t("contacts.list.bookPersonal"),
-            isChecked: search.book === "personal",
-            callback: () => setSearch({ ...noFilter, book: "personal" }),
-          },
-          {
-            label: t("contacts.list.bookOrganization"),
-            isChecked: search.book === "organization",
-            callback: () => setSearch({ ...noFilter, book: "organization" }),
-          },
-        ]}
+        options={listFilterChoices(
+          search,
+          labels.map((label) => label.id),
+        ).map((choice) => ({
+          label: choiceLabel(choice),
+          isChecked: choice.checked,
+          callback: () => setSearch(choice.patch),
+          // Lines after favorites and after the last label.
+          showSeparator:
+            choice.kind === "favorites" ||
+            (choice.kind === "label" && choice.value === labels.at(-1)?.id),
+        }))}
       >
         <Button
           size="small"
@@ -288,7 +284,7 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
                       {rowLabels.map((label) => (
                         <LabelBadge key={label.id} label={label} />
                       ))}
-                      {(contact.is_org_contact || contact.overlay_of) && (
+                      {contact.address_book === "organization" && (
                         <span
                           className="contact-row__directory"
                           role="img"

@@ -40,3 +40,40 @@ export const filtersFromSearch = (search: ContactsSearch): ContactFilters => ({
   book: search.book,
   sortDesc: search.sort === "desc",
 });
+
+/** One entry of the list's filter menu. */
+export interface ListFilterChoice {
+  kind: "all" | "favorites" | "label" | "book";
+  /** The label id, or the address book. */
+  value?: string;
+  checked: boolean;
+  /** The search values to set. Search text and sort stay as they are. */
+  patch: Partial<ContactsSearch>;
+}
+
+const noFilter = { label: undefined, favorites: undefined, book: undefined };
+
+/** The filter menu: one choice at a time, so each choice clears the others. */
+export const listFilterChoices = (
+  search: ContactsSearch,
+  labelIds: string[],
+): ListFilterChoice[] => [
+  {
+    kind: "all",
+    checked: !(search.label || search.favorites || search.book),
+    patch: noFilter,
+  },
+  { kind: "favorites", checked: !!search.favorites, patch: { ...noFilter, favorites: "1" } },
+  ...labelIds.map((id) => ({
+    kind: "label" as const,
+    value: id,
+    checked: search.label === id,
+    patch: { ...noFilter, label: id },
+  })),
+  ...(["personal", "organization"] as const).map((book) => ({
+    kind: "book" as const,
+    value: book,
+    checked: search.book === book,
+    patch: { ...noFilter, book },
+  })),
+];

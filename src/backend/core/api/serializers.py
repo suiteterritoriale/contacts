@@ -190,6 +190,14 @@ class ContactSerializer(serializers.ModelSerializer):
             "an administrator only; fixed afterwards."
         ),
     )
+    address_book = serializers.ChoiceField(
+        choices=[(scope.value, scope.value) for scope in Scope],
+        read_only=True,
+        help_text=(
+            "The address book the contact shows in. An overlay shows in the "
+            "address book of the contact it overlays."
+        ),
+    )
     is_writable = serializers.SerializerMethodField(read_only=True)
     is_favorite = serializers.SerializerMethodField(read_only=True)
     group_ids = serializers.SerializerMethodField(read_only=True)
@@ -225,6 +233,7 @@ class ContactSerializer(serializers.ModelSerializer):
             "photo",
             "is_favorite",
             "is_org_contact",
+            "address_book",
             "is_writable",
             "source",
             "external_id",
@@ -437,6 +446,7 @@ class ContactListSerializer(ContactSerializer):
             "photo",
             "is_favorite",
             "is_org_contact",
+            "address_book",
             "is_writable",
             "source",
             "overlay_of",

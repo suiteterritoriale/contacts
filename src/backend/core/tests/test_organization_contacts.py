@@ -368,9 +368,9 @@ def test_the_import_endpoint_imports_into_the_organization(admin):
 @pytest.mark.parametrize(
     ("book", "names"),
     [
-        ("personal", {"Mine"}),
+        ("personal", {"Mine", "Mon synchro"}),
         ("organization", {"Accueil", "Mon service"}),
-        ("other", {"Mine", "Accueil", "Mon service"}),
+        ("other", {"Mine", "Mon synchro", "Accueil", "Mon service"}),
     ],
 )
 def test_the_list_filters_by_address_book(colleague, book, names):
@@ -380,7 +380,31 @@ def test_the_list_filters_by_address_book(colleague, book, names):
     _overlay(
         colleague, service, full_name="Mon service", overridden_fields=["full_name"]
     )
+    synced = factories.ContactFactory(
+        owner=colleague, full_name="Synchro", source="sync", external_id="1"
+    )
+    _overlay(
+        colleague, synced, full_name="Mon synchro", overridden_fields=["full_name"]
+    )
 
     response = client_for(colleague).get(CONTACTS_URL, {"book": book})
 
     assert {c["full_name"] for c in response.json()["results"]} == names
+
+
+def test_an_overlay_shows_in_the_address_book_of_its_parent(colleague):
+    service = org_contact(colleague.organization, full_name="Service")
+    _overlay(
+        colleague, service, full_name="Mon service", overridden_fields=["full_name"]
+    )
+    synced = factories.ContactFactory(
+        owner=colleague, full_name="Synchro", source="sync", external_id="1"
+    )
+    _overlay(
+        colleague, synced, full_name="Mon synchro", overridden_fields=["full_name"]
+    )
+
+    response = client_for(colleague).get(CONTACTS_URL)
+
+    books = {c["full_name"]: c["address_book"] for c in response.json()["results"]}
+    assert books == {"Mon service": "organization", "Mon synchro": "personal"}

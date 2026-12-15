@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TFunction } from "i18next";
 import { colorOf, initialsOf } from "../components/avatar/ContactAvatar";
 import { deleteModalPrefix } from "../components/contact-detail/DeleteContactModal";
-import { filtersFromSearch, parseContactsSearch } from "../navigation";
+import { filtersFromSearch, listFilterChoices, parseContactsSearch } from "../navigation";
 import {
   addMeRow,
   honorificOf,
@@ -113,6 +113,52 @@ describe("filtersFromSearch", () => {
       label: undefined,
       favorites: false,
       sortDesc: false,
+    });
+  });
+});
+
+describe("listFilterChoices", () => {
+  const checked = (search: Record<string, unknown>) =>
+    listFilterChoices(parseContactsSearch(search), ["l1", "l2"])
+      .filter((choice) => choice.checked)
+      .map((choice) => [choice.kind, choice.value]);
+  const patchOf = (kind: string, value?: string) =>
+    listFilterChoices({}, ["l1"]).find((c) => c.kind === kind && c.value === value)!.patch;
+
+  it("checks the choice a reloaded URL holds", () => {
+    expect(checked({})).toEqual([["all", undefined]]);
+    expect(checked({ favorites: "1" })).toEqual([["favorites", undefined]]);
+    expect(checked({ label: "l2" })).toEqual([["label", "l2"]]);
+    expect(checked({ book: "organization" })).toEqual([["book", "organization"]]);
+  });
+
+  it("clears the previous filter on each choice", () => {
+    const from = { label: "l1", favorites: "1", book: "personal" } as const;
+    expect({ ...from, ...patchOf("book", "organization") }).toEqual({
+      label: undefined,
+      favorites: undefined,
+      book: "organization",
+    });
+    expect({ ...from, ...patchOf("label", "l1") }).toEqual({
+      label: "l1",
+      favorites: undefined,
+      book: undefined,
+    });
+    expect({ ...from, ...patchOf("favorites") }).toEqual({
+      label: undefined,
+      favorites: "1",
+      book: undefined,
+    });
+  });
+
+  it("keeps the search text and the sort", () => {
+    const from = { q: "jean", sort: "desc", book: "organization" } as const;
+    expect({ ...from, ...patchOf("all") }).toEqual({
+      q: "jean",
+      sort: "desc",
+      label: undefined,
+      favorites: undefined,
+      book: undefined,
     });
   });
 });

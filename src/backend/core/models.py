@@ -651,6 +651,14 @@ class Contact(BaseModel):
         """Whether the contact is in its organization's shared address book."""
         return self.scope == Scope.ORGANIZATION
 
+    @property
+    def address_book(self):
+        """The address book the contact shows in.
+
+        An overlay shows in the address book of the contact it overlays.
+        """
+        return (self.overlay_of or self).scope
+
     def is_writable(self, user):
         """Whether *user* may edit this row (fields, trash, deletion).
 
