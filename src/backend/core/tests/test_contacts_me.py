@@ -142,3 +142,18 @@ def test_sharing_the_own_card_answers_is_me(client, user, monkeypatch):
 
     assert response.status_code == 201
     assert response.json()["is_me"] is True
+
+
+def test_an_overlay_of_a_card_in_the_trash_cannot_become_the_own_card(client, user):
+    directory = factories.ContactFactory(
+        owner=None, organization=user.organization, deleted_at=timezone.now()
+    )
+    overlay = models.Contact.objects.create(
+        owner=user, organization=user.organization, overlay_of=directory
+    )
+
+    response = client.post(f"{CONTACTS_URL}{overlay.id}/me/")
+    assert response.status_code == 400
+
+    user.refresh_from_db()
+    assert user.me_card is None
