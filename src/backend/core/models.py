@@ -624,6 +624,16 @@ class Contact(BaseModel):
                 fields=["search_text"],
                 opclasses=["gin_trgm_ops"],
             ),
+            # A search for structures matches the text among the structures
+            # of one organization. Postgres cannot combine two partial
+            # indexes with the same condition, and the index above holds the
+            # whole directory: one index holds both columns.
+            GinIndex(
+                name="contacts_contact_org_trgm",
+                fields=["organization", "search_text"],
+                opclasses=["uuid_ops", "gin_trgm_ops"],
+                condition=models.Q(kind=ContactKind.ORG),
+            ),
         ]
 
     # Card fields a user may override through a local overlay (everything

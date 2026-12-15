@@ -448,7 +448,9 @@ How the search holds it:
   organization books are queried apart, so each walks the
   `(organization, owner, sort_key)` index in order. Structures are few: a
   partial copy of this index holds only them, so a search with `kind=org`
-  reads only the structures of the organization.
+  reads only the structures of the organization. A second partial index
+  holds the organization and the trigrams of the structures only (it needs
+  the `btree_gin` extension), so a match on the text also reads only them.
 - **Rank computed in SQL**, only for the user's 1000 most recent picks of
   each kind (contacts, groups), and only the rows the response needs are
   loaded, with only the columns it shows.
