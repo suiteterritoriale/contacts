@@ -8,6 +8,7 @@ from xml.etree import ElementTree as ET
 
 from django.db import connection
 from django.test import Client
+from django.utils import timezone
 
 import pytest
 
@@ -15,6 +16,7 @@ from core import factories, models
 from core.enums import ChannelScope
 from core.services import user_transactions
 
+from carddav import me_card
 from carddav.tests.test_carddav import dav, make_channel
 from carddav.xml import CS, D
 
@@ -305,3 +307,43 @@ def test_proppatch_during_a_share_stores_the_shared_card(auth, user):
 
     user.refresh_from_db()
     assert user.me_card == shared[0]
+
+
+def test_proppatch_refuses_an_overlay_of_a_card_in_the_trash(auth, user):
+    directory = factories.ContactFactory(
+        owner=None, organization=user.organization, deleted_at=timezone.now()
+    )
+    overlay = models.Contact.objects.create(
+        owner=user, organization=user.organization, overlay_of=directory
+    )
+
+    response = dav(
+        Client(),
+        "PROPPATCH",
+        HOME,
+        headers=auth,
+        body=set_me_card(f"{PERSONAL}{overlay.pk}.vcf"),
+    )
+
+    assert statuses(response) == {CS("me-card"): 409}
+    user.refresh_from_db()
+    assert user.me_card is None
+
+
+def test_proppatch_refuses_a_card_gone_under_the_lock(auth, user, monkeypatch):
+    """The card was found, then a share deleted it before the user lock."""
+    card = factories.ContactFactory(owner=user, notes="")
+    monkeypatch.setattr(me_card, "_card_at", lambda view, value: card)
+    card.share_with_organization(user)
+
+    response = dav(
+        Client(),
+        "PROPPATCH",
+        HOME,
+        headers=auth,
+        body=set_me_card(f"{PERSONAL}{card.pk}.vcf"),
+    )
+
+    assert statuses(response) == {CS("me-card"): 409}
+    user.refresh_from_db()
+    assert user.me_card is None

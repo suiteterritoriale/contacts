@@ -57,7 +57,7 @@ def prop_me_card(view, tag, kind, book, contact):  # pylint: disable=unused-argu
 
 
 def _card_at(view, value):
-    """The canonical row of the contact at the href *value*, or None."""
+    """The contact at the href *value*, as the user sees it, or None."""
     parts = urlsplit(value or "")
     request = view.request
     if parts.netloc and (
@@ -71,10 +71,7 @@ def _card_at(view, value):
     book, _slash, name = path.removeprefix(prefix).partition("/")
     if book not in storage.ADDRESS_BOOKS or not name or "/" in name:
         return None
-    card = storage.find_card(view.user, book, name)
-    if card is None:
-        return None
-    return card.overlay_of or card
+    return storage.find_card(view.user, book, name)
 
 
 def _updates(root):
@@ -115,9 +112,11 @@ def proppatch(view, root, *, on_home):
         view.user.me_card = None
         view.user.save(update_fields=["me_card"])
     elif new_card is not ...:
-        # Read again under the user lock: a share can turn the card into an
-        # overlay meanwhile.
-        address_book.set_me_card(view.user, new_card.pk)
+        # The helper reads the card again under the user lock: a share can
+        # turn it into an overlay or delete it meanwhile.
+        stored = address_book.set_me_card(view.user, new_card.pk)
+        if stored is None or address_book.in_trash(stored):
+            statuses[ME_CARD] = CONFLICT
 
     response = multistatus()
     ET.SubElement(
