@@ -7,12 +7,14 @@ export const Toaster = () => {
 export const ToasterItem = ({
   children,
   type = "info",
+  ref,
 }: {
   children: React.ReactNode;
   type?: "error" | "info" | "success" | "warning";
+  ref?: React.Ref<HTMLDivElement>;
 }) => {
   return (
-    <div className={`suite__toaster__item suite__toaster__item--${type}`}>
+    <div ref={ref} className={`suite__toaster__item suite__toaster__item--${type}`}>
       <div className="suite__toaster__item__content">{children}</div>
     </div>
   );
