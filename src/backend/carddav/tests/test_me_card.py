@@ -109,6 +109,19 @@ def test_the_home_gives_the_overlay_of_a_directory_card(auth, user):
     assert me_card_href(auth) == f"{PERSONAL}{overlay.pk}.vcf"
 
 
+def test_the_home_hides_an_own_card_whose_parent_is_in_the_trash(auth, user):
+    card = factories.ContactFactory(owner=None, organization=user.organization)
+    models.Contact.objects.create(
+        owner=user, organization=user.organization, overlay_of=card
+    )
+    user.me_card = card
+    user.save()
+    card.deleted_at = timezone.now()
+    card.save()
+
+    assert me_card_href(auth) is None
+
+
 def test_proppatch_sets_the_own_card(auth, user):
     card = factories.ContactFactory(owner=user)
 
