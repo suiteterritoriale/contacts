@@ -99,3 +99,29 @@ def test_the_card_of_another_user_is_not_the_own_card(user):
     user.save()
 
     assert address_book.me(user) is None
+
+
+@pytest.mark.parametrize("notes", ["", "private"])
+def test_sharing_the_own_card_keeps_it(user, notes):
+    card = factories.ContactFactory(owner=user, notes=notes)
+    user.me_card = card
+    user.save()
+
+    shared = card.share_with_organization(by=user)
+
+    user.refresh_from_db()
+    assert user.me_card == shared
+
+
+def test_deleting_the_own_card_keeps_the_overlay_as_own_card(user):
+    directory = factories.ContactFactory(owner=None, organization=user.organization)
+    overlay = models.Contact.objects.create(
+        owner=user, organization=user.organization, overlay_of=directory
+    )
+    user.me_card = directory
+    user.save()
+
+    directory.delete()
+
+    user.refresh_from_db()
+    assert user.me_card == overlay
