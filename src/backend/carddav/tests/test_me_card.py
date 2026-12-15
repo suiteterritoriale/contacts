@@ -183,6 +183,57 @@ def test_proppatch_changes_nothing_when_one_property_fails(auth, user):
     assert user.me_card is None
 
 
+def test_proppatch_keeps_a_failure_on_a_repeated_property(auth, user):
+    own = factories.ContactFactory(owner=user)
+    user.me_card = own
+    user.save()
+    body = (
+        '<d:propertyupdate xmlns:d="DAV:" xmlns:cs="http://calendarserver.org/ns/">'
+        "<d:set><d:prop><cs:me-card><d:href>"
+        f"{PERSONAL}missing.vcf</d:href></cs:me-card></d:prop></d:set>"
+        "<d:remove><d:prop><cs:me-card/></d:prop></d:remove>"
+        "</d:propertyupdate>"
+    )
+
+    response = dav(Client(), "PROPPATCH", HOME, headers=auth, body=body)
+
+    assert statuses(response) == {CS("me-card"): 409}
+    user.refresh_from_db()
+    assert user.me_card == own
+
+
+def test_proppatch_accepts_an_absolute_href_of_this_server(auth, user):
+    card = factories.ContactFactory(owner=user)
+
+    response = dav(
+        Client(),
+        "PROPPATCH",
+        HOME,
+        headers=auth,
+        body=set_me_card(f"http://testserver{PERSONAL}{card.pk}.vcf"),
+    )
+
+    assert statuses(response) == {CS("me-card"): 200}
+    user.refresh_from_db()
+    assert user.me_card == card
+
+
+def test_proppatch_refuses_an_href_of_another_server(auth, user):
+    card = factories.ContactFactory(owner=user)
+
+    response = dav(
+        Client(),
+        "PROPPATCH",
+        HOME,
+        headers=auth,
+        body=set_me_card(f"https://elsewhere.example{PERSONAL}{card.pk}.vcf"),
+    )
+
+    assert statuses(response) == {CS("me-card"): 409}
+    user.refresh_from_db()
+    assert user.me_card is None
+
+
 def test_proppatch_on_an_address_book_is_refused(auth, user):
     card = factories.ContactFactory(owner=user)
 

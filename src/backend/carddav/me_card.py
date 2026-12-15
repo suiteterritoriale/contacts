@@ -58,7 +58,13 @@ def prop_me_card(view, tag, kind, book, contact):  # pylint: disable=unused-argu
 
 def _card_at(view, value):
     """The canonical row of the contact at the href *value*, or None."""
-    path = unquote(urlsplit(value or "").path)
+    parts = urlsplit(value or "")
+    request = view.request
+    if parts.netloc and (
+        parts.scheme != request.scheme or parts.netloc != request.get_host()
+    ):
+        return None
+    path = unquote(parts.path)
     prefix = f"{view.base}addressbooks/"
     if not path.startswith(prefix):
         return None
@@ -86,15 +92,21 @@ def _updates(root):
 def proppatch(view, root, *, on_home):
     """Apply a ``PROPPATCH`` body. Return the ``multistatus`` element."""
     statuses = {}
+    failed = False
     new_card = ...
     for tag, element, is_set in _updates(root):
         if tag != ME_CARD or not on_home:
-            statuses[tag] = FORBIDDEN
-            continue
-        new_card = _card_at(view, element.findtext(D("href"))) if is_set else None
-        statuses[tag] = CONFLICT if is_set and new_card is None else OK
+            status = FORBIDDEN
+        else:
+            new_card = _card_at(view, element.findtext(D("href"))) if is_set else None
+            status = CONFLICT if is_set and new_card is None else OK
+        failed = failed or status != OK
+        # A property that fails once keeps its failure, even when a later
+        # operation on it succeeds.
+        if statuses.get(tag, OK) == OK:
+            statuses[tag] = status
 
-    if any(status != OK for status in statuses.values()):
+    if failed:
         statuses = {
             tag: FAILED_DEPENDENCY if status == OK else status
             for tag, status in statuses.items()
