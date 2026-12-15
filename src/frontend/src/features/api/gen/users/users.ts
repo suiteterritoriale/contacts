@@ -19,7 +19,14 @@ import type {
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { PatchedUserRequest, User, UserMe, UserRequest } from "../models";
+import type {
+  Contact,
+  MeCardRequest,
+  PatchedUserRequest,
+  User,
+  UserMe,
+  UserRequest,
+} from "../models";
 
 import { fetchAPI } from "../../fetch-api";
 import type { ErrorType } from "../../fetch-api";
@@ -387,3 +394,338 @@ export function useUsersMeRetrieve<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export type usersMeCardRetrieveResponse200 = {
+  data: Contact;
+  status: 200;
+};
+
+export type usersMeCardRetrieveResponseSuccess = usersMeCardRetrieveResponse200 & {
+  headers: Headers;
+};
+
+export type usersMeCardRetrieveResponse = usersMeCardRetrieveResponseSuccess;
+
+export const getUsersMeCardRetrieveUrl = () => {
+  return `/api/v1.0/users/me/card/`;
+};
+
+/**
+ * Show (GET), set (PUT) or clear (DELETE) the own card of the user.
+ *
+ * GET gives the card as the user sees it: their overlay of the card,
+ * if they have one. Without an own card, GET gives 404. PUT takes the
+ * id of a contact that the user sees. The server stores the row that
+ * the contact overlays, if it is an overlay.
+ */
+export const usersMeCardRetrieve = async (
+  options?: Parameters<typeof fetchAPI>[1],
+): Promise<usersMeCardRetrieveResponse> => {
+  return fetchAPI<usersMeCardRetrieveResponse>(getUsersMeCardRetrieveUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getUsersMeCardRetrieveQueryKey = () => {
+  return [`/api/v1.0/users/me/card/`] as const;
+};
+
+export const getUsersMeCardRetrieveQueryOptions = <
+  TData = Awaited<ReturnType<typeof usersMeCardRetrieve>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof usersMeCardRetrieve>>, TError, TData>>;
+  request?: SecondParameter<typeof fetchAPI>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getUsersMeCardRetrieveQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof usersMeCardRetrieve>>> = ({ signal }) =>
+    usersMeCardRetrieve({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof usersMeCardRetrieve>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type UsersMeCardRetrieveQueryResult = NonNullable<
+  Awaited<ReturnType<typeof usersMeCardRetrieve>>
+>;
+export type UsersMeCardRetrieveQueryError = ErrorType<unknown>;
+
+export function useUsersMeCardRetrieve<
+  TData = Awaited<ReturnType<typeof usersMeCardRetrieve>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof usersMeCardRetrieve>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersMeCardRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersMeCardRetrieve>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useUsersMeCardRetrieve<
+  TData = Awaited<ReturnType<typeof usersMeCardRetrieve>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof usersMeCardRetrieve>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof usersMeCardRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof usersMeCardRetrieve>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useUsersMeCardRetrieve<
+  TData = Awaited<ReturnType<typeof usersMeCardRetrieve>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof usersMeCardRetrieve>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+export function useUsersMeCardRetrieve<
+  TData = Awaited<ReturnType<typeof usersMeCardRetrieve>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof usersMeCardRetrieve>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getUsersMeCardRetrieveQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type usersMeCardUpdateResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type usersMeCardUpdateResponseSuccess = usersMeCardUpdateResponse204 & {
+  headers: Headers;
+};
+
+export type usersMeCardUpdateResponse = usersMeCardUpdateResponseSuccess;
+
+export const getUsersMeCardUpdateUrl = () => {
+  return `/api/v1.0/users/me/card/`;
+};
+
+/**
+ * Show (GET), set (PUT) or clear (DELETE) the own card of the user.
+ *
+ * GET gives the card as the user sees it: their overlay of the card,
+ * if they have one. Without an own card, GET gives 404. PUT takes the
+ * id of a contact that the user sees. The server stores the row that
+ * the contact overlays, if it is an overlay.
+ */
+export const usersMeCardUpdate = async (
+  meCardRequest: MeCardRequest,
+  options?: Parameters<typeof fetchAPI>[1],
+): Promise<usersMeCardUpdateResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return fetchAPI<usersMeCardUpdateResponse>(getUsersMeCardUpdateUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(meCardRequest),
+  });
+};
+
+export const getUsersMeCardUpdateMutationKey = () => ["usersMeCardUpdate"] as const;
+
+export const getUsersMeCardUpdateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof usersMeCardUpdate>>,
+    TError,
+    UsersMeCardUpdateMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof fetchAPI>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof usersMeCardUpdate>>,
+  TError,
+  UsersMeCardUpdateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUsersMeCardUpdateMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof usersMeCardUpdate>>,
+    UsersMeCardUpdateMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return usersMeCardUpdate(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UsersMeCardUpdateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof usersMeCardUpdate>>
+>;
+export type UsersMeCardUpdateMutationBody = MeCardRequest;
+export type UsersMeCardUpdateMutationError = ErrorType<unknown>;
+export type UsersMeCardUpdateMutationVariables = { data: MeCardRequest };
+
+export const useUsersMeCardUpdate = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof usersMeCardUpdate>>,
+      TError,
+      UsersMeCardUpdateMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof usersMeCardUpdate>>,
+  TError,
+  UsersMeCardUpdateMutationVariables,
+  TContext
+> => {
+  return useMutation(getUsersMeCardUpdateMutationOptions(options), queryClient);
+};
+export type usersMeCardDestroyResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type usersMeCardDestroyResponseSuccess = usersMeCardDestroyResponse204 & {
+  headers: Headers;
+};
+
+export type usersMeCardDestroyResponse = usersMeCardDestroyResponseSuccess;
+
+export const getUsersMeCardDestroyUrl = () => {
+  return `/api/v1.0/users/me/card/`;
+};
+
+/**
+ * Show (GET), set (PUT) or clear (DELETE) the own card of the user.
+ *
+ * GET gives the card as the user sees it: their overlay of the card,
+ * if they have one. Without an own card, GET gives 404. PUT takes the
+ * id of a contact that the user sees. The server stores the row that
+ * the contact overlays, if it is an overlay.
+ */
+export const usersMeCardDestroy = async (
+  options?: Parameters<typeof fetchAPI>[1],
+): Promise<usersMeCardDestroyResponse> => {
+  return fetchAPI<usersMeCardDestroyResponse>(getUsersMeCardDestroyUrl(), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getUsersMeCardDestroyMutationKey = () => ["usersMeCardDestroy"] as const;
+
+export const getUsersMeCardDestroyMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof usersMeCardDestroy>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof fetchAPI>;
+}): UseMutationOptions<Awaited<ReturnType<typeof usersMeCardDestroy>>, TError, void, TContext> => {
+  const mutationKey = getUsersMeCardDestroyMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersMeCardDestroy>>, void> = () => {
+    return usersMeCardDestroy(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UsersMeCardDestroyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof usersMeCardDestroy>>
+>;
+
+export type UsersMeCardDestroyMutationError = ErrorType<unknown>;
+
+export const useUsersMeCardDestroy = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof usersMeCardDestroy>>,
+      TError,
+      void,
+      TContext
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof usersMeCardDestroy>>, TError, void, TContext> => {
+  return useMutation(getUsersMeCardDestroyMutationOptions(options), queryClient);
+};

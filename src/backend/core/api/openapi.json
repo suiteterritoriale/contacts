@@ -704,74 +704,6 @@
                 }
             }
         },
-        "/api/v1.0/contacts/{id}/me/": {
-            "post": {
-                "operationId": "contacts_me_create",
-                "description": "Set (POST) or unset (DELETE) the contact as the acting user's own card.\n\nThe user keeps one own card. It is stored as the canonical row, so\nan overlay stands for the row it overlays. DELETE unsets the card\nonly when it is this contact.",
-                "parameters": [
-                    {
-                        "in": "path",
-                        "name": "id",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid",
-                            "description": "primary key for the record as UUID"
-                        },
-                        "required": true
-                    }
-                ],
-                "tags": [
-                    "contacts"
-                ],
-                "security": [
-                    {
-                        "channelId": [],
-                        "channelApiKey": []
-                    },
-                    {
-                        "cookieAuth": []
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No response body"
-                    }
-                }
-            },
-            "delete": {
-                "operationId": "contacts_me_destroy",
-                "description": "Set (POST) or unset (DELETE) the contact as the acting user's own card.\n\nThe user keeps one own card. It is stored as the canonical row, so\nan overlay stands for the row it overlays. DELETE unsets the card\nonly when it is this contact.",
-                "parameters": [
-                    {
-                        "in": "path",
-                        "name": "id",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid",
-                            "description": "primary key for the record as UUID"
-                        },
-                        "required": true
-                    }
-                ],
-                "tags": [
-                    "contacts"
-                ],
-                "security": [
-                    {
-                        "channelId": [],
-                        "channelApiKey": []
-                    },
-                    {
-                        "cookieAuth": []
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No response body"
-                    }
-                }
-            }
-        },
         "/api/v1.0/contacts/{id}/restore/": {
             "post": {
                 "operationId": "contacts_restore_create",
@@ -2108,6 +2040,88 @@
                     }
                 }
             }
+        },
+        "/api/v1.0/users/me/card/": {
+            "get": {
+                "operationId": "users_me_card_retrieve",
+                "description": "Show (GET), set (PUT) or clear (DELETE) the own card of the user.\n\nGET gives the card as the user sees it: their overlay of the card,\nif they have one. Without an own card, GET gives 404. PUT takes the\nid of a contact that the user sees. The server stores the row that\nthe contact overlays, if it is an overlay.",
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Contact"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "put": {
+                "operationId": "users_me_card_update",
+                "description": "Show (GET), set (PUT) or clear (DELETE) the own card of the user.\n\nGET gives the card as the user sees it: their overlay of the card,\nif they have one. Without an own card, GET gives 404. PUT takes the\nid of a contact that the user sees. The server stores the row that\nthe contact overlays, if it is an overlay.",
+                "tags": [
+                    "users"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MeCardRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "users_me_card_destroy",
+                "description": "Show (GET), set (PUT) or clear (DELETE) the own card of the user.\n\nGET gives the card as the user sees it: their overlay of the card,\nif they have one. Without an own card, GET gives 404. PUT takes the\nid of a contact that the user sees. The server stores the row that\nthe contact overlays, if it is an overlay.",
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -3212,6 +3226,19 @@
                 ],
                 "type": "string",
                 "description": "* `en-us` - English\n* `fr-fr` - French\n* `nl-nl` - Dutch"
+            },
+            "MeCardRequest": {
+                "type": "object",
+                "description": "Payload that sets the own card of the user.",
+                "properties": {
+                    "contact_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "contact_id"
+                ]
             },
             "Organization": {
                 "type": "object",

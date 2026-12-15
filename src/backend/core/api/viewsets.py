@@ -85,7 +85,28 @@ class Pagination(pagination.PageNumberPagination):
     page_size_query_param = "page_size"
 
 
+class ActingUserMixin:
+    """The user a request acts for, resolved once per request."""
+
+    @functools.cached_property
+    def acting_user(self):
+        """The session user, or the channel's user / on_behalf_of user."""
+        return resolve_acting_user(self.request)
+
+    @property
+    def is_channel_request(self):
+        """Whether the request is authenticated by a service channel."""
+        return isinstance(self.request.auth, models.Channel)
+
+    def get_serializer_context(self):
+        """Pass the acting user on to the serializers."""
+        context = super().get_serializer_context()
+        context["acting_user"] = self.acting_user
+        return context
+
+
 class UserViewSet(
+    ActingUserMixin,
     SerializerPerActionMixin,
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
@@ -110,6 +131,54 @@ class UserViewSet(
         context = {"request": request}
         return response.Response(
             self.get_serializer(request.user, context=context).data
+        )
+
+    @extend_schema(methods=["GET"], responses=serializers.ContactSerializer)
+    @extend_schema(
+        methods=["PUT"], request=serializers.MeCardSerializer, responses={204: None}
+    )
+    @extend_schema(methods=["DELETE"], request=None, responses={204: None})
+    @action(
+        detail=False,
+        methods=["get", "put", "delete"],
+        url_name="me-card",
+        url_path="me/card",
+        permission_classes=[permissions.IsEntitledToAccess],
+    )
+    def card(self, request):
+        """Show (GET), set (PUT) or clear (DELETE) the own card of the user.
+
+        GET gives the card as the user sees it: their overlay of the card,
+        if they have one. Without an own card, GET gives 404. PUT takes the
+        id of a contact that the user sees. The server stores the row that
+        the contact overlays, if it is an overlay.
+        """
+        user = self.acting_user
+        if request.method == "DELETE":
+            user.me_card = None
+            user.save(update_fields=["me_card"])
+            return response.Response(status=status.HTTP_204_NO_CONTENT)
+        if request.method == "PUT":
+            payload = serializers.MeCardSerializer(data=request.data)
+            payload.is_valid(raise_exception=True)
+            contact = address_book.set_me_card(
+                user, payload.validated_data["contact_id"]
+            )
+            if contact is None:
+                raise drf_exceptions.NotFound("Contact not found.")
+            if address_book.in_trash(contact):
+                raise drf_exceptions.ValidationError(
+                    "This contact is in the trash; restore it first."
+                )
+            return response.Response(status=status.HTTP_204_NO_CONTENT)
+        card = address_book.me(user)
+        if card is None:
+            raise drf_exceptions.NotFound("You have no own card.")
+        card = visible_contacts(user).get(pk=card.pk)
+        return response.Response(
+            serializers.ContactSerializer(
+                card, context=self.get_serializer_context()
+            ).data
         )
 
 
@@ -250,26 +319,6 @@ def visible_contacts(user):
             )
         )
     )
-
-
-class ActingUserMixin:
-    """The user a request acts for, resolved once per request."""
-
-    @functools.cached_property
-    def acting_user(self):
-        """The session user, or the channel's user / on_behalf_of user."""
-        return resolve_acting_user(self.request)
-
-    @property
-    def is_channel_request(self):
-        """Whether the request is authenticated by a service channel."""
-        return isinstance(self.request.auth, models.Channel)
-
-    def get_serializer_context(self):
-        """Pass the acting user on to the serializers."""
-        context = super().get_serializer_context()
-        context["acting_user"] = self.acting_user
-        return context
 
 
 @extend_schema_view(
@@ -467,28 +516,6 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
             contact.favorited_by.remove(user)
             if contact.overlay_of_id:
                 contact.overlay_of.favorited_by.remove(user)
-        return response.Response(status=status.HTTP_204_NO_CONTENT)
-
-    @extend_schema(request=None, responses={204: None})
-    @action(detail=True, methods=["post", "delete"], url_path="me")
-    def set_me_card(self, request, pk=None):  # pylint: disable=unused-argument
-        """Set (POST) or unset (DELETE) the contact as the acting user's own card.
-
-        The user keeps one own card. It is stored as the canonical row, so
-        an overlay stands for the row it overlays. DELETE unsets the card
-        only when it is this contact.
-        """
-        contact = address_book.set_me_card(
-            self.acting_user,
-            self.get_object().pk,
-            unset=request.method == "DELETE",
-        )
-        if contact is None:
-            raise drf_exceptions.NotFound("Contact not found.")
-        if request.method == "POST" and address_book.in_trash(contact):
-            raise drf_exceptions.ValidationError(
-                "This contact is in the trash; restore it first."
-            )
         return response.Response(status=status.HTTP_204_NO_CONTENT)
 
     # Contact writes run in a transaction so that the post_save receivers

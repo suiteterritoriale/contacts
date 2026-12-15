@@ -13,8 +13,6 @@ import {
   useContactsDestroy,
   useContactsFavoriteCreate,
   useContactsFavoriteDestroy,
-  useContactsMeCreate,
-  useContactsMeDestroy,
   useContactsForkCreate,
   useContactsListInfinite,
   useContactsPartialUpdate,
@@ -35,6 +33,7 @@ import {
   useGroupsPartialUpdate,
   useGroupsRemoveContactCreate,
 } from "@/features/api/gen/groups/groups";
+import { useUsersMeCardDestroy, useUsersMeCardUpdate } from "@/features/api/gen/users/users";
 import {
   useLabelsCreate,
   useLabelsDestroy,
@@ -187,9 +186,9 @@ export const useForkContact = withInvalidation(useContactsForkCreate);
 export const useShareContact = withInvalidation(useContactsShareCreate);
 export const useFavoriteContact = withInvalidation(useContactsFavoriteCreate);
 export const useUnfavoriteContact = withInvalidation(useContactsFavoriteDestroy);
-/** Set or unset a contact as the user's own card. */
-export const useSetMeCard = withInvalidation(useContactsMeCreate);
-export const useUnsetMeCard = withInvalidation(useContactsMeDestroy);
+/** Set or clear the user's own card. */
+export const useSetMeCard = withInvalidation(useUsersMeCardUpdate);
+export const useUnsetMeCard = withInvalidation(useUsersMeCardDestroy);
 
 export const useCreateGroup = withInvalidation(useGroupsCreate);
 export const useUpdateGroup = withInvalidation(useGroupsPartialUpdate);

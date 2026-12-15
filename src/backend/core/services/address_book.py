@@ -161,16 +161,13 @@ def in_trash(contact: models.Contact) -> bool:
     )
 
 
-def set_me_card(
-    user: models.User, contact_id, *, unset: bool = False
-) -> models.Contact | None:
-    """Set or unset the contact *contact_id* as the own card of *user*.
+def set_me_card(user: models.User, contact_id) -> models.Contact | None:
+    """Set the contact *contact_id* as the own card of *user*.
 
     The contact is read under the user lock, so a share that runs at the
     same time cannot turn it into an overlay before it is stored. The card
     is stored as the canonical row. A card in the trash (see ``in_trash``)
-    is not set. With *unset*, the own card is unset only when it is this
-    contact. Returns the contact as read, or None when the user does not
+    is not set. Returns the contact as read, or None when the user does not
     see it.
     """
     with user_transactions.serialize_for_user(user):
@@ -182,13 +179,7 @@ def set_me_card(
         )
         if contact is None:
             return None
-        canonical_id = contact.overlay_of_id or contact.pk
-        if unset:
-            models.User.objects.filter(pk=user.pk, me_card_id=canonical_id).update(
-                me_card=None
-            )
-            user.refresh_from_db(fields=["me_card"])
-        elif not in_trash(contact):
-            user.me_card_id = canonical_id
+        if not in_trash(contact):
+            user.me_card_id = contact.overlay_of_id or contact.pk
             user.save(update_fields=["me_card"])
     return contact
