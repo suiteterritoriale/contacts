@@ -112,6 +112,22 @@ class Organization(BaseModel):
 class UserManager(auth_models.UserManager):
     """Custom manager for User model with additional methods."""
 
+    def lock_own_card_holders(self, contact_ids):
+        """Lock the rows of the users whose own card is one of *contact_ids*.
+
+        Their rows change when the card moves or goes. Take this lock before
+        any write to the CardDAV journal, to keep the lock order of
+        ``core.services.user_transactions.serialize_for_user``. Outside a
+        transaction, each statement commits alone and holds no lock to order.
+        """
+        if not transaction.get_connection().in_atomic_block:
+            return
+        list(
+            self.select_for_update(no_key=True)
+            .filter(me_card_id__in=contact_ids)
+            .values_list("pk", flat=True)
+        )
+
     def get_user_by_sub_or_email(self, sub, email):
         """Fetch existing user by sub or email."""
         try:
@@ -423,6 +439,7 @@ class ContactQuerySet(ScopedQuerySet):
 
     def delete(self):
         """Delete the rows, detaching their overlays first (see Contact.delete)."""
+        User.objects.lock_own_card_holders(self.values("pk"))
         for contact in self.filter(overlays__isnull=False).distinct():
             contact.detach_overlays()
         return super().delete()
@@ -687,6 +704,7 @@ class Contact(BaseModel):
         gone, the user keeps the card they were seeing as a personal one
         rather than losing it with the row.
         """
+        User.objects.lock_own_card_holders([self.pk])
         self.detach_overlays()
         return super().delete(*args, **kwargs)
 
@@ -699,6 +717,7 @@ class Contact(BaseModel):
         shows the shared one: it is deleted, or kept as the owner's overlay
         when it holds notes or labels. Returns the shared contact.
         """
+        User.objects.lock_own_card_holders([self.pk])
         shared = Contact(
             scope=Scope.ORGANIZATION,
             organization_id=self.organization_id,
@@ -746,6 +765,7 @@ class Contact(BaseModel):
         stored on this canonical row for its owner: their personal groups'
         memberships, their star, their own card and their Interaction row.
         """
+        User.objects.lock_own_card_holders([self.pk])
         memberships = list(
             self.memberships.filter(group__scope=Scope.PERSONAL).values_list(
                 "group_id", "group__owner_id"
