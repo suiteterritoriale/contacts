@@ -9,8 +9,8 @@ from django.db import DatabaseError, connection, transaction
 
 import pytest
 
-from core import factories
-from core.services import user_transactions
+from core import factories, models
+from core.services import address_book, user_transactions
 
 
 def run_in_thread(target, errors):
@@ -54,3 +54,31 @@ def test_sharing_the_own_card_waits_for_the_user_lock():
         thread.join()
 
     assert not errors
+
+
+@pytest.mark.django_db(transaction=True)
+def test_setting_the_own_card_during_a_share_stores_the_shared_card():
+    """The contact is read under the user lock, after the share commits."""
+    user = factories.UserFactory()
+    card = factories.ContactFactory(owner=user, notes="private")
+    shared = []
+    locked = threading.Event()
+    errors = []
+
+    def share():
+        with user_transactions.serialize_for_user(user):
+            shared.append(card.share_with_organization(user))
+            locked.set()
+            time.sleep(0.5)
+
+    def set_me_card():
+        locked.wait()
+        address_book.set_me_card(models.User.objects.get(pk=user.pk), card.pk)
+
+    threads = [run_in_thread(share, errors), run_in_thread(set_me_card, errors)]
+    for thread in threads:
+        thread.join()
+
+    assert not errors
+    user.refresh_from_db()
+    assert user.me_card == shared[0]

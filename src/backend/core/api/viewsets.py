@@ -479,19 +479,16 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
         an overlay stands for the row it overlays. DELETE unsets the card
         only when it is this contact.
         """
-        contact = self.get_object()
-        user = self.acting_user
-        canonical_id = contact.overlay_of_id or contact.pk
-        if request.method == "POST":
-            if contact.deleted_at is not None:
-                raise drf_exceptions.ValidationError(
-                    "This contact is in the trash; restore it first."
-                )
-            user.me_card_id = canonical_id
-            user.save(update_fields=["me_card"])
-        else:
-            models.User.objects.filter(pk=user.pk, me_card_id=canonical_id).update(
-                me_card=None
+        contact = address_book.set_me_card(
+            self.acting_user,
+            self.get_object().pk,
+            unset=request.method == "DELETE",
+        )
+        if contact is None:
+            raise drf_exceptions.NotFound("Contact not found.")
+        if request.method == "POST" and contact.deleted_at is not None:
+            raise drf_exceptions.ValidationError(
+                "This contact is in the trash; restore it first."
             )
         return response.Response(status=status.HTTP_204_NO_CONTENT)
 
