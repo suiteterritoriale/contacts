@@ -36,6 +36,14 @@ class NameSerializer(serializers.Serializer):
     components = NameComponentSerializer(many=True, required=False)
 
 
+class NamePatchSerializer(NameSerializer):
+    """A Name in a contact change. Without ``full``, Contacts composes it."""
+
+    full = serializers.CharField(
+        required=False, help_text="Displayed name. Composed from the parts if absent."
+    )
+
+
 class EmailAddressSerializer(serializers.Serializer):
     """A JSContact EmailAddress."""
 
@@ -46,7 +54,10 @@ class EmailAddressSerializer(serializers.Serializer):
         help_text='{"work": true} or {"private": true}.',
     )
     pref = serializers.IntegerField(
-        required=False, help_text="1 on the preferred address."
+        required=False,
+        min_value=1,
+        max_value=100,
+        help_text="1 on the preferred address.",
     )
     label = serializers.CharField(required=False, help_text="Free-text type.")
 
@@ -75,6 +86,12 @@ class TitleSerializer(serializers.Serializer):
 
     kind = serializers.ChoiceField(choices=["title"])
     name = serializers.CharField()
+
+
+class TitlePatchSerializer(TitleSerializer):
+    """A Title in a contact change: ``kind`` is "title" if absent."""
+
+    kind = serializers.ChoiceField(choices=["title"], required=False)
 
 
 class MediaSerializer(serializers.Serializer):
@@ -175,6 +192,30 @@ class ContactCardSerializer(_CardSerializer):
                 help_text='"" or the directory the contact is synced from.',
             ),
         }
+
+
+class ContactCardPatchSerializer(serializers.Serializer):
+    """Body of a contact change: the card properties a change sets (schema only).
+
+    Each property is optional. ``null`` clears it, if the contact stays
+    valid: for example, it keeps a name.
+    """
+
+    def get_fields(self) -> dict[str, serializers.Field]:
+        card_schema = ContactCardSerializer()
+        fields = {
+            "name": NamePatchSerializer(),
+            **card_schema.card_fields(),
+            "titles": serializers.DictField(child=TitlePatchSerializer()),
+        }
+        del fields["media"]
+        fields[jscontact.vendor("formOfAddress")] = card_schema.vendor_fields()[
+            "formOfAddress"
+        ]
+        for field in fields.values():
+            field.required = False
+            field.allow_null = True
+        return fields
 
 
 class GroupCardSerializer(_CardSerializer):
