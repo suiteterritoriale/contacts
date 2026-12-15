@@ -9,6 +9,7 @@ from django.utils import timezone
 import pytest
 
 from core import factories, models
+from core.services import jscontact
 from core.services import search as search_service
 
 from .conftest import card_email, card_id, card_name, contact, group, vendor
@@ -442,6 +443,20 @@ def test_kind_filters_on_the_kind_of_an_overlay(api, user, q, case):
         (str(overlay.pk), found_as)
     ]
     assert _names(api.get(URL, {"q": q, "kind": other})) == []
+
+
+@pytest.mark.parametrize("q", ["every", ""])
+@pytest.mark.parametrize("stored", models.ContactKind.values)
+def test_each_contact_kind_is_found_under_its_card_kind(api, user, q, stored):
+    """The filter of the card kind finds each contact kind, and no other does."""
+    row = contact(user, full_name="Every kind", kind=stored)
+    _pick(user, row)
+    kind = jscontact.card_kind(stored)
+
+    found = api.get(URL, {"q": q, "kind": kind}).json()["results"]
+    assert [(card_id(card), card["kind"]) for card in found] == [(str(row.pk), kind)]
+    for other in set(jscontact.KINDS) - {kind}:
+        assert _names(api.get(URL, {"q": q, "kind": other})) == []
 
 
 @pytest.mark.parametrize("q", ["team", ""])

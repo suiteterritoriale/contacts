@@ -86,14 +86,22 @@ def _emails(items):
     return emails
 
 
-def contact_card(contact):
-    """*contact* as a JSContact card (merged, for an overlay).
+def card_kind(contact_kind):
+    """The card kind of a contact of kind *contact_kind*.
 
     A structure is of kind ``org``. A contact of another kind, or of no
     stated kind, is of kind ``individual``.
     """
+    return ORG if contact_kind == ContactKind.ORG else INDIVIDUAL
+
+
+def contact_card(contact):
+    """*contact* as a JSContact card (merged, for an overlay).
+
+    ``card_kind`` gives the kind of the card.
+    """
     value = contact.merged_value
-    card = _card(contact.pk, ORG if value("kind") == ContactKind.ORG else INDIVIDUAL)
+    card = _card(contact.pk, card_kind(value("kind")))
 
     name = {"full": contact.display_name}
     form_of_address = value("form_of_address")

@@ -57,13 +57,14 @@ CONTACT = "contact"
 GROUP = jscontact.GROUP
 CORRESPONDENT = "correspondent"
 KINDS = jscontact.KINDS
-# The contact kinds behind each card kind (``jscontact.contact_card``).
+# The contact kinds behind each card kind.
 CONTACT_KINDS = {
-    jscontact.INDIVIDUAL: (
-        models.ContactKind.UNSPECIFIED.value,
-        models.ContactKind.INDIVIDUAL.value,
-    ),
-    jscontact.ORG: (models.ContactKind.ORG.value,),
+    card: tuple(
+        value
+        for value in models.ContactKind.values
+        if jscontact.card_kind(value) == card
+    )
+    for card in (jscontact.INDIVIDUAL, jscontact.ORG)
 }
 
 # Interactions considered for ranking, most recent first. A pick older
