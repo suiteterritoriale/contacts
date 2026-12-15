@@ -55,38 +55,6 @@ class EmailAddressSerializer(serializers.Serializer):
     label = serializers.CharField(required=False, help_text="Free-text type.")
 
 
-class PhoneSerializer(serializers.Serializer):
-    """A JSContact Phone."""
-
-    number = serializers.CharField()
-    contexts = serializers.DictField(child=serializers.BooleanField(), required=False)
-    features = serializers.DictField(
-        child=serializers.BooleanField(),
-        required=False,
-        help_text='{"mobile": true} for a mobile phone.',
-    )
-    pref = serializers.IntegerField(required=False)
-    label = serializers.CharField(required=False)
-
-
-class AddressSerializer(serializers.Serializer):
-    """A JSContact Address, as one text."""
-
-    full = serializers.CharField()
-    contexts = serializers.DictField(child=serializers.BooleanField(), required=False)
-    pref = serializers.IntegerField(required=False)
-    label = serializers.CharField(required=False)
-
-
-class LinkSerializer(serializers.Serializer):
-    """A JSContact Link (a web site)."""
-
-    uri = serializers.CharField()
-    contexts = serializers.DictField(child=serializers.BooleanField(), required=False)
-    pref = serializers.IntegerField(required=False)
-    label = serializers.CharField(required=False)
-
-
 class NicknameSerializer(serializers.Serializer):
     """A JSContact Nickname."""
 
@@ -169,11 +137,6 @@ class ContactCardSerializer(_CardSerializer):
                 required=False,
                 help_text="By id (e1, e2...); the preferred one has pref 1.",
             ),
-            "phones": serializers.DictField(child=PhoneSerializer(), required=False),
-            "addresses": serializers.DictField(
-                child=AddressSerializer(), required=False
-            ),
-            "links": serializers.DictField(child=LinkSerializer(), required=False),
             "organizations": serializers.DictField(
                 child=OrganizationSerializer(), required=False
             ),

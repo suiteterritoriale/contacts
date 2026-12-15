@@ -40,10 +40,10 @@ def test_the_contact_change_body_has_nullable_optional_properties():
     ref = operation["requestBody"]["content"]["application/json"]["schema"]["$ref"]
     body = schema["components"]["schemas"][ref.rsplit("/", 1)[-1]]
     assert not body.get("required")
-    assert {"name", "emails", "phones", "numerique.gouv.fr:formOfAddress"} <= set(
+    assert {"name", "emails", "titles", "numerique.gouv.fr:formOfAddress"} <= set(
         body["properties"]
     )
-    assert "media" not in body["properties"]
+    assert not {"media", "phones", "addresses", "links"} & set(body["properties"])
     assert body["properties"]["emails"]["nullable"] is True
     response = operation["responses"]["200"]["content"]["application/json"]
     assert response["schema"]["$ref"].endswith("/ContactCard")

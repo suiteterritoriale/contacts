@@ -7,7 +7,6 @@ module only checks the shape of the card. The contact serializer of the
 web API checks the values.
 """
 
-from collections.abc import Callable
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -24,14 +23,12 @@ _IGNORED_VENDOR = ("isOrg", "source", "isCollected", "membersCount")
 _NAME_FIELDS = {kind: field for field, kind in jscontact.NAME_COMPONENTS}
 
 _CONTEXT_TYPES = {"work": "work", "private": "home"}
-_FEATURE_TYPES = {feature: kind for kind, feature in jscontact.PHONE_FEATURES.items()}
 
 # Contact fields to the card property that sets them, for error messages.
 _PROPERTIES = {
     "full_name": "name",
     **dict.fromkeys(_NAME_FIELDS.values(), "name"),
     "nickname": "nicknames",
-    **{field: prop for prop, (field, *_) in jscontact.TYPED_PROPERTIES.items()},
     "company": "organizations",
     "department": "organizations",
     "job_title": "titles",
@@ -150,43 +147,34 @@ def ordered_ids(value: Any) -> list[str]:
     return sorted(entries, key=lambda key: entries[key].get("pref") or 101)
 
 
-def _entry_type(entry: dict[str, Any]) -> str:
-    """The Contacts type of an entry: work, home, cell, its label, or none."""
-    features = entry.get("features") or {}
+def _email_type(entry: dict[str, Any]) -> str:
+    """The Contacts type of an address: work, home, its label, or none."""
     contexts = entry.get("contexts") or {}
-    if not isinstance(features, dict) or not isinstance(contexts, dict):
-        raise ValidationError("contexts and features must be objects.")
-    for feature, kind in _FEATURE_TYPES.items():
-        if features.get(feature):
-            return kind
+    if not isinstance(contexts, dict):
+        raise ValidationError("contexts must be an object.")
     for context, kind in _CONTEXT_TYPES.items():
         if contexts.get(context):
             return kind
     return _text(entry.get("label", ""), "label")
 
 
-def _typed_list(prop: str) -> Callable[[Any], Fields]:
-    field, _, key = jscontact.TYPED_PROPERTIES[prop]
-
-    def read(value: Any) -> Fields:
-        entries = _objects(value)
-        return {
-            field: [
-                {
-                    "type": _entry_type(entries[entry_id]),
-                    "value": _text(entries[entry_id].get(key), key),
-                }
-                for entry_id in ordered_ids(value)
-            ]
-        }
-
-    return read
+def _emails(value: Any) -> Fields:
+    entries = _objects(value)
+    return {
+        "emails": [
+            {
+                "type": _email_type(entries[entry_id]),
+                "value": _text(entries[entry_id].get("address"), "address"),
+            }
+            for entry_id in ordered_ids(value)
+        ]
+    }
 
 
 _READERS = {
     "name": _name,
     "nicknames": _nicknames,
-    **{prop: _typed_list(prop) for prop in jscontact.TYPED_PROPERTIES},
+    "emails": _emails,
     "organizations": _organizations,
     "titles": _titles,
 }
@@ -211,7 +199,7 @@ def contact_fields(patch: Any) -> Fields:
             continue
         reader = readers.get(prop)
         if reader is None:
-            errors[prop] = ["Contacts does not store this property."]
+            errors[prop] = ["This endpoint does not change this property."]
             continue
         try:
             fields.update(reader(patch[prop]))
@@ -223,7 +211,7 @@ def contact_fields(patch: Any) -> Fields:
 
 
 def _by_id(error: Any, ids: list[str]) -> Any:
-    """The item errors of a typed list, by the id of the entry in the card."""
+    """The item errors of a list, by the id of the entry in the card."""
     if not isinstance(error, list) or len(error) != len(ids):
         return error
     if not all(isinstance(item, dict) for item in error):
@@ -243,7 +231,7 @@ def card_errors(errors: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]
             if field == "form_of_address"
             else _PROPERTIES.get(field, field)
         )
-        if prop in jscontact.TYPED_PROPERTIES:
+        if prop == "emails":
             result[prop] = _by_id(error, ordered_ids(patch.get(prop)))
         else:
             result.setdefault(prop, []).extend(error)

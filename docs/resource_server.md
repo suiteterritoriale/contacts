@@ -177,7 +177,6 @@ with nothing to say are left out.
 | emails | `emails` by id (`e1`…): type `work` → `contexts.work`, `home` or `private` → `contexts.private`, `other` or none → neither, any other text → `label`; the first one has `pref: 1` |
 | company, department | `organizations.o1.name`, `.units[0].name` |
 | job title | `titles.t1` |
-| phones, addresses, websites (only in the card that `PATCH /contacts/{uid}/` returns) | `phones` (`p1`…, `number`), `addresses` (`a1`…, `full`), `links` (`l1`…, `uri`); types as for `emails`, and `cell` → `features.mobile` for a phone |
 | photo | `media.m1.uri`: the https URL, or a signed URL for a photo stored in Contacts (see [Photos](#get-photostoken)) |
 | in the organization's book | `numerique.gouv.fr:isOrg` |
 | synced from | `numerique.gouv.fr:source` (`""` when not synced) |
@@ -390,7 +389,7 @@ the properties of the table in [Cards](#cards-jscontact):
 
 ```json
 {"name": {"full": "Robert Martin"},
- "phones": {"p1": {"number": "+33 6 12 34 56 78", "features": {"mobile": true}}}}
+ "titles": {"t1": {"kind": "title", "name": "Conseiller municipal"}}}
 ```
 
 - A property in the body replaces the value of the contact for this
@@ -407,6 +406,8 @@ the properties of the table in [Cards](#cards-jscontact):
 - The body can be a card that the app got before. Contacts ignores `@type`,
   `version`, `uid`, `kind`, `media` and the vendor properties other than
   `formOfAddress`.
+- You cannot change phones, addresses and websites with this endpoint
+  yet. `phones`, `addresses` and `links` in the body are errors.
 - A body that changes no property writes nothing. It also creates no copy
   (see below). The answer is the current card.
 
@@ -420,7 +421,7 @@ The rules of the web app apply:
   of the copy.
 - **`400`** with the errors by property, for example `emails.e2.type`.
   The values have the same checks as in the web app. A contact must keep a
-  name. A property that Contacts does not store is an error.
+  name. A property that this endpoint does not change is an error.
 - **`404`** for a `uid` that is not a contact that the user sees, or that is
   in the trash.
 

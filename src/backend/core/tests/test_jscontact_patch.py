@@ -23,7 +23,7 @@ def _round_trip(card):
     for field, value in jscontact_patch.contact_fields(card).items():
         setattr(contact, field, value)
     contact.save()
-    return _card(models.Contact.objects.get(pk=contact.pk), detailed=True)
+    return _card(models.Contact.objects.get(pk=contact.pk))
 
 
 def _without_identity(card):
@@ -60,22 +60,6 @@ def test_a_full_card_comes_back_the_same():
             "e3": {"address": "ada@school.example", "label": "school"},
             "e4": {"address": "ada@other.example"},
         },
-        "phones": {
-            "p1": {
-                "number": "+33 6 12 34 56 78",
-                "features": {"mobile": True},
-                "pref": 1,
-            },
-            "p2": {"number": "+33 1 23 45 67 89", "contexts": {"work": True}},
-        },
-        "addresses": {
-            "a1": {
-                "full": "1 rue de la Paix\n75002 Paris",
-                "contexts": {"private": True},
-                "pref": 1,
-            }
-        },
-        "links": {"l1": {"uri": "https://ada.example.org", "label": "blog", "pref": 1}},
         "organizations": {
             "o1": {"name": "Analytical Engines", "units": [{"name": "R&D"}]}
         },
@@ -94,13 +78,11 @@ def test_a_contact_comes_back_the_same():
         family_name="Lovelace",
         form_of_address="ms",
         emails=[{"type": "work", "value": "ada@example.org"}],
-        phones=[{"type": "cell", "value": "+33 6"}, {"type": "home", "value": "+33 1"}],
-        urls=[{"type": "", "value": "ada.example.org"}],
         company="Engines",
         job_title="Analyst",
     )
 
-    fields = jscontact_patch.contact_fields(_card(contact, detailed=True))
+    fields = jscontact_patch.contact_fields(_card(contact))
 
     for field, value in fields.items():
         assert getattr(contact, field) == value, field
@@ -128,11 +110,11 @@ def test_the_preferred_entry_comes_first():
 def test_null_clears_a_property():
     """null gives the empty value of the fields of the property."""
     fields = jscontact_patch.contact_fields(
-        {"phones": None, "organizations": None, "titles": None, "nicknames": None}
+        {"emails": None, "organizations": None, "titles": None, "nicknames": None}
     )
 
     assert fields == {
-        "phones": [],
+        "emails": [],
         "company": "",
         "department": "",
         "job_title": "",
@@ -166,7 +148,7 @@ def test_read_only_properties_are_ignored():
 @pytest.mark.parametrize(
     ("patch", "errors"),
     [
-        ({"notes": {}}, {"notes": ["Contacts does not store this property."]}),
+        ({"notes": {}}, {"notes": ["This endpoint does not change this property."]}),
         ({"emails": []}, {"emails": ["Must be an object of objects, keyed by id."]}),
         (
             {"titles": {"t1": {"name": "A"}, "t2": {"name": "B"}}},

@@ -278,11 +278,9 @@ class UpdateContactView(ExternalAPIView):
 
     @staticmethod
     def card_response(request, contact):
-        """The detailed card of *contact*."""
+        """The card of *contact*."""
         return response.Response(
-            jscontact.contact_card(
-                contact, absolute_uri=request.build_absolute_uri, detailed=True
-            )
+            jscontact.contact_card(contact, absolute_uri=request.build_absolute_uri)
         )
 
     @staticmethod

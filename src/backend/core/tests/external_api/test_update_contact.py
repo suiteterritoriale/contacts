@@ -68,16 +68,14 @@ def test_given_properties_replace_and_absent_ones_stay(api, user):
         bob,
         {
             "emails": {"e1": {"address": "new@example.org"}},
-            "phones": {
-                "p1": {"number": "+33 6 12 34 56 78", "features": {"mobile": True}}
-            },
+            "titles": {"t1": {"name": "Chef"}},
         },
     )
 
     assert response.status_code == 200
     bob.refresh_from_db()
     assert bob.emails == [{"type": "", "value": "new@example.org"}]
-    assert bob.phones == [{"type": "cell", "value": "+33 6 12 34 56 78"}]
+    assert bob.job_title == "Chef"
     assert (bob.full_name, bob.company) == ("Bob", "Acme")
 
 
@@ -97,21 +95,21 @@ def test_the_web_api_validation_applies(api, user):
     """Values go through the web API's checks; errors come by property and id."""
     bob = contact(user, full_name="Bob")
 
-    response = _patch(
+    bad_address = _patch(api, bob, {"emails": {"e1": {"address": "not an address"}}})
+    bad_label = _patch(
         api,
         bob,
         {
-            "emails": {"e1": {"address": "not an address"}},
-            "phones": {"p1": {"number": "1" * 65}},
-            "links": {
-                "l1": {"uri": "https://a.example"},
-                "l2": {"uri": "b", "label": "a b"},
+            "emails": {
+                "e1": {"address": "a@example.org"},
+                "e2": {"address": "b@example.org", "label": "a b"},
             },
         },
     )
 
-    assert response.status_code == 400
-    assert _error_attrs(response) == {"emails", "phones", "links.l2.type"}
+    assert (bad_address.status_code, bad_label.status_code) == (400, 400)
+    assert _error_attrs(bad_address) == {"emails"}
+    assert _error_attrs(bad_label) == {"emails.e2.type"}
     bob.refresh_from_db()
     assert bob.full_name == "Bob"
 
@@ -302,3 +300,16 @@ def test_a_name_component_kind_that_is_not_text_is_refused(api, user, kind):
 
     assert response.status_code == 400
     assert _error_attrs(response) == {"name"}
+
+
+@pytest.mark.parametrize("prop", ["phones", "addresses", "links"])
+def test_phones_addresses_and_links_are_refused(api, user, prop):
+    """This endpoint does not change them yet: a 400, and nothing changes."""
+    bob = contact(user, full_name="Bob")
+
+    response = _patch(api, bob, {"name": {"full": "Robert"}, prop: None})
+
+    assert response.status_code == 400
+    assert _error_attrs(response) == {prop}
+    bob.refresh_from_db()
+    assert bob.full_name == "Bob"
