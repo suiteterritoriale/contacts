@@ -228,7 +228,7 @@ def test_the_search_returns_a_correspondent_with_the_flag(api, user):
         "kind": "individual",
         "name": {"full": "Sam Stranger"},
         "emails": {"e1": {"address": "sam.stranger@example.org", "pref": 1}},
-        "numerique.gouv.fr:isOrg": False,
+        "numerique.gouv.fr:scope": "personal",
         "numerique.gouv.fr:source": "",
         "numerique.gouv.fr:isCollected": True,
     }
@@ -392,7 +392,7 @@ def test_add_as_contact_takes_the_correspondent_over(api, user):
     # The correspondent's score plus the "added_as_contact" boost.
     assert interaction.score == pytest.approx(5.0)
     assert interaction.count == 2
-    assert vendor(response.json(), "isOrg") is False
+    assert vendor(response.json(), "scope") == "personal"
 
 
 @pytest.mark.django_db(transaction=True)

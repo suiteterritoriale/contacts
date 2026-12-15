@@ -729,7 +729,7 @@ class Base(Configuration):
         60, environ_name="OIDC_RS_INTROSPECTION_CACHE_TIMEOUT", environ_prefix=None
     )
     # Domain prefix of the JSContact vendor properties /external_api/ cards
-    # carry ("numerique.gouv.fr:isOrg", RFC 9553 section 1.8). Part of the
+    # carry ("numerique.gouv.fr:scope", RFC 9553 section 1.8). Part of the
     # API contract: changing it renames properties the calling apps read.
     JSCONTACT_VENDOR_PREFIX = values.Value(
         "numerique.gouv.fr",

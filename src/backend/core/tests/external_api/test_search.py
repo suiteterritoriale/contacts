@@ -76,7 +76,7 @@ def test_contacts_and_groups_come_in_one_list(api, user):
                 "media": {
                     "m1": {"kind": "photo", "uri": "https://cdn.example/felix.png"}
                 },
-                "numerique.gouv.fr:isOrg": False,
+                "numerique.gouv.fr:scope": "personal",
                 "numerique.gouv.fr:source": "",
             },
             {
@@ -86,7 +86,7 @@ def test_contacts_and_groups_come_in_one_list(api, user):
                 "kind": "group",
                 "name": {"full": "Marchés publics"},
                 "emails": {"e1": {"address": "marches@brigny.example", "pref": 1}},
-                "numerique.gouv.fr:isOrg": True,
+                "numerique.gouv.fr:scope": "organization",
                 "numerique.gouv.fr:source": "",
                 "numerique.gouv.fr:membersCount": 0,
             },

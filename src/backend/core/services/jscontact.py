@@ -124,7 +124,7 @@ def contact_card(contact):
 
     if form_of_address:
         card[vendor("formOfAddress")] = form_of_address
-    card[vendor("isOrg")] = contact.scope == Scope.ORGANIZATION
+    card[vendor("scope")] = contact.scope
     card[vendor("source")] = contact.source
     return card
 
@@ -137,7 +137,7 @@ def correspondent_card(correspondent):
     card = _card(correspondent.pk, INDIVIDUAL)
     card["name"] = {"full": correspondent.display_name}
     card["emails"] = {"e1": {"address": correspondent.value, "pref": 1}}
-    card[vendor("isOrg")] = False
+    card[vendor("scope")] = Scope.PERSONAL.value
     card[vendor("source")] = ""
     card[vendor("isCollected")] = True
     return card
@@ -153,7 +153,7 @@ def group_card(group):
     card["name"] = {"full": group.name}
     if group.email:
         card["emails"] = {"e1": {"address": group.email, "pref": 1}}
-    card[vendor("isOrg")] = group.scope == Scope.ORGANIZATION
+    card[vendor("scope")] = group.scope
     card[vendor("source")] = group.source
     if hasattr(group, "members_count"):
         card[vendor("membersCount")] = group.members_count
