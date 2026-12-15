@@ -716,7 +716,7 @@ def test_an_edited_column_wins_over_its_shadow_line():
 
 NAMES_VCF = (
     "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Hélène de La Tour\r\n"
-    "N:de La Tour;Hélène;Marie;Ms,Dr;III\r\nNICKNAME:Léna\r\n"
+    "N:de La Tour;Hélène;Marie;Ms Dr;III\r\nNICKNAME:Léna\r\n"
     "EMAIL:helene@example.org\r\nEND:VCARD\r\n"
 )
 
@@ -762,7 +762,7 @@ def test_name_columns_written_on_the_web_serialize_to_n_and_nickname():
         nickname="Léna",
     )
     output = serialize_contacts([contact])
-    assert "\r\nN:de La Tour;Hélène;Marie;Ms,Dr;III\r\n" in output
+    assert "\r\nN:de La Tour;Hélène;Marie;Ms Dr;III\r\n" in output
     assert "\r\nNICKNAME:Léna\r\n" in output
 
 

@@ -82,6 +82,35 @@ def test_the_honorific_of_n_gives_the_form_of_address(prefix, form_of_address):
     assert card["honorific_prefix"] == ""
 
 
+@pytest.mark.parametrize(
+    "prefix, form_of_address, honorific_prefix",
+    [
+        ("Ms Dr", "ms", "Dr"),
+        ("Ms,Dr", "ms", "Dr"),
+        ("Ms\\,Dr", "ms", "Dr"),
+        ("Ms\\, Dr", "ms", "Dr"),
+        ("Ms", "ms", ""),
+        ("Dr", "", "Dr"),
+        ("Mme Dr", "ms", "Dr"),
+        ("M. Dr", "mr", "Dr"),
+        ("Mevr. Dr", "ms", "Dr"),
+        ("Dhr. Prof. Dr", "mr", "Prof. Dr"),
+        ("De heer Dr", "mr", "Dr"),
+        ("Mrs. Dr", "ms", "Dr"),
+        ("Dr Ms", "", "Dr Ms"),
+        ("Dr,Ms", "ms", "Dr"),
+        ("Maître", "", "Maître"),
+        ("M.Dr", "", "M.Dr"),
+    ],
+)
+def test_the_start_of_the_n_prefix_gives_the_form_of_address(
+    prefix, form_of_address, honorific_prefix
+):
+    (card,), _errors = parse_vcf(_card(f"N:Lovelace;Ada;;{prefix};"))
+    assert card["form_of_address"] == form_of_address
+    assert card["honorific_prefix"] == honorific_prefix
+
+
 @pytest.mark.parametrize("prefix", ["Fr.", "Sr."])
 def test_an_ambiguous_abbreviation_stays_a_honorific_prefix(prefix):
     """Fr. (Frau, Father) and Sr. (Señor, Sister) are not read."""

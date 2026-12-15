@@ -82,13 +82,19 @@ _PHOTO_MAGIC = (
 )
 
 _KINDS = frozenset(ContactKind.values) - {""}
+_ALIAS_PATTERN = "|".join(
+    re.escape(alias) for alias in sorted(FORM_OF_ADDRESS_ALIASES, key=len, reverse=True)
+)
+# A form of address alias at the start of an N prefix value, then the
+# separators after it.
+_FORM_OF_ADDRESS_RE = re.compile(rf"({_ALIAS_PATTERN})(?:[\s,]+|$)", re.IGNORECASE)
 
 FOLD_AT = 75  # octets, RFC 2426 section 2.6
 
 # The version of the vCard text of the contact and group cards. Increase it
 # when the text of an unchanged card changes. Then the CardDAV ETags and
 # sync tokens change, and the clients download all the cards again.
-CARD_FORMAT_VERSION = 1
+CARD_FORMAT_VERSION = 2
 
 
 def card_format():
@@ -264,17 +270,21 @@ def _values(component):
 def _decode_n(value):
     """Split N into its columns.
 
-    The first value of the prefix that is a form of address alias gives the
-    form of address. The other values, such as Dr, stay in the honorific
-    prefix.
+    The first value of the prefix that starts with a form of address alias
+    gives the form of address. The rest of the prefix, such as Dr, stays in
+    the honorific prefix. Thus "Ms Dr", "Ms,Dr" (a list) and "Ms\\,Dr" (one
+    value) all give the form of address "ms" and the honorific prefix "Dr".
     """
     family, given, middle, prefix, suffix = _parts(value, 5)
     form_of_address, prefixes = "", []
     for item in _values(prefix):
-        if not form_of_address and item.lower() in FORM_OF_ADDRESS_ALIASES:
-            form_of_address = FORM_OF_ADDRESS_ALIASES[item.lower()]
-        else:
+        match = None if form_of_address else _FORM_OF_ADDRESS_RE.match(item)
+        if not match:
             prefixes.append(item)
+            continue
+        form_of_address = FORM_OF_ADDRESS_ALIASES[match.group(1).lower()]
+        if rest := item[match.end() :]:
+            prefixes.append(rest)
     return {
         "family_name": " ".join(_values(family)),
         "given_name": " ".join(_values(given)),
@@ -316,21 +326,23 @@ def _encode(name, item):
     if name in ("FN", "NICKNAME", "TITLE", "NOTE"):
         return f"{name}:{_escape(item)}"
     if name == "N":
-        prefixes = (
-            form_of_address_abbreviation(item["form_of_address"]),
-            item["honorific_prefix"],
+        # One value: Apple Contacts shows a list with its commas.
+        prefix = " ".join(
+            part
+            for part in (
+                form_of_address_abbreviation(item["form_of_address"]),
+                item["honorific_prefix"],
+            )
+            if part
         )
         components = (
             item["family_name"],
             item["given_name"],
             item["middle_name"],
-            ",".join(_escape(prefix) for prefix in prefixes if prefix),
+            prefix,
             item["honorific_suffix"],
         )
-        return "N:" + ";".join(
-            part if index == 3 else _escape(part)
-            for index, part in enumerate(components)
-        )
+        return "N:" + ";".join(_escape(part) for part in components)
     if name == "ORG":
         department = f";{_escape(item['department'])}" if item["department"] else ""
         return f"ORG:{_escape(item['company'])}{department}"
