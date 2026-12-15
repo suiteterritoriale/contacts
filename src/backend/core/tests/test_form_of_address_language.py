@@ -49,7 +49,7 @@ def test_the_exports_use_the_language_of_the_instance(settings, language, mr, ms
     settings.LANGUAGE_CODE = language
     for form_of_address, honorific in (("mr", mr), ("ms", ms)):
         contact = _contact(form_of_address)
-        assert _n_line(contact) == f"N:Lovelace;Ada;;{honorific},Dr;"
+        assert _n_line(contact) == f"N:Lovelace;Ada;;{honorific} Dr;"
         assert _titles(contact) == [honorific, "Dr"]
 
 
@@ -60,7 +60,7 @@ def test_the_language_of_the_request_does_not_change_the_card(
     settings.LANGUAGE_CODE = "en"
     contact = _contact()
     with translation.override(request_language):
-        assert _n_line(contact) == "N:Lovelace;Ada;;Ms,Dr;"
+        assert _n_line(contact) == "N:Lovelace;Ada;;Ms Dr;"
         assert _titles(contact) == ["Ms", "Dr"]
 
 
@@ -72,6 +72,8 @@ def test_an_exported_honorific_reads_back_as_the_form_of_address(settings, langu
         (card,), _errors = parse_vcf(output)
         assert card["form_of_address"] == form_of_address
         assert card["honorific_prefix"] == "Dr"
+        # The line is the one the columns give: no shadow line is kept.
+        assert "N" not in card["vcard_extra"]
 
 
 def test_a_contact_with_no_form_of_address_has_no_honorific(settings):
