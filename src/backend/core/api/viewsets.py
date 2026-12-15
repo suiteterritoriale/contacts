@@ -4,6 +4,7 @@ import functools
 import json
 import logging
 import uuid
+from enum import StrEnum
 
 from django.conf import settings
 from django.core.cache import cache
@@ -31,7 +32,7 @@ from core import models
 from core.authentication.channel import resolve_acting_user
 from core.authentication.silent_login import get_silent_login_blockers
 from core.entitlements import user_is_admin
-from core.enums import AddMeErrorCode, ChannelScope, Scope
+from core.enums import ChannelScope, Scope
 from core.phones import phone_query_digits
 from core.services import address_book, user_transactions
 from core.services.import_validation import validate_import_file
@@ -757,6 +758,13 @@ def _save_or_name_clash(serializer, message):
             serializer.save()
     except IntegrityError as exc:
         raise drf_exceptions.ValidationError({"name": [message]}) from exc
+
+
+class AddMeErrorCode(StrEnum):
+    """Why a user cannot add themselves to a group."""
+
+    MISSING_ACCOUNT_EMAIL = "missing_account_email"
+    MISSING_DIRECTORY_CARD = "missing_directory_card"
 
 
 class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):

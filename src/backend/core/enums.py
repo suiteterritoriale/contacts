@@ -67,16 +67,3 @@ CHANNEL_TYPE_SCOPES = {
         {ChannelScope.CARDDAV_READ, ChannelScope.CARDDAV_WRITE}
     ),
 }
-
-
-class AddMeErrorCode(StrEnum):
-    """Why a user cannot add themselves to a group.
-
-    - MISSING_ACCOUNT_EMAIL: the account has no email address, so no card
-      can be found or created.
-    - MISSING_DIRECTORY_CARD: a shared group takes only a card of the
-      organization directory, and the user has none.
-    """
-
-    MISSING_ACCOUNT_EMAIL = "missing_account_email"
-    MISSING_DIRECTORY_CARD = "missing_directory_card"
