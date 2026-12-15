@@ -38,7 +38,6 @@ import {
   useLabelsPartialUpdate,
 } from "@/features/api/gen/labels/labels";
 import {
-  useCorrespondentsDestroy,
   useCorrespondentsListInfinite,
   useCorrespondentsPromoteCreate,
 } from "@/features/api/gen/correspondents/correspondents";
@@ -145,7 +144,8 @@ const INVALIDATE_PREFIXES = [
   "/api/v1.0/correspondents/",
 ];
 
-const useInvalidate = () => {
+/** Return a function that invalidates all the address book queries. */
+export const useInvalidate = () => {
   const queryClient = useQueryClient();
   return () => {
     void queryClient.invalidateQueries({
@@ -190,7 +190,6 @@ export const useCreateLabel = withInvalidation(useLabelsCreate);
 export const useUpdateLabel = withInvalidation(useLabelsPartialUpdate);
 export const useDeleteLabel = withInvalidation(useLabelsDestroy);
 
-export const useDeleteCorrespondent = withInvalidation(useCorrespondentsDestroy);
 /**
  * Add a correspondent to the user's contacts, with its score. A failure
  * also refreshes the lists: the correspondent can be gone.

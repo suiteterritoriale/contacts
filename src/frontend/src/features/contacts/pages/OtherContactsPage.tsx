@@ -5,7 +5,8 @@ import { Button, Spinner } from "@gouvfr-lasuite/ui-components";
 import { Trash, UserAdd } from "@gouvfr-lasuite/ui-components/icons";
 import { ContactAvatar } from "../components/avatar/ContactAvatar";
 import { NextPageSentinel } from "../components/contact-list/NextPageSentinel";
-import { useCorrespondents, useDeleteCorrespondent } from "../hooks/useContactsQueries";
+import { useCorrespondents } from "../hooks/useContactsQueries";
+import { useDeferredDeleteCorrespondent } from "../hooks/useDeferredDeleteCorrespondent";
 import { useContactsModals } from "../modals";
 import type { OtherContactsSearch } from "../navigation";
 
@@ -13,8 +14,10 @@ export const OtherContactsPage = ({ search }: { search: OtherContactsSearch }) =
   const { t } = useTranslation();
   const { openModal } = useContactsModals();
   const list = useCorrespondents(search.q);
-  const { correspondents, count, isLoading } = list;
-  const deleteCorrespondent = useDeleteCorrespondent();
+  const { hidden, remove } = useDeferredDeleteCorrespondent();
+  const correspondents = list.correspondents.filter((other) => !hidden.has(other.id));
+  const count = list.count - (list.correspondents.length - correspondents.length);
+  const { isLoading } = list;
 
   return (
     <div className="contact-list other-contacts" data-testid="other-contacts">
@@ -76,7 +79,7 @@ export const OtherContactsPage = ({ search }: { search: OtherContactsSearch }) =
                       title={t("contacts.otherContacts.delete")}
                       icon={<Trash />}
                       data-testid={`delete-other-${other.id}`}
-                      onClick={() => deleteCorrespondent.mutate({ id: other.id })}
+                      onClick={() => remove(other)}
                     />
                   </span>
                 </div>

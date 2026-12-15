@@ -1,7 +1,6 @@
 import { MainLayout } from "@gouvfr-lasuite/ui-components";
 import { Auth } from "@/features/auth/Auth";
 import { HeaderIcon, HeaderRight } from "../header/Header";
-import { Toaster } from "@/features/ui/components/toaster/Toaster";
 import { LeftPanelMobile } from "@/features/layouts/components/left-panel/LeftPanelMobile";
 import { useLeftPanel } from "../../contexts/LeftPanelContext";
 
@@ -20,7 +19,6 @@ export const SimpleLayout = ({ children }: { children: React.ReactNode }) => {
       >
         {children}
       </MainLayout>
-      <Toaster />
     </Auth>
   );
 };
