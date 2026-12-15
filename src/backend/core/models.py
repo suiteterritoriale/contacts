@@ -627,8 +627,7 @@ class Contact(BaseModel):
             ),
             # This partial index holds the trigrams of the structures, by
             # organization. With it, a text search for structures does not
-            # read the trigrams of all the contacts. In the benchmark, a
-            # search for "ma" goes from 17 ms to under 1 ms.
+            # read the trigrams of all the contacts.
             GinIndex(
                 name="contacts_contact_org_trgm",
                 fields=["organization", "search_text"],
