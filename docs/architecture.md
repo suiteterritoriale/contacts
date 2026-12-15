@@ -94,10 +94,9 @@ The REST paths on this page are relative to `/api/v1.0/`.
   tracking the original.
 - **Address books in the list**: `GET /contacts/?book=personal` lists
   the user's own contacts, `?book=organization` the organization's. An
-  overlay is a personal row, but it stands for the organization contact
-  it hides, so it goes with the organization. The list marks those rows
-  with a book icon, and splits groups into the user's and the
-  organization's.
+  overlay goes with the contact it overlays: the `address_book` field of
+  a contact gives the result. The list marks organization rows with a
+  book icon, and splits groups into the user's and the organization's.
 - **Trash (corbeille)**: `DELETE /contacts/{id}/` sets `deleted_at`,
   `GET /contacts/?trash=true` lists the user's trashed rows (plus the
   organization's, for an administrator), `POST /contacts/{id}/restore/`
