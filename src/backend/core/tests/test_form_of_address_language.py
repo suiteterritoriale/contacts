@@ -31,7 +31,7 @@ def _n_line(contact):
 
 
 def _titles(contact):
-    components = jscontact.contact_card(contact)["name"]["components"]
+    components = jscontact.contact_card(contact, absolute_uri=str)["name"]["components"]
     return [c["value"] for c in components if c["kind"] == "title"]
 
 

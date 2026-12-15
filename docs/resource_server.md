@@ -19,9 +19,10 @@ a person shows up if they exist as a contact.
                                    introspection (cached), then the search
 ```
 
-The browser never calls Contacts: the consumer's backend relays, with the
+The browser never calls the API: the consumer's backend relays, with the
 access token stored in its session (`OIDC_STORE_ACCESS_TOKEN`). No CORS, no
-token in the frontend.
+token in the frontend. The browser only loads the photo URLs of the cards
+(see [Photos](#get-photostoken)).
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -29,6 +30,7 @@ token in the frontend.
 | `POST /external_api/v1.0/interactions/` | "the user just shared with, wrote to, invited... these": feeds the ranking |
 | `GET  /external_api/v1.0/groups/{id}/members/` | expand a group into people, for apps that invite one by one |
 | `POST /external_api/v1.0/contacts/` | "Add as contact": save an address in the user's contacts |
+| `GET  /external_api/v1.0/photos/{token}/` | a photo stored in Contacts, from the signed URL of a card |
 
 The OpenAPI schema is served at `/external_api/v1.0/swagger.json` (UI at
 `/external_api/v1.0/swagger/`) when `USE_SWAGGER` or `DEBUG` is on, as in
@@ -58,6 +60,7 @@ the web app's schema, so the frontend client doesn't list these endpoints.
 | `INTERACTION_HALF_LIFE_DAYS` | `30` | ranking decay, see below |
 | `CORRESPONDENTS_RANK_WEIGHT` | `0.5` | factor on the rank of a collected address in the search, see [Ranking](#ranking) |
 | `SEARCH_STATEMENT_TIMEOUT_MS` | `300` | time limit of each SQL statement of a search, in milliseconds |
+| `EXTERNAL_API_PHOTO_URL_MAX_AGE` | `3600` | seconds a photo URL of a card stays valid, see [Photos](#get-photostoken) |
 | `API_EXTERNAL_SEARCH_THROTTLE_RATE` | `300/minute` | per user |
 | `API_EXTERNAL_INTERACTIONS_THROTTLE_RATE` | `60/minute` | per user |
 | `API_EXTERNAL_INTERACTIONS_CHANNEL_THROTTLE_RATE` | `1200/minute` | per service channel |
@@ -172,7 +175,7 @@ with nothing to say are left out.
 | emails | `emails` by id (`e1`…): type `work` → `contexts.work`, `home` or `private` → `contexts.private`, `other` or none → neither, any other text → `label`; the first one has `pref: 1` |
 | company, department | `organizations.o1.name`, `.units[0].name` |
 | job title | `titles.t1` |
-| photo (https only; inline photos are left out) | `media.m1.uri` |
+| photo | `media.m1.uri`: the https URL, or a signed URL for a photo stored in Contacts (see [Photos](#get-photostoken)) |
 | in the organization's book | `numerique.gouv.fr:isOrg` |
 | synced from | `numerique.gouv.fr:source` (`""` when not synced) |
 | collected from the interactions (not in the address book) | `numerique.gouv.fr:isCollected`: `true`; contacts and groups do not have it |
@@ -397,6 +400,23 @@ Visible, non-trashed members as cards, alphabetical, paginated (`page`,
 
 Members without an email stay, as cards without `emails`, so the app can
 tell the user who can't be invited. `404` for a group the user can't see.
+
+### `GET /photos/{token}/`
+
+A photo stored in Contacts (an upload or a vCard import) has no URL of its
+own. A card gives a signed URL to this endpoint instead. Put the URL in
+`<img src>` as it is.
+
+- **No `Authorization` header**: an `<img>` element can't send a token.
+  The signature is the access control, like a presigned URL.
+- The URL is valid for `EXTERNAL_API_PHOTO_URL_MAX_AGE` seconds (1 h).
+  Ask for the card again to get a new URL. A card keeps the same URL for a
+  quarter of this time, so the browser can use its cached copy.
+- `Cache-Control: private, max-age=<seconds left>` and an `ETag`.
+- **`404`** when the signature is bad or has expired, when the contact is
+  deleted or in the trash, and when the photo changed or was removed.
+- The URL uses the scheme and host the app called Contacts with. Call
+  Contacts on its public address, or the browser can't load the photo.
 
 ## Ranking
 

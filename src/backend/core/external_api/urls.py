@@ -34,6 +34,8 @@ urlpatterns = [
                 for name, pattern in ENDPOINTS.items()
                 if settings.EXTERNAL_API.get(name, {}).get("enabled", False)
             ]
+            # The cards of every endpoint link to it.
+            + [path("photos/<str:token>/", views.photo, name="external-photo")]
         ),
     ),
 ]

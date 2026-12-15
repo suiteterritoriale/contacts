@@ -122,8 +122,8 @@ def _has_email(personal):
 
 
 # Columns a result needs (core.services.jscontact.contact_card, the self
-# filter); the rest (notes, vCard extras, addresses, search_text...) stays
-# in the database.
+# filter); the rest (photo, notes, vCard extras, addresses, search_text...)
+# stays in the database.
 CONTACT_FIELDS = (
     "id",
     "organization_id",
@@ -144,7 +144,8 @@ CONTACT_FIELDS = (
     "company",
     "department",
     "job_title",
-    "photo",
+    "photo_hash",
+    "photo_url",
     "sort_key",
 )
 GROUP_FIELDS = ("id", "organization_id", "owner_id", "scope", "source", "name", "email")

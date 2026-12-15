@@ -11,6 +11,9 @@ import logging
 from django.conf import settings
 from django.db import OperationalError, connection, transaction
 from django.db.models import Exists, OuterRef, Q
+from django.http import Http404, HttpResponse
+from django.utils.cache import get_conditional_response
+from django.views.decorators.http import require_safe
 
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from lasuite.oidc_resource_server.authentication import ResourceServerAuthentication
@@ -24,7 +27,13 @@ from core.authentication.channel import (
     resolve_acting_user,
 )
 from core.enums import ChannelScope, Scope
-from core.services import address_book, correspondents, jscontact, user_transactions
+from core.services import (
+    address_book,
+    correspondents,
+    jscontact,
+    photos,
+    user_transactions,
+)
 from core.services import interactions as interactions_service
 from core.services import search as search_service
 
@@ -89,7 +98,7 @@ class SearchView(ExternalAPIView):
                     kinds=params.validated_data["kind"],
                     limit=params.validated_data["limit"],
                 )
-                data = [serializers.card(kind, row) for kind, row in results]
+                data = [serializers.card(kind, row, request) for kind, row in results]
         except OperationalError as exc:
             # statement_timeout cancels the query (QueryCanceled).
             logger.warning("Search timed out for user %s", request.user.pk)
@@ -189,7 +198,11 @@ class AddContactView(ExternalAPIView):
             existing = address_book.find(user, email)
             if existing is not None:
                 correspondents.merge_address(user, email, existing)
-                return response.Response(jscontact.contact_card(existing))
+                return response.Response(
+                    jscontact.contact_card(
+                        existing, absolute_uri=request.build_absolute_uri
+                    )
+                )
             contact = models.Contact(
                 owner=user,
                 organization_id=user.organization_id,
@@ -208,7 +221,8 @@ class AddContactView(ExternalAPIView):
                     weight=interactions_service.weight("added_as_contact"),
                 )
         return response.Response(
-            jscontact.contact_card(contact), status=status.HTTP_201_CREATED
+            jscontact.contact_card(contact, absolute_uri=request.build_absolute_uri),
+            status=status.HTTP_201_CREATED,
         )
 
 
@@ -284,5 +298,39 @@ class GroupMembersView(ExternalAPIView):
         paginator = GroupMembersPagination(jscontact.group_card(group))
         page = paginator.paginate_queryset(members, request, view=self)
         return paginator.get_paginated_response(
-            [jscontact.contact_card(member) for member in page]
+            [
+                jscontact.contact_card(member, absolute_uri=request.build_absolute_uri)
+                for member in page
+            ]
         )
+
+
+@require_safe
+def photo(request, token):
+    """The inline photo of a contact, from the signed URL of its card.
+
+    The endpoint takes no authentication: an ``<img>`` element can't send
+    a bearer token. The signature is the access control. A bad or expired
+    token, a trashed contact and a changed photo all get a 404.
+    """
+    grant = photos.unsign(token)
+    if grant is None:
+        raise Http404
+    value = (
+        models.Contact.objects.filter(
+            pk=grant.contact_id,
+            photo_hash=grant.photo_hash,
+            deleted_at__isnull=True,
+        )
+        .values_list("photo", flat=True)
+        .first()
+    )
+    if value is None:
+        raise Http404
+    content_type, data = photos.decode(value)
+    result = HttpResponse(data, content_type=content_type)
+    result["Cache-Control"] = f"private, max-age={grant.seconds_left}"
+    result["ETag"] = f'"{grant.photo_hash}"'
+    result["X-Content-Type-Options"] = "nosniff"
+    result["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    return get_conditional_response(request, etag=result["ETag"], response=result)

@@ -16,9 +16,13 @@ Conformance notes:
   prefixed with the ``JSCONTACT_VENDOR_PREFIX`` domain (RFC 9553, 1.8).
 """
 
+from collections.abc import Callable
+
 from django.conf import settings
+from django.urls import reverse
 
 from core.enums import Scope
+from core.services import photos
 from core.services.exports import form_of_address_abbreviation
 
 VERSION = "1.0"
@@ -84,8 +88,25 @@ def _emails(items):
     return emails
 
 
-def contact_card(contact):
-    """*contact* as a JSContact card (merged, for an overlay)."""
+def _photo_uri(contact, absolute_uri):
+    """The URL of the photo of the card, or "".
+
+    An inline photo gets a signed, short-lived URL to the photo endpoint.
+    The card reads the stored hash and URL only, never the image.
+    """
+    source = contact.photo_source
+    if not source.photo_hash:
+        return source.photo_url
+    token = photos.sign(source.pk, source.photo_hash)
+    return absolute_uri(reverse("external-photo", args=[token]))
+
+
+def contact_card(contact, *, absolute_uri: Callable[[str], str]):
+    """*contact* as a JSContact card (merged, for an overlay).
+
+    *absolute_uri* turns a path into an absolute URL, such as
+    ``request.build_absolute_uri``.
+    """
     value = contact.merged_value
     card = _card(contact.pk, INDIVIDUAL)
 
@@ -116,10 +137,7 @@ def contact_card(contact):
         card["organizations"] = {"o1": organization}
     if job_title := value("job_title"):
         card["titles"] = {"t1": {"kind": "title", "name": job_title}}
-    # Photos stored inline (data: URIs) are left out: they would make every
-    # typeahead row heavy.
-    photo = value("photo") or ""
-    if photo.startswith("https://"):
+    if photo := _photo_uri(contact, absolute_uri):
         card["media"] = {"m1": {"kind": "photo", "uri": photo}}
 
     if form_of_address:

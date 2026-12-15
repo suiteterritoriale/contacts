@@ -6,9 +6,17 @@ import pytest
 
 from core import factories, models
 from core.enums import Scope
-from core.services import jscontact
+from core.services import jscontact, photos
 
 pytestmark = pytest.mark.django_db
+
+
+def _card(contact):
+    return jscontact.contact_card(contact, absolute_uri=_absolute)
+
+
+def _absolute(path):
+    return f"https://contacts.example{path}"
 
 
 def _contact(**fields):
@@ -20,7 +28,7 @@ def test_a_card_has_the_required_properties():
     """@type, version and uid are always there; kind says what it is."""
     contact = _contact(full_name="Ada Lovelace")
 
-    card = jscontact.contact_card(contact)
+    card = _card(contact)
 
     assert card["@type"] == "Card"
     assert card["version"] == "1.0"
@@ -41,7 +49,7 @@ def test_the_name_has_its_full_form_and_its_parts():
         form_of_address="ms",
     )
 
-    card = jscontact.contact_card(contact)
+    card = _card(contact)
 
     assert card["name"] == {
         "full": "Dr Ada King Lovelace",
@@ -72,7 +80,7 @@ def test_emails_are_keyed_with_contexts_labels_and_a_preferred_one():
         ]
     )
 
-    assert jscontact.contact_card(contact)["emails"] == {
+    assert _card(contact)["emails"] == {
         "e1": {"address": "ada@work.example", "contexts": {"work": True}, "pref": 1},
         "e2": {"address": "ada@home.example", "contexts": {"private": True}},
         "e3": {"address": "ada@other.example"},
@@ -89,7 +97,7 @@ def test_company_department_title_and_photo():
         photo="https://cdn.example/ada.png",
     )
 
-    card = jscontact.contact_card(contact)
+    card = _card(contact)
 
     assert card["organizations"] == {
         "o1": {"name": "Mairie de Brigny", "units": [{"name": "Service technique"}]}
@@ -100,11 +108,23 @@ def test_company_department_title_and_photo():
     }
 
 
-def test_empty_properties_and_inline_photos_are_left_out():
-    """A property with nothing to say is absent, and data: photos too."""
-    contact = _contact(full_name="Ada", photo="data:image/png;base64,iVBORw0KGgo=")
+def test_an_inline_photo_gets_a_signed_url():
+    """A photo stored in Contacts links to the photo endpoint."""
+    contact = _contact(photo="data:image/png;base64,iVBORw0KGgo=")
 
-    card = jscontact.contact_card(contact)
+    uri = _card(contact)["media"]["m1"]["uri"]
+
+    prefix = "https://contacts.example/external_api/v1.0/photos/"
+    assert uri.startswith(prefix)
+    grant = photos.unsign(uri.removeprefix(prefix).removesuffix("/"))
+    assert (grant.contact_id, grant.photo_hash) == (str(contact.pk), contact.photo_hash)
+
+
+def test_empty_properties_are_left_out():
+    """A property with nothing to say is absent."""
+    contact = _contact(full_name="Ada")
+
+    card = _card(contact)
 
     for absent in (
         "nicknames",
@@ -129,7 +149,7 @@ def test_vendor_properties_say_whose_book_and_where_from():
         emails=[{"type": "work", "value": "ada@example.org"}],
     )
 
-    card = jscontact.contact_card(shared)
+    card = _card(shared)
 
     assert card["numerique.gouv.fr:isOrg"] is True
     assert card["numerique.gouv.fr:source"] == "ldap"
@@ -138,7 +158,7 @@ def test_vendor_properties_say_whose_book_and_where_from():
 @override_settings(JSCONTACT_VENDOR_PREFIX="suite.example")
 def test_the_vendor_prefix_comes_from_the_settings():
     """JSCONTACT_VENDOR_PREFIX names every vendor property."""
-    card = jscontact.contact_card(_contact())
+    card = _card(_contact())
 
     assert card["suite.example:isOrg"] is False
     assert not [key for key in card if key.startswith("numerique.gouv.fr:")]
@@ -166,7 +186,7 @@ def test_an_overlay_shows_merged_under_its_own_uid():
     )
     overlay.save()
 
-    card = jscontact.contact_card(overlay)
+    card = _card(overlay)
 
     assert card["uid"] == f"urn:uuid:{overlay.pk}"
     assert card["name"]["full"] == "Claire D."

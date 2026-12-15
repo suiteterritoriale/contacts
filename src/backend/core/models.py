@@ -30,6 +30,7 @@ from core.enums import (
     Scope,
 )
 from core.phones import phone_search_forms
+from core.services import photos
 from core.utils import build_search_text
 from core.validators import validate_photo
 
@@ -416,7 +417,7 @@ class ContactQuerySet(ScopedQuerySet):
         return super().delete()
 
 
-class Contact(BaseModel):
+class Contact(BaseModel):  # pylint: disable=too-many-instance-attributes
     """A contact card.
 
     ``scope`` says whose card it is:
@@ -521,6 +522,21 @@ class Contact(BaseModel):
         default="",
         validators=[validate_photo],
         help_text="Avatar as a base64 image data: URI or an https URL.",
+    )
+    # Denormalized from ``photo`` in clean(), so a card can show the photo
+    # without loading an inline image.
+    photo_hash = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        editable=False,
+        help_text="SHA-256 of an inline photo, in hex; empty for no inline photo.",
+    )
+    photo_url = models.TextField(
+        blank=True,
+        default="",
+        editable=False,
+        help_text="The photo when it is an https URL; else empty.",
     )
 
     labels = models.ManyToManyField(
@@ -813,6 +829,17 @@ class Contact(BaseModel):
         return result
 
     @property
+    def photo_source(self):
+        """The row whose photo the merged card shows.
+
+        It is the parent for an overlay that does not override the photo.
+        Else it is this row.
+        """
+        if self.overlay_of_id and "photo" not in (self.overridden_fields or []):
+            return self.overlay_of
+        return self
+
+    @property
     def composed_name(self):
         """The name its structured parts spell out (merged for overlays)."""
         return compose_name(*(self.merged_value(f) for f in NAME_PARTS))
@@ -880,6 +907,8 @@ class Contact(BaseModel):
             self._validate_overlay()
 
         self.search_text, self.sort_key = self.compute_search_fields()
+        self.photo_hash = photos.photo_hash(self.photo)
+        self.photo_url = photos.photo_url(self.photo)
 
     def compute_search_fields(self):
         """Return ``(search_text, sort_key)`` from the merged card.

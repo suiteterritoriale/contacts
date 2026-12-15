@@ -82,7 +82,10 @@ class TitleSerializer(serializers.Serializer):
 
 
 class MediaSerializer(serializers.Serializer):
-    """A JSContact Media: the photo, as an https URL."""
+    """A JSContact Media: the photo, as an https URL.
+
+    A photo stored in Contacts gets a signed URL to the photo endpoint.
+    """
 
     kind = serializers.ChoiceField(choices=["photo"])
     uri = serializers.URLField()
@@ -141,7 +144,8 @@ class ContactCardSerializer(_CardSerializer):
             "media": serializers.DictField(
                 child=MediaSerializer(),
                 required=False,
-                help_text="Photos stored inline are left out to keep responses small.",
+                help_text="A photo stored in Contacts has a signed URL, valid "
+                "EXTERNAL_API_PHOTO_URL_MAX_AGE seconds (1 h by default).",
             ),
         }
 
@@ -200,10 +204,10 @@ class GroupCardSerializer(_CardSerializer):
         }
 
 
-def card(kind, row):
+def card(kind, row, request):
     """One search result, as a card."""
     if kind == search_service.CONTACT:
-        return jscontact.contact_card(row)
+        return jscontact.contact_card(row, absolute_uri=request.build_absolute_uri)
     if kind == search_service.CORRESPONDENT:
         return jscontact.correspondent_card(row)
     return jscontact.group_card(row)

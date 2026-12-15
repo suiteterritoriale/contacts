@@ -736,6 +736,12 @@ class Base(Configuration):
         environ_name="JSCONTACT_VENDOR_PREFIX",
         environ_prefix=None,
     )
+    # Seconds a photo URL of a card stays valid. The URL serves a photo
+    # stored inline, without authentication: the signature is the access
+    # control.
+    EXTERNAL_API_PHOTO_URL_MAX_AGE = values.PositiveIntegerValue(
+        3600, environ_name="EXTERNAL_API_PHOTO_URL_MAX_AGE", environ_prefix=None
+    )
     # Endpoints of /external_api/ that are served.
     # Endpoints of /external_api/ that are served. For interactions,
     # "kinds" lists the kinds each app (token audience) may report, so
