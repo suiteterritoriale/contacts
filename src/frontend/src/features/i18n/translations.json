@@ -123,8 +123,8 @@
           "sortDesc": "Sort Z to A",
           "more": "More actions",
           "fromDirectory": "From the organization directory",
-          "scopePersonal": "My address book",
-          "scopeOrganization": "Organization directory"
+          "bookPersonal": "My address book",
+          "bookOrganization": "Organization directory"
         },
         "export": {
           "vcf": "Export as vCard (.vcf)",
@@ -624,8 +624,8 @@
           "sortDesc": "Trier de Z à A",
           "more": "Plus d'actions",
           "fromDirectory": "Issu de l'annuaire de l'organisation",
-          "scopePersonal": "Mon carnet",
-          "scopeOrganization": "Annuaire de l'organisation"
+          "bookPersonal": "Mon carnet",
+          "bookOrganization": "Annuaire de l'organisation"
         },
         "export": {
           "vcf": "Exporter en vCard (.vcf)",
@@ -1125,8 +1125,8 @@
           "sortDesc": "Sorteren van Z tot A",
           "more": "Meer acties",
           "fromDirectory": "Uit het adresboek van de organisatie",
-          "scopePersonal": "Mijn adresboek",
-          "scopeOrganization": "Adresboek van de organisatie"
+          "bookPersonal": "Mijn adresboek",
+          "bookOrganization": "Adresboek van de organisatie"
         },
         "export": {
           "vcf": "Exporteren als vCard (.vcf)",

@@ -3,10 +3,14 @@
  * contacts API
  * OpenAPI spec version: 1.0.0 (v1.0)
  */
-import type { ContactsListScope } from "./contacts_list_scope";
+import type { ContactsListBook } from "./contacts_list_book";
 import type { ContactsListSort } from "./contacts_list_sort";
 
 export type ContactsListParams = {
+  /**
+   * Only one address book. A local copy of an organization contact goes with the organization.
+   */
+  book?: ContactsListBook;
   /**
    * Only favorites.
    */
@@ -31,10 +35,6 @@ export type ContactsListParams = {
    * Search text (name, email, org).
    */
   q?: string;
-  /**
-   * Only one address book. A local copy of an organization contact goes with the organization.
-   */
-  scope?: ContactsListScope;
   /**
    * Alphabetical direction (default asc).
    */

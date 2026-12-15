@@ -425,7 +425,7 @@ $radius: 4px;
     font-size: var(--c--globals--font--sizes--sm);
   }
 
-  &__scope {
+  &__directory {
     flex-shrink: 0;
     margin-left: auto;
     color: $text-subtle;
@@ -1239,7 +1239,7 @@ $radius: 4px;
     overflow-wrap: anywhere;
   }
 
-  &__scope {
+  &__directory {
     display: flex;
     flex-direction: column;
     gap: var(--c--globals--spacings--xs);

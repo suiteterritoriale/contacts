@@ -80,32 +80,32 @@ describe("parseContactsSearch", () => {
         label: "l1",
         favorites: "1",
         sort: "desc",
-        scope: "organization",
+        book: "organization",
         other: "x",
       }),
-    ).toEqual({ q: "jean", label: "l1", favorites: "1", sort: "desc", scope: "organization" });
+    ).toEqual({ q: "jean", label: "l1", favorites: "1", sort: "desc", book: "organization" });
   });
 
   it("drops empty or unexpected values", () => {
     expect(
-      parseContactsSearch({ q: "", favorites: "true", sort: "asc", label: 3, scope: "all" }),
+      parseContactsSearch({ q: "", favorites: "true", sort: "asc", label: 3, book: "all" }),
     ).toEqual({
       q: undefined,
       label: undefined,
       favorites: undefined,
       sort: undefined,
-      scope: undefined,
+      book: undefined,
     });
   });
 });
 
 describe("filtersFromSearch", () => {
   it("maps URL flags to API filters", () => {
-    expect(filtersFromSearch({ q: "a", favorites: "1", sort: "desc", scope: "personal" })).toEqual({
+    expect(filtersFromSearch({ q: "a", favorites: "1", sort: "desc", book: "personal" })).toEqual({
       q: "a",
       label: undefined,
       favorites: true,
-      scope: "personal",
+      book: "personal",
       sortDesc: true,
     });
     expect(filtersFromSearch({})).toEqual({

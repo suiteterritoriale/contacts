@@ -42,8 +42,8 @@ const ListToolbar = ({ search }: { search: ContactsSearch }) => {
   const [filterOpen, setFilterOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const sortDesc = search.sort === "desc";
-  const isFiltered = !!(search.label || search.favorites || search.scope);
-  const noFilter = { label: undefined, favorites: undefined, scope: undefined };
+  const isFiltered = !!(search.label || search.favorites || search.book);
+  const noFilter = { label: undefined, favorites: undefined, book: undefined };
 
   const setSearch = (patch: Partial<ContactsSearch>) =>
     void navigate({
@@ -76,14 +76,14 @@ const ListToolbar = ({ search }: { search: ContactsSearch }) => {
             showSeparator: index === labels.length - 1,
           })),
           {
-            label: t("contacts.list.scopePersonal"),
-            isChecked: search.scope === "personal",
-            callback: () => setSearch({ ...noFilter, scope: "personal" }),
+            label: t("contacts.list.bookPersonal"),
+            isChecked: search.book === "personal",
+            callback: () => setSearch({ ...noFilter, book: "personal" }),
           },
           {
-            label: t("contacts.list.scopeOrganization"),
-            isChecked: search.scope === "organization",
-            callback: () => setSearch({ ...noFilter, scope: "organization" }),
+            label: t("contacts.list.bookOrganization"),
+            isChecked: search.book === "organization",
+            callback: () => setSearch({ ...noFilter, book: "organization" }),
           },
         ]}
       >
@@ -190,11 +190,11 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
         ? t("contacts.nav.favorites")
         : search.label
           ? (labelsById.get(search.label)?.name ?? t("contacts.list.title"))
-          : search.scope
+          : search.book
             ? t(
-                search.scope === "organization"
-                  ? "contacts.list.scopeOrganization"
-                  : "contacts.list.scopePersonal",
+                search.book === "organization"
+                  ? "contacts.list.bookOrganization"
+                  : "contacts.list.bookPersonal",
               )
             : t("contacts.list.title");
 
@@ -217,7 +217,7 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
     ? t("contacts.trash.empty")
     : search.q
       ? t("contacts.list.noResults")
-      : search.label || search.favorites || search.scope
+      : search.label || search.favorites || search.book
         ? t("contacts.list.noMatch")
         : t("contacts.list.empty");
 
@@ -290,7 +290,7 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
                       ))}
                       {(contact.is_org_contact || contact.overlay_of) && (
                         <span
-                          className="contact-row__scope"
+                          className="contact-row__directory"
                           role="img"
                           title={t("contacts.list.fromDirectory")}
                           aria-label={t("contacts.list.fromDirectory")}

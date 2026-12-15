@@ -3,7 +3,7 @@
  * strings (see main.tsx), so flags are "1" rather than booleans.
  */
 
-import type { ContactsListScope } from "@/features/api/gen/models";
+import type { ContactsListBook } from "@/features/api/gen/models";
 import type { ContactFilters } from "./types";
 
 export interface ContactsSearch {
@@ -12,7 +12,7 @@ export interface ContactsSearch {
   favorites?: "1";
   sort?: "desc";
   /** One address book only: the user's own, or the organization's. */
-  scope?: ContactsListScope;
+  book?: ContactsListBook;
 }
 
 const nonEmpty = (value: unknown) => (typeof value === "string" && value ? value : undefined);
@@ -22,7 +22,7 @@ export const parseContactsSearch = (search: Record<string, unknown>): ContactsSe
   label: nonEmpty(search.label),
   favorites: search.favorites === "1" ? "1" : undefined,
   sort: search.sort === "desc" ? "desc" : undefined,
-  scope: search.scope === "personal" || search.scope === "organization" ? search.scope : undefined,
+  book: search.book === "personal" || search.book === "organization" ? search.book : undefined,
 });
 
 export interface OtherContactsSearch {
@@ -37,6 +37,6 @@ export const filtersFromSearch = (search: ContactsSearch): ContactFilters => ({
   q: search.q,
   label: search.label,
   favorites: search.favorites === "1",
-  scope: search.scope,
+  book: search.book,
   sortDesc: search.sort === "desc",
 });

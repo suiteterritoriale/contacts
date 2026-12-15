@@ -366,14 +366,14 @@ def test_the_import_endpoint_imports_into_the_organization(admin):
 
 
 @pytest.mark.parametrize(
-    ("scope", "names"),
+    ("book", "names"),
     [
         ("personal", {"Mine"}),
         ("organization", {"Accueil", "Mon service"}),
         ("other", {"Mine", "Accueil", "Mon service"}),
     ],
 )
-def test_the_list_filters_by_address_book(colleague, scope, names):
+def test_the_list_filters_by_address_book(colleague, book, names):
     factories.ContactFactory(owner=colleague, full_name="Mine")
     org_contact(colleague.organization, full_name="Accueil")
     service = org_contact(colleague.organization, full_name="Service")
@@ -381,6 +381,6 @@ def test_the_list_filters_by_address_book(colleague, scope, names):
         colleague, service, full_name="Mon service", overridden_fields=["full_name"]
     )
 
-    response = client_for(colleague).get(CONTACTS_URL, {"scope": scope})
+    response = client_for(colleague).get(CONTACTS_URL, {"book": book})
 
     assert {c["full_name"] for c in response.json()["results"]} == names

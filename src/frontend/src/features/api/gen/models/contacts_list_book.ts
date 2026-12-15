@@ -4,9 +4,9 @@
  * OpenAPI spec version: 1.0.0 (v1.0)
  */
 
-export type ContactsListScope = (typeof ContactsListScope)[keyof typeof ContactsListScope];
+export type ContactsListBook = (typeof ContactsListBook)[keyof typeof ContactsListBook];
 
-export const ContactsListScope = {
+export const ContactsListBook = {
   organization: "organization",
   personal: "personal",
 } as const;
