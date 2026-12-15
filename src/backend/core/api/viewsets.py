@@ -4,6 +4,7 @@ import functools
 import json
 import logging
 import uuid
+from enum import StrEnum
 
 from django.conf import settings
 from django.core.cache import cache
@@ -33,6 +34,7 @@ from core.authentication.silent_login import get_silent_login_blockers
 from core.entitlements import user_is_admin
 from core.enums import ChannelScope, Scope
 from core.phones import phone_query_digits
+from core.services import address_book, user_transactions
 from core.services.import_validation import validate_import_file
 from core.utils import strip_diacritics
 
@@ -732,6 +734,13 @@ def _save_or_name_clash(serializer, message):
         raise drf_exceptions.ValidationError({"name": [message]}) from exc
 
 
+class AddMeErrorCode(StrEnum):
+    """Why a user cannot add themselves to a group."""
+
+    MISSING_ACCOUNT_EMAIL = "missing_account_email"
+    MISSING_DIRECTORY_CARD = "missing_directory_card"
+
+
 class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
     """CRUD for contact groups + membership management.
 
@@ -869,14 +878,65 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
                     )
                 }
             )
+        self._ensure_membership(group, canonical)
+        return response.Response(status=status.HTTP_204_NO_CONTENT)
+
+    @staticmethod
+    def _ensure_membership(group, contact):
+        """Add *contact* to *group*. Do nothing when it is already a member."""
         try:
             with transaction.atomic():
                 models.ContactGroupMembership.objects.get_or_create(
-                    group=group, contact=canonical
+                    group=group, contact=contact
                 )
         except IntegrityError, DjangoValidationError:
-            # Added concurrently: the membership exists, which is the goal.
+            # A concurrent request added it: the membership exists.
             pass
+
+    @extend_schema(methods=["GET"], responses=serializers.AddMeSerializer)
+    @extend_schema(methods=["POST"], request=None, responses={204: None})
+    @action(detail=True, methods=["get", "post"], url_path="add-me")
+    def add_me(self, request, pk=None):  # pylint: disable=unused-argument
+        """Show (GET) or add (POST) the card of the acting user in the group.
+
+        GET only shows the card, or null. It changes nothing. POST adds the
+        card, and can create it. The card is the one the user sees under
+        their own email address. Without one, POST creates a personal card
+        from the account. A shared group takes only a card of the
+        organization directory.
+        """
+        group = self.get_object()
+        user = self.acting_user
+        if request.method != "POST":
+            card = address_book.add_me_candidate(
+                user, directory_only=group.is_org_group
+            )
+            if card is not None:
+                # Read again with what the serializer shows for this user
+                # only: their labels, the groups they see.
+                card = visible_contacts(user).get(pk=card.pk)
+            serializer = serializers.AddMeSerializer(
+                {"contact": card}, context=self.get_serializer_context()
+            )
+            return response.Response(serializer.data)
+        self._check_writable(group)
+        if not user.email:
+            raise drf_exceptions.ValidationError(
+                "Your account has no email address.",
+                code=AddMeErrorCode.MISSING_ACCOUNT_EMAIL,
+            )
+        with user_transactions.serialize_for_user(user):
+            canonical = address_book.resolve_or_create_own_card(
+                user, directory_only=group.is_org_group
+            )
+            if canonical is None or (
+                group.is_org_group and not address_book.in_directory(user, canonical)
+            ):
+                raise drf_exceptions.ValidationError(
+                    "You have no card in the organization directory.",
+                    code=AddMeErrorCode.MISSING_DIRECTORY_CARD,
+                )
+            self._ensure_membership(group, canonical)
         return response.Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(request=serializers.GroupMemberSerializer, responses={204: None})

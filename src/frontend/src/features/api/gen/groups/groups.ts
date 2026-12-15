@@ -20,6 +20,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AddMe,
   ContactGroup,
   ContactGroupRequest,
   ContactList,
@@ -871,6 +872,254 @@ export const useGroupsAddContactCreate = <TError = ErrorType<unknown>, TContext 
   TContext
 > => {
   return useMutation(getGroupsAddContactCreateMutationOptions(options), queryClient);
+};
+export type groupsAddMeRetrieveResponse200 = {
+  data: AddMe;
+  status: 200;
+};
+
+export type groupsAddMeRetrieveResponseSuccess = groupsAddMeRetrieveResponse200 & {
+  headers: Headers;
+};
+
+export type groupsAddMeRetrieveResponse = groupsAddMeRetrieveResponseSuccess;
+
+export const getGroupsAddMeRetrieveUrl = (id: string) => {
+  return `/api/v1.0/groups/${id}/add-me/`;
+};
+
+/**
+ * Show (GET) or add (POST) the card of the acting user in the group.
+ *
+ * GET only shows the card, or null. It changes nothing. POST adds the
+ * card, and can create it. The card is the one the user sees under
+ * their own email address. Without one, POST creates a personal card
+ * from the account. A shared group takes only a card of the
+ * organization directory.
+ */
+export const groupsAddMeRetrieve = async (
+  id: string,
+  options?: Parameters<typeof fetchAPI>[1],
+): Promise<groupsAddMeRetrieveResponse> => {
+  return fetchAPI<groupsAddMeRetrieveResponse>(getGroupsAddMeRetrieveUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGroupsAddMeRetrieveQueryKey = (id: string) => {
+  return [`/api/v1.0/groups/${id}/add-me/`] as const;
+};
+
+export const getGroupsAddMeRetrieveQueryOptions = <
+  TData = Awaited<ReturnType<typeof groupsAddMeRetrieve>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof groupsAddMeRetrieve>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGroupsAddMeRetrieveQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof groupsAddMeRetrieve>>> = ({ signal }) =>
+    groupsAddMeRetrieve(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof groupsAddMeRetrieve>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GroupsAddMeRetrieveQueryResult = NonNullable<
+  Awaited<ReturnType<typeof groupsAddMeRetrieve>>
+>;
+export type GroupsAddMeRetrieveQueryError = ErrorType<unknown>;
+
+export function useGroupsAddMeRetrieve<
+  TData = Awaited<ReturnType<typeof groupsAddMeRetrieve>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof groupsAddMeRetrieve>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof groupsAddMeRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof groupsAddMeRetrieve>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGroupsAddMeRetrieve<
+  TData = Awaited<ReturnType<typeof groupsAddMeRetrieve>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof groupsAddMeRetrieve>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof groupsAddMeRetrieve>>,
+          TError,
+          Awaited<ReturnType<typeof groupsAddMeRetrieve>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGroupsAddMeRetrieve<
+  TData = Awaited<ReturnType<typeof groupsAddMeRetrieve>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof groupsAddMeRetrieve>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+export function useGroupsAddMeRetrieve<
+  TData = Awaited<ReturnType<typeof groupsAddMeRetrieve>>,
+  TError = ErrorType<unknown>,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof groupsAddMeRetrieve>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGroupsAddMeRetrieveQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type groupsAddMeCreateResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type groupsAddMeCreateResponseSuccess = groupsAddMeCreateResponse204 & {
+  headers: Headers;
+};
+
+export type groupsAddMeCreateResponse = groupsAddMeCreateResponseSuccess;
+
+export const getGroupsAddMeCreateUrl = (id: string) => {
+  return `/api/v1.0/groups/${id}/add-me/`;
+};
+
+/**
+ * Show (GET) or add (POST) the card of the acting user in the group.
+ *
+ * GET only shows the card, or null. It changes nothing. POST adds the
+ * card, and can create it. The card is the one the user sees under
+ * their own email address. Without one, POST creates a personal card
+ * from the account. A shared group takes only a card of the
+ * organization directory.
+ */
+export const groupsAddMeCreate = async (
+  id: string,
+  options?: Parameters<typeof fetchAPI>[1],
+): Promise<groupsAddMeCreateResponse> => {
+  return fetchAPI<groupsAddMeCreateResponse>(getGroupsAddMeCreateUrl(id), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getGroupsAddMeCreateMutationKey = () => ["groupsAddMeCreate"] as const;
+
+export const getGroupsAddMeCreateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof groupsAddMeCreate>>,
+    TError,
+    GroupsAddMeCreateMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof fetchAPI>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof groupsAddMeCreate>>,
+  TError,
+  GroupsAddMeCreateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getGroupsAddMeCreateMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof groupsAddMeCreate>>,
+    GroupsAddMeCreateMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return groupsAddMeCreate(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GroupsAddMeCreateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof groupsAddMeCreate>>
+>;
+
+export type GroupsAddMeCreateMutationError = ErrorType<unknown>;
+export type GroupsAddMeCreateMutationVariables = { id: string };
+
+export const useGroupsAddMeCreate = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof groupsAddMeCreate>>,
+      TError,
+      GroupsAddMeCreateMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof groupsAddMeCreate>>,
+  TError,
+  GroupsAddMeCreateMutationVariables,
+  TContext
+> => {
+  return useMutation(getGroupsAddMeCreateMutationOptions(options), queryClient);
 };
 export type groupsContactsListResponse200 = {
   data: ContactList[];

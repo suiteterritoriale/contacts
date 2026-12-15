@@ -260,6 +260,12 @@
           "descriptionLabel": "Description",
           "createConfirm": "Create",
           "addMember": "Add a member",
+          "me": "{{name}} (you)",
+          "addMeFailed": "You could not be added to the group.",
+          "addMeErrors": {
+            "missing_account_email": "Your account has no email address, so you could not be added to the group.",
+            "missing_directory_card": "A shared group takes only a card of the organization directory, and you have none."
+          },
           "searchMember": "Search a member",
           "searchOrAddMember": "Search a member or a contact to add",
           "addCandidates": "Add to the group",
@@ -750,6 +756,12 @@
           "descriptionLabel": "Description",
           "createConfirm": "Créer",
           "addMember": "Ajouter un membre",
+          "me": "{{name}} (vous)",
+          "addMeFailed": "Impossible de vous ajouter au groupe.",
+          "addMeErrors": {
+            "missing_account_email": "Votre compte n'a pas d'adresse e-mail : impossible de vous ajouter au groupe.",
+            "missing_directory_card": "Un groupe partagé n'accepte que les fiches de l'annuaire de l'organisation, et vous n'en avez pas."
+          },
           "searchMember": "Rechercher un membre",
           "searchOrAddMember": "Rechercher un membre ou un contact à ajouter",
           "addCandidates": "Ajouter au groupe",
@@ -1240,6 +1252,12 @@
           "descriptionLabel": "Beschrijving",
           "createConfirm": "Aanmaken",
           "addMember": "Lid toevoegen",
+          "me": "{{name}} (u)",
+          "addMeFailed": "U kon niet aan de groep worden toegevoegd.",
+          "addMeErrors": {
+            "missing_account_email": "Uw account heeft geen e-mailadres, dus u kon niet aan de groep worden toegevoegd.",
+            "missing_directory_card": "Een gedeelde groep neemt alleen kaarten uit het adresboek van de organisatie, en u hebt er geen."
+          },
           "searchMember": "Een lid zoeken",
           "searchOrAddMember": "Een lid of een toe te voegen contact zoeken",
           "addCandidates": "Aan de groep toevoegen",

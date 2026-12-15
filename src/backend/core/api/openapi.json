@@ -1373,6 +1373,81 @@
                 }
             }
         },
+        "/api/v1.0/groups/{id}/add-me/": {
+            "get": {
+                "operationId": "groups_add_me_retrieve",
+                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nGET only shows the card, or null. It changes nothing. POST adds the\ncard, and can create it. The card is the one the user sees under\ntheir own email address. Without one, POST creates a personal card\nfrom the account. A shared group takes only a card of the\norganization directory.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AddMe"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "groups_add_me_create",
+                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nGET only shows the card, or null. It changes nothing. POST adds the\ncard, and can create it. The card is the one the user sees under\ntheir own email address. Without one, POST creates a personal card\nfrom the account. A shared group takes only a card of the\norganization directory.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1.0/groups/{id}/contacts/": {
             "get": {
                 "operationId": "groups_contacts_list",
@@ -1969,6 +2044,24 @@
     },
     "components": {
         "schemas": {
+            "AddMe": {
+                "type": "object",
+                "description": "The card that the user adds to a group when they add themselves.\n\nThe contact is null when the user has no such card yet.",
+                "properties": {
+                    "contact": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ContactList"
+                            }
+                        ],
+                        "readOnly": true,
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "contact"
+                ]
+            },
             "Channel": {
                 "type": "object",
                 "description": "Read serializer for Channel model.",
