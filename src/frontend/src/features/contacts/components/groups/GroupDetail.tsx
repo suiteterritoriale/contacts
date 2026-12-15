@@ -34,7 +34,7 @@ import { useAuth } from "@/features/auth/Auth";
 import { addErrorToast } from "@/features/ui/components/toaster/Toaster";
 import { useContactsModals } from "../../modals";
 import type { ContactGroup, ContactListItem } from "../../types";
-import { canJoinGroup, contactMatches } from "../../utils";
+import { addMeRow, canJoinGroup, contactMatches } from "../../utils";
 import { ContactAvatar } from "../avatar/ContactAvatar";
 import { GroupIcon } from "./GroupIcon";
 
@@ -103,14 +103,7 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
   );
   const memberIds = useMemo(() => new Set(members.map((member) => member.id)), [members]);
   const { card: myCard, isLoading: myCardLoading } = useAddMeCard(group.id, group.is_writable);
-  // Without a card, "add me" creates a personal card from the account; a
-  // shared group takes only a directory card.
-  const me = myCard
-    ? { display_name: myCard.display_name, emails: myCard.emails ?? [] }
-    : !group.is_org_group && user?.email
-      ? { display_name: user.full_name || user.email, emails: [{ value: user.email }] }
-      : null;
-  const isMember = !!myCard && memberIds.has(myCard.id);
+  const me = addMeRow(myCard, group, user, memberIds);
   // The user is offered as a candidate when the search is focused and
   // empty, or when the query matches their name or email address.
   const showMe =
@@ -118,7 +111,6 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
     group.is_writable &&
     !isLoading &&
     !myCardLoading &&
-    !isMember &&
     (debouncedQuery ? contactMatches(me, debouncedQuery) : searchFocused && !query);
   const visibleMembers = query.trim()
     ? members.filter((member) => contactMatches(member, query.trim()))
@@ -265,8 +257,9 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
                 className="member-candidates__item"
                 disabled={addMe.isPending}
                 data-testid="group-add-me"
-                // Keep the focus in the search: a blur would hide this row
-                // before the click lands.
+                // Safari gives no focus to a button on a click. Without this,
+                // the search loses the focus, and this row goes before the
+                // click lands.
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
                   addMe.mutate(

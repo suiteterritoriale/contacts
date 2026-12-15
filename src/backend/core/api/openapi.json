@@ -1444,7 +1444,7 @@
         "/api/v1.0/groups/{id}/add-me/": {
             "get": {
                 "operationId": "groups_add_me_retrieve",
-                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nThe card is the one the user set as their own card. Without one, it\nis the card the user sees under their own email address, and it\nbecomes their own card. Without such a card, POST creates a personal\ncard from the account. A shared group takes only a card of the\norganization directory.",
+                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nGET only shows the card, or null. It changes nothing. POST adds the\ncard, and can create it. The card is the one the user set as their\nown card. Without one, it is the card the user sees under their own\nemail address, and it becomes their own card. Without such a card,\nPOST creates a personal card from the account. A shared group takes\nonly a card of the organization directory. When the own card is a\npersonal card, a shared group takes the directory card, and the own\ncard does not change.",
                 "parameters": [
                     {
                         "in": "path",
@@ -1484,7 +1484,7 @@
             },
             "post": {
                 "operationId": "groups_add_me_create",
-                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nThe card is the one the user set as their own card. Without one, it\nis the card the user sees under their own email address, and it\nbecomes their own card. Without such a card, POST creates a personal\ncard from the account. A shared group takes only a card of the\norganization directory.",
+                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nGET only shows the card, or null. It changes nothing. POST adds the\ncard, and can create it. The card is the one the user set as their\nown card. Without one, it is the card the user sees under their own\nemail address, and it becomes their own card. Without such a card,\nPOST creates a personal card from the account. A shared group takes\nonly a card of the organization directory. When the own card is a\npersonal card, a shared group takes the directory card, and the own\ncard does not change.",
                 "parameters": [
                     {
                         "in": "path",

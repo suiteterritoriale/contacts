@@ -128,7 +128,7 @@ export const useGroupContacts = (groupId: string | undefined) => {
   return { ...query, contacts: query.data?.data ?? [] };
 };
 
-/** The card that "add me" adds to the group, or null when the user has none yet. */
+/** The card that "add me" adds to the group, or null when the user has no card that fits. */
 export const useAddMeCard = (groupId: string, enabled: boolean) => {
   const query = useGroupsAddMeRetrieve(groupId, { query: { enabled } });
   return { ...query, card: query.data?.data.contact ?? null };
@@ -195,7 +195,7 @@ export const useCreateGroup = withInvalidation(useGroupsCreate);
 export const useUpdateGroup = withInvalidation(useGroupsPartialUpdate);
 export const useDeleteGroup = withInvalidation(useGroupsDestroy);
 export const useAddContactToGroup = withInvalidation(useGroupsAddContactCreate);
-/** Add the user's own card to a group; the backend creates it when missing. */
+/** Add the user's card to a group. Only a personal group can create a missing card. */
 export const useAddMeToGroup = withInvalidation(useGroupsAddMeCreate);
 export const useRemoveContactFromGroup = withInvalidation(useGroupsRemoveContactCreate);
 export const useFavoriteGroup = withInvalidation(useGroupsFavoriteCreate);
