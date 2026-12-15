@@ -122,21 +122,21 @@ $ curl -u "user1@example.local:$P" -X PROPFIND -H "Depth: 0" \
 $ curl -u "user1@example.local:$P" -X PROPFIND -H "Depth: 1" \
     --data '<d:propfind xmlns:d="DAV:"><d:prop><d:displayname/></d:prop></d:propfind>' \
     http://localhost:8971/carddav/addressbooks/
-/carddav/addressbooks/personal/
+/carddav/addressbooks/contacts/
 /carddav/addressbooks/directory/
 ```
 
-`personal` is writable, `directory` holds read-only org and synced rows.
+`contacts` is writable, `directory` holds read-only org and synced rows.
 
 "Save this sender to my contacts" is a `PUT` of a fresh UUID into
-`personal`, with `If-None-Match: *` so a retry cannot silently overwrite an
+`contacts`, with `If-None-Match: *` so a retry cannot silently overwrite an
 unrelated card:
 
 ```console
 $ curl -u "user1@example.local:$P" -X PUT -H "If-None-Match: *" \
     -H "Content-Type: text/vcard" --data-binary @card.vcf \
     -o /dev/null -w "%{http_code}\n" \
-    http://localhost:8971/carddav/addressbooks/personal/<uuid>.vcf
+    http://localhost:8971/carddav/addressbooks/contacts/<uuid>.vcf
 201
 
 $ # same request again

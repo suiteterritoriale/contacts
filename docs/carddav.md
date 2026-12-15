@@ -144,13 +144,21 @@ Two collections per user, both under
 
 | Book        | Contents                                              | Writable |
 | ----------- | ----------------------------------------------------- | -------- |
-| `personal`  | the user's own contacts (`scope` personal, no `source`) | yes     |
+| `contacts`  | the user's own contacts (`scope` personal, no `source`) | yes     |
 | `directory` | the organization's (`scope` organization) and `source`-provisioned rows | no |
 
-Writability in `personal` is decided by `Contact.is_writable`, the same
+Writability in `contacts` is decided by `Contact.is_writable`, the same
 predicate the REST API uses. `directory` is read-only for everyone, even
 the administrators who edit the organization's rows in the web app.
 CardDAV adds a protocol, never a permission.
+
+macOS Contacts syncs only one address book per account: the one whose
+address comes first in alphabetical order. That is `contacts`, so a Mac
+shows the user's own contacts and not the directory.
+
+`/carddav/addressbooks/personal/` is the older address of `contacts`. It
+works the same, so devices set up with it keep their sync. The home does
+not list it.
 
 ### Card names
 
@@ -195,7 +203,7 @@ UID:<group UID>
 END:VCARD
 ```
 
-`personal` holds the user's own groups (writable), `directory` the
+`contacts` holds the user's own groups (writable), `directory` the
 organization's (read-only). A group card only lists the members that are
 cards of the same book: an org contact in a personal group is not listed
 (unless the user overlaid it), and a `PUT` of the group card cannot remove
@@ -239,7 +247,7 @@ API: it does not erase it. The one exception is an overlay (a local copy of
 a read-only contact): deleting it drops the local edits outright and the
 source card shows again, exactly as over REST.
 
-Overlays appear in the `personal` book (they are the user's rows) and the
+Overlays appear in the `contacts` book (they are the user's rows) and the
 read-only contact they cover is hidden. A `PUT` on an overlay follows the
 REST rule for the fields the client changed: equal to the source value,
 they stay inherited; different, they become local overrides. The overlay

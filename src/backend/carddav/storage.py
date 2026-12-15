@@ -2,9 +2,10 @@
 
 Two collections are exposed per user:
 
-``personal``
+``contacts``
     The user's own contacts. Read/write. A card here maps 1:1 to a
-    ``Contact`` row owned by the user.
+    ``Contact`` row owned by the user. ``personal`` is an older address
+    of the same book.
 ``directory``
     The organization-wide rows (``owner`` NULL) plus anything provisioned
     from an external ``source``. Read-only, because ``Contact.is_writable``
@@ -12,7 +13,7 @@ Two collections are exposed per user:
 
 Devices whose credential asks for groups (``Channel.settings["groups"]``)
 also get the groups of each book as group cards: the user's own groups in
-``personal``, the organization's in ``directory``. A group card only lists
+``contacts``, the organization's in ``directory``. A group card only lists
 the members that are cards of the same book.
 
 A card created by a client keeps the name the client chose (see
@@ -39,9 +40,15 @@ from core.services.vcf_service import (
 from carddav.models import CardName, ContactChange, PurgeMark, SyncCounter
 from carddav.xml import strip_non_xml_chars
 
-PERSONAL = "personal"
+# macOS Contacts syncs only one book per account: the first one in byte
+# order of the address. The personal book must sort before the directory.
+PERSONAL = "contacts"
 DIRECTORY = "directory"
 ADDRESS_BOOKS = (PERSONAL, DIRECTORY)
+
+# Older addresses of a book. They work like the book but the home does not
+# list them, so devices set up with them keep their sync.
+BOOK_ALIASES = {"personal": PERSONAL}
 
 DISPLAY_NAMES = {
     PERSONAL: "My contacts",
@@ -61,6 +68,13 @@ def max_resource_size():
     return min(
         settings.CONTACTS_VCF_MAX_FILE_SIZE, settings.DATA_UPLOAD_MAX_MEMORY_SIZE
     )
+
+
+def resolve_book(segment):
+    """The book that the path segment *segment* names, or None."""
+    if segment in ADDRESS_BOOKS:
+        return segment
+    return BOOK_ALIASES.get(segment)
 
 
 def book_href(base, book):
@@ -112,7 +126,7 @@ def visible_contacts(user):
 def _book_filter(user, book):
     """Which of the visible rows (contacts or groups) belong to *book*.
 
-    ``personal``: the user's own writable rows. ``directory``: the
+    ``contacts``: the user's own writable rows. ``directory``: the
     organization's, and the user's own rows provisioned by a source.
     """
     if book == PERSONAL:

@@ -218,9 +218,12 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
         """The address book the path is or lies in, or None."""
         segments = self._segments()
         if len(segments) >= 2 and segments[0] == "addressbooks":
-            if segments[1] in storage.ADDRESS_BOOKS:
-                return segments[1]
+            return storage.resolve_book(segments[1])
         return None
+
+    def _href(self, name=""):
+        """URL of the book in the path, or of its card *name*, as the path spells it."""
+        return storage.card_href(self.base, self._segments()[1], name)
 
     def _card_target(self):
         """``(book, name)`` when the path addresses a card, else None."""
@@ -505,17 +508,16 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
             contact = self._find(book, segments[2])
             if contact is None:
                 return False
-            href = storage.card_href(self.base, book, segments[2])
+            href = self._href(segments[2])
             self._describe(response, href, "card", tags, book=book, contact=contact)
             return True
 
-        href = storage.book_href(self.base, book)
-        self._describe(response, href, "book", tags, book=book)
+        self._describe(response, self._href(), "book", tags, book=book)
         if depth == "1":
             for contact in storage.book_cards(self.user, book, self._with_groups()):
                 self._describe(
                     response,
-                    storage.card_href(self.base, book, storage.card_name(contact)),
+                    self._href(storage.card_name(contact)),
                     "card",
                     tags,
                     book=book,
@@ -589,9 +591,7 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
                 continue
             if limit is not None and count >= limit:
                 truncated = add_response(
-                    response,
-                    storage.book_href(self.base, book),
-                    status="HTTP/1.1 507 Insufficient Storage",
+                    response, self._href(), status="HTTP/1.1 507 Insufficient Storage"
                 )
                 ET.SubElement(
                     ET.SubElement(truncated, D("error")),
@@ -601,7 +601,7 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
             count += 1
             self._describe(
                 response,
-                storage.card_href(self.base, book, storage.card_name(contact)),
+                self._href(storage.card_name(contact)),
                 "card",
                 tags,
                 book=book,
@@ -641,7 +641,7 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
         for contact in contacts:
             self._describe(
                 response,
-                storage.card_href(self.base, book, storage.card_name(contact)),
+                self._href(storage.card_name(contact)),
                 "card",
                 tags,
                 book=book,
@@ -650,7 +650,7 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
         for name in storage.removed_names(self.user, book, removed):
             add_response(
                 response,
-                storage.card_href(self.base, book, name),
+                self._href(name),
                 status="HTTP/1.1 404 Not Found",
             )
         ET.SubElement(response, D("sync-token")).text = storage.make_sync_token(
