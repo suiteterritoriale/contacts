@@ -892,8 +892,12 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
         """
         group = self.get_object()
         user = self.acting_user
-        if request.method == "GET":
+        if request.method != "POST":
             card = address_book.candidate(user, directory_only=group.is_org_group)
+            if card is not None:
+                # Read again with what the serializer shows for this user
+                # only: their labels, the groups they see.
+                card = visible_contacts(user).get(pk=card.pk)
             serializer = serializers.AddMeSerializer(
                 {"contact": card}, context=self.get_serializer_context()
             )
