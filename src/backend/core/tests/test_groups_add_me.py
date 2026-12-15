@@ -324,3 +324,46 @@ def test_add_me_replaces_an_own_card_whose_parent_is_in_the_trash(client, user):
     assert member != directory
     user.refresh_from_db()
     assert user.me_card == member
+
+
+def overlay_of_a_card_in_the_trash(user):
+    directory = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        emails=[{"type": "work", "value": "me@example.org"}],
+        deleted_at=timezone.now(),
+    )
+    return models.Contact.objects.create(
+        owner=user, organization=user.organization, overlay_of=directory
+    )
+
+
+def test_add_me_finds_a_valid_card_after_one_in_the_trash(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    overlay_of_a_card_in_the_trash(user)
+    valid = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        emails=[{"type": "work", "value": "me@example.org"}],
+    )
+
+    assert add_me(client, group).status_code == 204
+
+    assert list(group.members.all()) == [valid]
+
+
+def test_add_me_to_a_shared_group_finds_a_valid_card_after_one_in_the_trash(
+    client, user, admins
+):
+    admins.add(user.sub)
+    group = factories.ContactGroupFactory(owner=None, organization=user.organization)
+    overlay_of_a_card_in_the_trash(user)
+    valid = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        emails=[{"type": "work", "value": "me@example.org"}],
+    )
+
+    assert add_me(client, group).status_code == 204
+
+    assert list(group.members.all()) == [valid]

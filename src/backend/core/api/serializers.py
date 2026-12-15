@@ -8,6 +8,7 @@ from rest_framework import serializers
 from core import models, validators
 from core.entitlements import EntitlementsUnavailableError, get_user_entitlements
 from core.enums import ChannelScope, ChannelScopeLevel, ChannelType, Scope
+from core.services import address_book
 
 
 def _acting_user(context):
@@ -285,11 +286,17 @@ class ContactSerializer(serializers.ModelSerializer):
         ).exists()
 
     def get_is_me(self, contact) -> bool:
-        """Whether this contact, or the row it overlays, is the user's own card."""
+        """Whether this contact, or the row it overlays, is the user's own card.
+
+        A card in the trash, or an overlay of a card in the trash, is not.
+        """
         user = _acting_user(self.context)
         if user is None or user.me_card_id is None:
             return False
-        return user.me_card_id in (contact.pk, contact.overlay_of_id)
+        return user.me_card_id in (
+            contact.pk,
+            contact.overlay_of_id,
+        ) and not address_book.in_trash(contact)
 
     @extend_schema_field(serializers.ListField(child=serializers.UUIDField()))
     def get_group_ids(self, contact):

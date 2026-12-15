@@ -2578,7 +2578,7 @@
                     },
                     "is_me": {
                         "type": "boolean",
-                        "description": "Whether this contact, or the row it overlays, is the user's own card.",
+                        "description": "Whether this contact, or the row it overlays, is the user's own card.\n\nA card in the trash, or an overlay of a card in the trash, is not.",
                         "readOnly": true
                     },
                     "is_org_contact": {
@@ -2890,7 +2890,7 @@
                     },
                     "is_me": {
                         "type": "boolean",
-                        "description": "Whether this contact, or the row it overlays, is the user's own card.",
+                        "description": "Whether this contact, or the row it overlays, is the user's own card.\n\nA card in the trash, or an overlay of a card in the trash, is not.",
                         "readOnly": true
                     },
                     "is_org_contact": {
