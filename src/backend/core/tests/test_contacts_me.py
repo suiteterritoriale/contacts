@@ -157,3 +157,16 @@ def test_an_overlay_of_a_card_in_the_trash_cannot_become_the_own_card(client, us
 
     user.refresh_from_db()
     assert user.me_card is None
+
+
+def test_an_own_card_whose_parent_is_in_the_trash_counts_as_none(user):
+    directory = factories.ContactFactory(owner=None, organization=user.organization)
+    models.Contact.objects.create(
+        owner=user, organization=user.organization, overlay_of=directory
+    )
+    user.me_card = directory
+    user.save()
+    directory.deleted_at = timezone.now()
+    directory.save()
+
+    assert address_book.me(user) is None

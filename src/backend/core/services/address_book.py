@@ -61,16 +61,20 @@ def me(user: models.User) -> models.Contact | None:
     """The card that *user* set as their own card, as the user sees it, or None.
 
     The user sees their overlay of the card, if they have one. A card in
-    the trash, or an overlay in the trash, gives None.
+    the trash (see ``in_trash``) gives None.
     """
     if user.me_card_id is None:
         return None
-    return (
+    card = (
         models.Contact.objects.visible_to(user)
         .filter(Q(pk=user.me_card_id) | Q(overlay_of_id=user.me_card_id, owner=user))
         .effective(user)
+        .select_related("overlay_of")
         .first()
     )
+    if card is None or in_trash(card):
+        return None
+    return card
 
 
 def in_directory(user: models.User, contact: models.Contact) -> bool:
@@ -89,14 +93,18 @@ def candidate(
 
     The card the user set as their own card comes first. Then comes the
     card the user knows under their email address (see ``find``). With
-    *directory_only*, only a card of the organization directory fits.
+    *directory_only*, only a card of the organization directory fits. A
+    card in the trash (see ``in_trash``) does not fit.
     """
     card = me(user)
     if card is not None and (
         not directory_only or in_directory(user, card.overlay_of or card)
     ):
         return card
-    return find(user, user.email, directory_only=directory_only)
+    card = find(user, user.email, directory_only=directory_only)
+    if card is None or in_trash(card):
+        return None
+    return card
 
 
 def own_card(

@@ -283,3 +283,44 @@ def test_add_me_shows_only_the_labels_of_the_user(client, user):
 
     assert response.json()["contact"]["id"] == str(directory.id)
     assert str(label.id) not in str(response.json())
+
+
+def test_add_me_skips_an_overlay_of_a_card_in_the_trash(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    directory = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        emails=[{"type": "work", "value": "me@example.org"}],
+        deleted_at=timezone.now(),
+    )
+    models.Contact.objects.create(
+        owner=user, organization=user.organization, overlay_of=directory
+    )
+
+    assert add_me(client, group).status_code == 204
+
+    member = group.members.get()
+    assert member != directory
+    user.refresh_from_db()
+    assert user.me_card == member
+
+
+def test_add_me_replaces_an_own_card_whose_parent_is_in_the_trash(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    directory = factories.ContactFactory(
+        owner=None, organization=user.organization, emails=[]
+    )
+    models.Contact.objects.create(
+        owner=user, organization=user.organization, overlay_of=directory
+    )
+    user.me_card = directory
+    user.save()
+    directory.deleted_at = timezone.now()
+    directory.save()
+
+    assert add_me(client, group).status_code == 204
+
+    member = group.members.get()
+    assert member != directory
+    user.refresh_from_db()
+    assert user.me_card == member
