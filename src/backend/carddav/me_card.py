@@ -5,8 +5,10 @@ address book home. Its value is the href of the card. Contacts stores it
 as ``User.me_card``.
 
 ``PROPPATCH`` changes only this property, and only on the home. Any other
-property is refused with ``403``. The update is atomic (RFC 4918 9.2): when
-one property fails, the others get ``424`` and nothing changes.
+property is refused with ``403``. A ``me-card`` that names no card, or a
+card in the trash, gets ``409``. The update is atomic (RFC 4918 9.2): if a
+property fails, nothing changes. Each failed property keeps its own
+status. The properties that do not fail get ``424``.
 """
 
 from urllib.parse import unquote, urlsplit
@@ -24,6 +26,9 @@ OK = "HTTP/1.1 200 OK"
 FORBIDDEN = "HTTP/1.1 403 Forbidden"
 CONFLICT = "HTTP/1.1 409 Conflict"
 FAILED_DEPENDENCY = "HTTP/1.1 424 Failed Dependency"
+
+# A PROPPATCH body with no operation on me-card.
+_UNCHANGED = object()
 
 
 def book_of(user, card):
@@ -89,21 +94,20 @@ def _updates(root):
 def proppatch(view, root, *, on_home):
     """Apply a ``PROPPATCH`` body. Return the ``multistatus`` element."""
     statuses = {}
-    failed = False
-    new_card = ...
+    # None clears the own card. A contact sets it.
+    new_card = _UNCHANGED
     for tag, element, is_set in _updates(root):
         if tag != ME_CARD or not on_home:
             status = FORBIDDEN
         else:
             new_card = _card_at(view, element.findtext(D("href"))) if is_set else None
             status = CONFLICT if is_set and new_card is None else OK
-        failed = failed or status != OK
-        # A property that fails once keeps its failure, even when a later
+        # A property that fails keeps its failure, also when a later
         # operation on it succeeds.
         if statuses.get(tag, OK) == OK:
             statuses[tag] = status
 
-    if failed:
+    if any(status != OK for status in statuses.values()):
         statuses = {
             tag: FAILED_DEPENDENCY if status == OK else status
             for tag, status in statuses.items()
@@ -111,17 +115,19 @@ def proppatch(view, root, *, on_home):
     elif new_card is None:
         view.user.me_card = None
         view.user.save(update_fields=["me_card"])
-    elif new_card is not ...:
+    elif new_card is not _UNCHANGED:
         # The helper reads the card again under the user lock: a share can
         # turn it into an overlay or delete it meanwhile.
         stored = address_book.set_me_card(view.user, new_card.pk)
         if stored is None or address_book.in_trash(stored):
             statuses[ME_CARD] = CONFLICT
+    return _property_response(view.request.path, statuses)
 
+
+def _property_response(path, statuses):
+    """The ``multistatus`` of *path*, with one ``propstat`` for each status."""
     response = multistatus()
-    ET.SubElement(
-        ET.SubElement(response, D("response")), D("href")
-    ).text = view.request.path
+    ET.SubElement(ET.SubElement(response, D("response")), D("href")).text = path
     by_status = {}
     for tag, status in statuses.items():
         by_status.setdefault(status, []).append(tag)
