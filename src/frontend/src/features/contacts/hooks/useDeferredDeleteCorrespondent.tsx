@@ -5,6 +5,7 @@ import { Button } from "@gouvfr-lasuite/ui-components";
 import { correspondentsDestroy } from "@/features/api/gen/correspondents/correspondents";
 import type { Correspondent } from "@/features/api/gen/models";
 import { addErrorToast, addToast, ToasterItem } from "@/features/ui/components/toaster/Toaster";
+import { countdown, type Countdown } from "../countdown";
 import { useInvalidate } from "./useContactsQueries";
 
 const UNDO_DELAY_MS = 6000;
@@ -51,36 +52,6 @@ let toastCount = 0;
 const isPending = (id: string, toastId: string) => {
   const attempt = attempts.get(id);
   return attempt?.state === "pending" && attempt.toastId === toastId;
-};
-
-/**
- * A timer that can pause. The toast does not run the countdown, because
- * React-Toastify starts its own timer again after some events, for example
- * at the end of the entry animation.
- */
-type Countdown = { play: () => void; pause: () => void; stop: () => void };
-
-const countdown = (delay: number, onEnd: () => void): Countdown => {
-  let remaining = delay;
-  let startedAt = 0;
-  let handle: number | undefined;
-  const stop = () => {
-    window.clearTimeout(handle);
-    handle = undefined;
-  };
-  return {
-    play: () => {
-      if (handle !== undefined) return;
-      startedAt = Date.now();
-      handle = window.setTimeout(onEnd, remaining);
-    },
-    pause: () => {
-      if (handle === undefined) return;
-      stop();
-      remaining -= Date.now() - startedAt;
-    },
-    stop,
-  };
 };
 
 const undo = (id: string, toastId: string, timer: Countdown) => {
@@ -203,9 +174,11 @@ export const useDeferredDeleteCorrespondent = () => {
     setAttempt(id, { state: "pending", toastId });
     addToast(<UndoToast id={id} name={name} toastId={toastId} timer={timer} />, {
       toastId,
+      // React-Toastify starts its own timer again after some events, for
+      // example at the end of the entry animation. Thus a countdown of our
+      // own closes the toast. Only the countdown and "Undo" close it: else
+      // the toast could unmount while the countdown pauses.
       autoClose: false,
-      // Only the countdown and "Undo" close the toast. Else the toast could
-      // unmount while the countdown pauses.
       closeOnClick: false,
       draggable: false,
     });
