@@ -2,14 +2,18 @@
 
 # pylint: disable=missing-function-docstring,redefined-outer-name
 
+import threading
+import time
 from xml.etree import ElementTree as ET
 
+from django.db import connection
 from django.test import Client
 
 import pytest
 
 from core import factories, models
 from core.enums import ChannelScope
+from core.services import user_transactions
 
 from carddav.tests.test_carddav import dav, make_channel
 from carddav.xml import CS, D
@@ -269,3 +273,35 @@ def test_options_lists_proppatch(auth):
     response = dav(Client(), "OPTIONS", HOME, headers=auth)
 
     assert "PROPPATCH" in response["Allow"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_proppatch_during_a_share_stores_the_shared_card(auth, user):
+    """The card is read again under the user lock, after the share commits."""
+    card = factories.ContactFactory(owner=user, notes="private")
+    shared = []
+    locked = threading.Event()
+
+    def share():
+        try:
+            with user_transactions.serialize_for_user(user):
+                shared.append(card.share_with_organization(user))
+                locked.set()
+                time.sleep(0.5)
+        finally:
+            connection.close()
+
+    thread = threading.Thread(target=share)
+    thread.start()
+    locked.wait()
+    dav(
+        Client(),
+        "PROPPATCH",
+        HOME,
+        headers=auth,
+        body=set_me_card(f"{PERSONAL}{card.pk}.vcf"),
+    )
+    thread.join()
+
+    user.refresh_from_db()
+    assert user.me_card == shared[0]

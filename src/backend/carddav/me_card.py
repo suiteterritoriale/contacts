@@ -111,9 +111,13 @@ def proppatch(view, root, *, on_home):
             tag: FAILED_DEPENDENCY if status == OK else status
             for tag, status in statuses.items()
         }
-    elif new_card is not ...:
-        view.user.me_card = new_card
+    elif new_card is None:
+        view.user.me_card = None
         view.user.save(update_fields=["me_card"])
+    elif new_card is not ...:
+        # Read again under the user lock: a share can turn the card into an
+        # overlay meanwhile.
+        address_book.set_me_card(view.user, new_card.pk)
 
     response = multistatus()
     ET.SubElement(
