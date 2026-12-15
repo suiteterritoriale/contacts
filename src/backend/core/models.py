@@ -612,6 +612,13 @@ class Contact(BaseModel):
         ]
         indexes = [
             models.Index(fields=["organization", "owner", "sort_key"]),
+            # Structures are few. A search for them reads only the
+            # structures of the organization.
+            models.Index(
+                fields=["organization", "owner", "sort_key"],
+                condition=models.Q(kind=ContactKind.ORG),
+                name="contacts_contact_org_sort",
+            ),
             GinIndex(
                 name="contacts_contact_search_trgm",
                 fields=["search_text"],
