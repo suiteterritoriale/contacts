@@ -98,11 +98,11 @@ The REST paths on this page are relative to `/api/v1.0/`.
   or a contact of the organization. Contacts does not check that the card
   is really the user. The choice applies to this user only: other users
   do not see it, and it gives no new rights. The web app shows it with
-  `is_me` and "(you)". For an overlay, the server stores the row that the
-  overlay covers. A card in the trash, or an overlay of a card in the
-  trash, counts as no card. "Add me" in a group uses the own card first.
-  When the user has no own card, "add me" makes the card it adds the own
-  card.
+  `is_me` and "(you)", and [CardDAV](carddav.md) as `CS:me-card`. For an
+  overlay, the server stores the row that the overlay covers. A card in
+  the trash, or an overlay of a card in the trash, counts as no card.
+  "Add me" in a group uses the own card first. When the user has no own
+  card, "add me" makes the card it adds the own card.
 - **Trash (corbeille)**: `DELETE /contacts/{id}/` sets `deleted_at`,
   `GET /contacts/?trash=true` lists the user's trashed rows (plus the
   organization's, for an administrator), `POST /contacts/{id}/restore/`
