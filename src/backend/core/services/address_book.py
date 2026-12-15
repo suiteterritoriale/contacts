@@ -11,6 +11,7 @@ from django.db.models import Q
 
 from core import models
 from core.enums import Scope
+from core.services import user_transactions
 from core.utils import fold
 
 # Number of candidates fetched per batch during an email lookup.
@@ -134,3 +135,30 @@ def adopt(user: models.User, card: models.Contact) -> None:
         me_card=card
     )
     user.me_card = card
+
+
+def set_me_card(
+    user: models.User, contact_id, *, unset: bool = False
+) -> models.Contact | None:
+    """Set or unset the contact *contact_id* as the own card of *user*.
+
+    The contact is read under the user lock, so a share that runs at the
+    same time cannot turn it into an overlay before it is stored. The card
+    is stored as the canonical row. A card in the trash is not set. With
+    *unset*, the own card is unset only when it is this contact. Returns
+    the contact as read, or None when the user does not see it.
+    """
+    with user_transactions.serialize_for_user(user):
+        contact = models.Contact.objects.visible_to(user).filter(pk=contact_id).first()
+        if contact is None:
+            return None
+        canonical_id = contact.overlay_of_id or contact.pk
+        if unset:
+            models.User.objects.filter(pk=user.pk, me_card_id=canonical_id).update(
+                me_card=None
+            )
+            user.refresh_from_db(fields=["me_card"])
+        elif contact.deleted_at is None:
+            user.me_card_id = canonical_id
+            user.save(update_fields=["me_card"])
+    return contact
