@@ -30,6 +30,7 @@ token in the frontend. The browser only loads the photo URLs of the cards
 | `POST /external_api/v1.0/interactions/` | "the user just shared with, wrote to, invited... these": feeds the ranking |
 | `GET  /external_api/v1.0/groups/{id}/members/` | expand a group into people, for apps that invite one by one |
 | `POST /external_api/v1.0/contacts/` | "Add as contact": save an address in the user's contacts |
+| `PATCH /external_api/v1.0/contacts/{uid}/` | change a contact of the user with a partial card |
 | `GET  /external_api/v1.0/photos/{token}/` | a photo stored in Contacts, from the signed URL of a card |
 
 The OpenAPI schema is served at `/external_api/v1.0/swagger.json` (UI at
@@ -84,7 +85,8 @@ value is a Python dict literal (`True`, not `true`):
     "channel_kinds": ["email_sent", "email_received", "event_invite"]
   },
   "group_members": {"enabled": True},
-  "contacts": {"enabled": True}
+  "contacts": {"enabled": True},
+  "update_contact": {"enabled": True}
 }
 ```
 
@@ -175,6 +177,7 @@ with nothing to say are left out.
 | emails | `emails` by id (`e1`…): type `work` → `contexts.work`, `home` or `private` → `contexts.private`, `other` or none → neither, any other text → `label`; the first one has `pref: 1` |
 | company, department | `organizations.o1.name`, `.units[0].name` |
 | job title | `titles.t1` |
+| phones, addresses, websites (only in the card that `PATCH /contacts/{uid}/` returns) | `phones` (`p1`…, `number`), `addresses` (`a1`…, `full`), `links` (`l1`…, `uri`); types as for `emails`, and `cell` → `features.mobile` for a phone |
 | photo | `media.m1.uri`: the https URL, or a signed URL for a photo stored in Contacts (see [Photos](#get-photostoken)) |
 | in the organization's book | `numerique.gouv.fr:isOrg` |
 | synced from | `numerique.gouv.fr:source` (`""` when not synced) |
@@ -373,8 +376,55 @@ channel only acts for its organization's users. With a user token,
   gets the score of the collected address, if any.
 - **`400`** for an invalid address or the user's own.
 
+This endpoint does not change a contact that exists: it ignores `name` in
+that case. To change a contact, use
+[`PATCH /contacts/{uid}/`](#patch-contactsuid).
+
 A new contact gets a one-time boost in the ranking (`added_as_contact`):
 saving someone says they matter.
+
+### `PATCH /contacts/{uid}/`
+
+Changes a contact of the user. The body is a partial JSContact card, with
+the properties of the table in [Cards](#cards-jscontact):
+
+```json
+{"name": {"full": "Robert Martin"},
+ "phones": {"p1": {"number": "+33 6 12 34 56 78", "features": {"mobile": true}}}}
+```
+
+- A property in the body replaces the value of the contact for this
+  property, as a whole. For example, `emails` replaces all the addresses.
+- `null` clears the property.
+- A property that is not in the body does not change.
+- In a map, the entry with the lowest `pref` comes first. Entries without
+  `pref` come after it, in the order of the map.
+- `name` sets all the parts of the name. A `title` component that is a form
+  of address (`Mme`, `Mr`…) sets the form of address.
+  `numerique.gouv.fr:formOfAddress` (`mr`, `ms` or `null`) has priority.
+- Contacts keeps one organization with one unit, one title and one
+  nickname text (it joins the `nicknames` with commas).
+- The body can be a card that the app got before. Contacts ignores `@type`,
+  `version`, `uid`, `kind`, `media` and the vendor properties other than
+  `formOfAddress`.
+- A body that changes no property writes nothing. It also creates no copy
+  (see below). The answer is the current card.
+
+The rules of the web app apply:
+
+- **`200`** with the changed card, merged.
+- The user can change their own contacts. An administrator can change the
+  organization's contacts. For other contacts (synced, or the
+  organization's), Contacts changes the user's own copy (an overlay), and
+  creates it when necessary. The card that comes back then has the `uid`
+  of the copy.
+- **`400`** with the errors by property, for example `emails.e2.type`.
+  The values have the same checks as in the web app. A contact must keep a
+  name. A property that Contacts does not store is an error.
+- **`404`** for a `uid` that is not a contact that the user sees, or that is
+  in the trash.
+
+CardDAV clients get the change, as for a change in the web app.
 
 ### `GET /groups/{id}/members/`
 
@@ -543,8 +593,8 @@ mapper) in the admin console, or start Keycloak from a fresh database.
 
 ## Transactions for external activity
 
-Interaction reports and "Add as contact" requests for the same user run one at
-a time, so concurrent additions of the same address reuse the saved contact.
+Interaction reports, "Add as contact" requests and contact changes for the
+same user run one at a time, so concurrent additions of the same address reuse the saved contact.
 A report commits all its picks together, or none if it fails.
 A deleted, inactive or moved user is refused with a 403; the caller must
 reauthorize before retrying.

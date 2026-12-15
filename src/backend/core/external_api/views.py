@@ -7,8 +7,10 @@ they see in Contacts: the same visibility rules apply.
 """
 
 import logging
+import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import OperationalError, connection, transaction
 from django.db.models import Exists, OuterRef, Q
 from django.http import Http404, HttpResponse
@@ -21,6 +23,7 @@ from rest_framework import exceptions, response, status, views
 
 from core import models
 from core.api.permissions import IsEntitledToAccess, channel_scope
+from core.api.serializers import ContactSerializer
 from core.api.viewsets import Pagination
 from core.authentication.channel import (
     ChannelApiKeyAuthentication,
@@ -31,6 +34,7 @@ from core.services import (
     address_book,
     correspondents,
     jscontact,
+    jscontact_patch,
     photos,
     user_transactions,
 )
@@ -185,7 +189,8 @@ class AddContactView(ExternalAPIView):
         ``201`` with the new contact, or ``200`` with the contact the user
         already sees under that address (their own or the organization's):
         calling twice is harmless. A new contact gets a one-time boost in
-        the ranking (the ``added_as_contact`` kind).
+        the ranking (the ``added_as_contact`` kind). A known contact does not
+        change: ``PATCH /contacts/{uid}/`` changes it.
         """
         body = serializers.AddContactSerializer(data=request.data)
         body.is_valid(raise_exception=True)
@@ -224,6 +229,100 @@ class AddContactView(ExternalAPIView):
             jscontact.contact_card(contact, absolute_uri=request.build_absolute_uri),
             status=status.HTTP_201_CREATED,
         )
+
+
+class UpdateContactView(ExternalAPIView):
+    """Change a contact of the user with a partial JSContact card."""
+
+    throttle_scope = "external_contacts"
+
+    @extend_schema(
+        operation_id="external_update_contact",
+        request=serializers.ContactCardPatchSerializer,
+        responses=serializers.ContactCardSerializer,
+        tags=["external"],
+    )
+    def patch(self, request, uid):
+        """Replace the properties in the body, and return the merged card.
+
+        Each property in the body replaces the value of the contact as a
+        whole, ``null`` clears it, and an absent property does not change.
+        A contact the user can't edit (synced, or the organization's for a
+        user who is not an administrator) is changed in the user's own copy
+        (an overlay): the card that comes back has the uid of the copy. A
+        body that changes nothing writes nothing, and creates no copy.
+        """
+        try:
+            fields = jscontact_patch.contact_fields(request.data)
+        except DjangoValidationError as exc:
+            raise exceptions.ValidationError(
+                exc.message_dict if hasattr(exc, "error_dict") else exc.messages
+            ) from exc
+        user = request.user
+        with user_transactions.serialize_for_user(user):
+            contact = self.editable_contact(user, uid, create=bool(fields))
+            if not fields:
+                return self.card_response(request, contact)
+            serializer = ContactSerializer(
+                contact,
+                data=fields,
+                partial=True,
+                context={"request": request, "acting_user": user},
+            )
+            if not serializer.is_valid():
+                raise exceptions.ValidationError(
+                    jscontact_patch.card_errors(serializer.errors, request.data)
+                )
+            serializer.save()
+        return self.card_response(request, serializer.instance)
+
+    @staticmethod
+    def card_response(request, contact):
+        """The detailed card of *contact*."""
+        return response.Response(
+            jscontact.contact_card(
+                contact, absolute_uri=request.build_absolute_uri, detailed=True
+            )
+        )
+
+    @staticmethod
+    def editable_contact(user, uid, *, create=True):
+        """The row a change of the card *uid* writes to, locked.
+
+        The card itself when the user can edit it, else the overlay of the
+        user on it. Without *create*, a missing overlay gives the card
+        itself. A trashed card or overlay is not found. Call it inside
+        ``serialize_for_user``: the user lock comes before the row lock.
+        """
+        try:
+            row_id = uuid.UUID(jscontact.parse_uid(uid))
+        except ValueError as exc:
+            raise exceptions.NotFound("Contact not found.") from exc
+        contact = (
+            models.Contact.objects.visible_to(user)
+            .filter(pk=row_id, deleted_at__isnull=True)
+            .first()
+        )
+        if contact is None:
+            raise exceptions.NotFound("Contact not found.")
+        if not contact.is_writable(user):
+            overlay = (
+                contact.overlay_for(user)
+                if create
+                else contact.overlays.filter(owner=user).first()
+            )
+            contact = overlay or contact
+        # A concurrent write or trash waits for this lock. The row read
+        # above can be stale: the locked row is read again.
+        contact = (
+            models.Contact.objects.select_for_update(of=("self",))
+            .select_related("overlay_of")
+            .filter(pk=contact.pk, deleted_at__isnull=True)
+            .first()
+        )
+        if contact is None:
+            raise exceptions.NotFound("Contact not found.")
+        return contact
 
 
 class GroupMembersPagination(Pagination):

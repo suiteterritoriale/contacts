@@ -15,7 +15,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.postgres.indexes import GinIndex
 from django.core import validators
 from django.core.exceptions import ValidationError
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models.functions import Extract, Lower, Power, Upper
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -782,6 +782,28 @@ class Contact(BaseModel):  # pylint: disable=too-many-instance-attributes
                 self.interactions.filter(user_id=overlay.owner_id).update(
                     contact=overlay
                 )
+
+    def overlay_for(self, user):
+        """The overlay of *user* on this row, created when it does not exist.
+
+        When a concurrent request creates the same overlay first, the
+        method returns that overlay.
+        """
+        existing = Contact.objects.filter(owner=user, overlay_of=self)
+        if overlay := existing.first():
+            return overlay
+        try:
+            with transaction.atomic():
+                return Contact.objects.create(
+                    owner=user,
+                    overlay_of=self,
+                    organization=user.organization,
+                    overridden_fields=[],
+                )
+        except IntegrityError, ValidationError:
+            if overlay := existing.first():
+                return overlay
+            raise
 
     def merged_value(self, field):
         """Value of *field* in this row's presented (merged) view.

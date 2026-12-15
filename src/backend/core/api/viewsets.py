@@ -430,22 +430,7 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
             raise drf_exceptions.ValidationError(
                 "This contact is already editable; no local copy is needed."
             )
-        existing = models.Contact.objects.filter(owner=user, overlay_of=contact)
-        overlay = existing.first()
-        if overlay is None:
-            try:
-                with transaction.atomic():
-                    overlay = models.Contact.objects.create(
-                        owner=user,
-                        overlay_of=contact,
-                        organization=user.organization,
-                        overridden_fields=[],
-                    )
-            except IntegrityError, DjangoValidationError:
-                # A concurrent fork won the race.
-                overlay = existing.first()
-                if overlay is None:
-                    raise
+        overlay = contact.overlay_for(user)
         return response.Response(
             self._serialize(self.get_queryset().get(pk=overlay.pk)),
             status=status.HTTP_200_OK,

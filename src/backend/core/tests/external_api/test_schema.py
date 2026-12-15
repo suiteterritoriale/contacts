@@ -15,6 +15,7 @@ def test_the_external_schema_lists_the_external_endpoints():
         "/external_api/v1.0/interactions/",
         "/external_api/v1.0/groups/{group_id}/members/",
         "/external_api/v1.0/contacts/",
+        "/external_api/v1.0/contacts/{uid}/",
     }
     card = schema["components"]["schemas"]["Card"]
     assert card["discriminator"]["propertyName"] == "kind"
@@ -29,3 +30,20 @@ def test_the_web_app_schema_does_not_list_them():
     schema = APIClient().get("/api/v1.0/swagger.json").json()
 
     assert not [path for path in schema["paths"] if "external_api" in path]
+
+
+def test_the_contact_change_body_has_nullable_optional_properties():
+    """Each property of a change is optional, and null clears it."""
+    schema = APIClient().get("/external_api/v1.0/swagger.json").json()
+
+    operation = schema["paths"]["/external_api/v1.0/contacts/{uid}/"]["patch"]
+    ref = operation["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+    body = schema["components"]["schemas"][ref.rsplit("/", 1)[-1]]
+    assert not body.get("required")
+    assert {"name", "emails", "phones", "numerique.gouv.fr:formOfAddress"} <= set(
+        body["properties"]
+    )
+    assert "media" not in body["properties"]
+    assert body["properties"]["emails"]["nullable"] is True
+    response = operation["responses"]["200"]["content"]["application/json"]
+    assert response["schema"]["$ref"].endswith("/ContactCard")

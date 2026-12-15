@@ -39,13 +39,23 @@ _CONTEXTS = {"work": "work", "home": "private", "private": "private"}
 # Contacts' name parts to JSContact name component kinds (RFC 9553, 2.2.1).
 # The honorific suffix is free text. All of it goes in "credential". The map
 # does not find a generation marker, such as Jr., in it.
-_NAME_COMPONENTS = (
+NAME_COMPONENTS = (
     ("honorific_prefix", "title"),
     ("given_name", "given"),
     ("middle_name", "given2"),
     ("family_name", "surname"),
     ("honorific_suffix", "credential"),
 )
+# Multi-valued card properties: the contact field each one comes from, the
+# prefix of its ids and the property of an entry that holds the value.
+TYPED_PROPERTIES = {
+    "emails": ("emails", "e", "address"),
+    "phones": ("phones", "p", "number"),
+    "addresses": ("addresses", "a", "full"),
+    "links": ("urls", "l", "uri"),
+}
+# Phone types that are JSContact phone features (RFC 9553, 2.3.3).
+PHONE_FEATURES = {"cell": "mobile"}
 
 
 def vendor(name):
@@ -70,22 +80,28 @@ def _card(pk, kind):
     return {"@type": "Card", "version": VERSION, "uid": uid(pk), "kind": kind}
 
 
-def _emails(items):
-    """Typed address list to an EmailAddress map, the first one preferred."""
-    emails = {}
+def _typed_map(items, prefix, key, features=None):
+    """Typed value list to a JSContact map, the first entry preferred.
+
+    *key* is the property that holds the value (``address``, ``number``...).
+    *features* maps Contacts' types to JSContact features, for phones.
+    """
+    entries = {}
     for item in items or []:
         if not isinstance(item, dict) or not item.get("value"):
             continue
-        entry = {"address": item["value"]}
-        email_type = (item.get("type") or "").strip()
-        if context := _CONTEXTS.get(email_type.lower()):
+        entry = {key: item["value"]}
+        item_type = (item.get("type") or "").strip()
+        if context := _CONTEXTS.get(item_type.lower()):
             entry["contexts"] = {context: True}
-        elif email_type and email_type.lower() != "other":
-            entry["label"] = email_type
-        if not emails:
+        elif feature := (features or {}).get(item_type.lower()):
+            entry["features"] = {feature: True}
+        elif item_type and item_type.lower() != "other":
+            entry["label"] = item_type
+        if not entries:
             entry["pref"] = 1
-        emails[f"e{len(emails) + 1}"] = entry
-    return emails
+        entries[f"{prefix}{len(entries) + 1}"] = entry
+    return entries
 
 
 def _photo_uri(contact, absolute_uri):
@@ -101,33 +117,45 @@ def _photo_uri(contact, absolute_uri):
     return absolute_uri(reverse("external-photo", args=[token]))
 
 
-def contact_card(contact, *, absolute_uri: Callable[[str], str]):
-    """*contact* as a JSContact card (merged, for an overlay).
-
-    *absolute_uri* turns a path into an absolute URL, such as
-    ``request.build_absolute_uri``.
-    """
+def _name(contact):
+    """The JSContact ``name`` of *contact*, with its components."""
     value = contact.merged_value
-    card = _card(contact.pk, INDIVIDUAL)
-
     name = {"full": contact.display_name}
-    form_of_address = value("form_of_address")
     components = [
         {"kind": kind, "value": value(field)}
-        for field, kind in _NAME_COMPONENTS
+        for field, kind in NAME_COMPONENTS
         if value(field)
     ]
-    if honorific := form_of_address_abbreviation(form_of_address):
+    if honorific := form_of_address_abbreviation(value("form_of_address")):
         # The form of address comes before the honorific prefix, as in a vCard N.
         components.insert(0, {"kind": "title", "value": honorific})
     if components:
         name["components"] = components
-    card["name"] = name
+    return name
+
+
+def contact_card(
+    contact, *, absolute_uri: Callable[[str], str], detailed: bool = False
+):
+    """*contact* as a JSContact card (merged, for an overlay).
+
+    *absolute_uri* turns a path into an absolute URL, such as
+    ``request.build_absolute_uri``. A picker needs only the emails. A
+    *detailed* card also has the phones, the addresses and the links.
+    """
+    value = contact.merged_value
+    card = _card(contact.pk, INDIVIDUAL)
+    card["name"] = _name(contact)
+    form_of_address = value("form_of_address")
 
     if nickname := value("nickname"):
         card["nicknames"] = {"k1": {"name": nickname}}
-    if emails := _emails(value("emails")):
-        card["emails"] = emails
+    for prop, (field, prefix, key) in TYPED_PROPERTIES.items():
+        if prop != "emails" and not detailed:
+            continue
+        features = PHONE_FEATURES if prop == "phones" else None
+        if entries := _typed_map(value(field), prefix, key, features):
+            card[prop] = entries
 
     company, department = value("company"), value("department")
     if company or department:

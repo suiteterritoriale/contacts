@@ -55,6 +55,38 @@ class EmailAddressSerializer(serializers.Serializer):
     label = serializers.CharField(required=False, help_text="Free-text type.")
 
 
+class PhoneSerializer(serializers.Serializer):
+    """A JSContact Phone."""
+
+    number = serializers.CharField()
+    contexts = serializers.DictField(child=serializers.BooleanField(), required=False)
+    features = serializers.DictField(
+        child=serializers.BooleanField(),
+        required=False,
+        help_text='{"mobile": true} for a mobile phone.',
+    )
+    pref = serializers.IntegerField(required=False)
+    label = serializers.CharField(required=False)
+
+
+class AddressSerializer(serializers.Serializer):
+    """A JSContact Address, as one text."""
+
+    full = serializers.CharField()
+    contexts = serializers.DictField(child=serializers.BooleanField(), required=False)
+    pref = serializers.IntegerField(required=False)
+    label = serializers.CharField(required=False)
+
+
+class LinkSerializer(serializers.Serializer):
+    """A JSContact Link (a web site)."""
+
+    uri = serializers.CharField()
+    contexts = serializers.DictField(child=serializers.BooleanField(), required=False)
+    pref = serializers.IntegerField(required=False)
+    label = serializers.CharField(required=False)
+
+
 class NicknameSerializer(serializers.Serializer):
     """A JSContact Nickname."""
 
@@ -137,6 +169,11 @@ class ContactCardSerializer(_CardSerializer):
                 required=False,
                 help_text="By id (e1, e2...); the preferred one has pref 1.",
             ),
+            "phones": serializers.DictField(child=PhoneSerializer(), required=False),
+            "addresses": serializers.DictField(
+                child=AddressSerializer(), required=False
+            ),
+            "links": serializers.DictField(child=LinkSerializer(), required=False),
             "organizations": serializers.DictField(
                 child=OrganizationSerializer(), required=False
             ),
@@ -172,6 +209,25 @@ class ContactCardSerializer(_CardSerializer):
                 help_text='"" or the directory the contact is synced from.',
             ),
         }
+
+
+class ContactCardPatchSerializer(serializers.Serializer):
+    """Body of a contact change: the card properties a change sets (schema only).
+
+    Each property is optional. ``null`` clears it.
+    """
+
+    def get_fields(self):
+        card_schema = ContactCardSerializer()
+        fields = {"name": NameSerializer(), **card_schema.card_fields()}
+        del fields["media"]
+        fields[jscontact.vendor("formOfAddress")] = card_schema.vendor_fields()[
+            "formOfAddress"
+        ]
+        for field in fields.values():
+            field.required = False
+            field.allow_null = True
+        return fields
 
 
 class GroupCardSerializer(_CardSerializer):
