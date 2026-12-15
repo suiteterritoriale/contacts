@@ -62,7 +62,7 @@ describe("useDeferredDeleteCorrespondent", () => {
     });
   };
 
-  /** The toast element of React-Toastify that shows *text*. */
+  /** The toast element of React-Toastify that shows `text`. */
   const toastOf = (text: string) => {
     const element = [...container.querySelectorAll<HTMLElement>(".Toastify__toast")].find((toast) =>
       toast.textContent?.includes(text),

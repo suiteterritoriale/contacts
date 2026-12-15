@@ -10,30 +10,25 @@ import { useInvalidate } from "./useContactsQueries";
 
 const UNDO_DELAY_MS = 6000;
 
-/**
- * The state of a correspondent that the user deleted:
- * - `pending`: the toast shows, and the user can undo the delete.
- * - `deleting`: the delete request runs. The user cannot undo it.
- * - `deleted`: the server deleted it. A stale list can still hold its id,
- *   and the server never gives the same id to a new correspondent.
- */
-type DeleteState = "pending" | "deleting" | "deleted";
-
-/** A delete of one correspondent, and the toast that can undo it. */
-type Attempt = { state: DeleteState; toastId: string };
-
-// The attempts live outside the page. Thus a row stays hidden when the user
+// The delete attempts, by correspondent id:
+// - A toast id: the user can undo the delete with this toast.
+// - `null`: the countdown ended. The row stays hidden, also in stale lists.
+// - No entry: the row shows.
+// The store lives outside the page. Thus a row stays hidden when the user
 // leaves the page and comes back.
-let attempts: ReadonlyMap<string, Attempt> = new Map();
+let attempts: ReadonlyMap<string, string | null> = new Map();
 const listeners = new Set<() => void>();
 
-const setAttempt = (id: string, attempt: Attempt | null) => {
+const update = (change: (next: Map<string, string | null>) => void) => {
   const next = new Map(attempts);
-  if (attempt) next.set(id, attempt);
-  else next.delete(id);
+  change(next);
   attempts = next;
   listeners.forEach((listener) => listener());
 };
+
+const setAttempt = (id: string, toastId: string | null) => update((next) => next.set(id, toastId));
+
+const clearAttempt = (id: string) => update((next) => next.delete(id));
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
@@ -48,22 +43,21 @@ const getAttempts = () => attempts;
 // with the id of a toast that still closes.
 let toastCount = 0;
 
-/** Whether *toastId* belongs to the current attempt, and the attempt waits. */
-const isPending = (id: string, toastId: string) => {
-  const attempt = attempts.get(id);
-  return attempt?.state === "pending" && attempt.toastId === toastId;
-};
+// Compare the toast id, not only the presence of an attempt. An earlier
+// toast can still close after the user undoes a delete and deletes the same
+// correspondent again.
+const isPending = (id: string, toastId: string) => attempts.get(id) === toastId;
 
 const undo = (id: string, toastId: string, timer: Countdown) => {
   if (!isPending(id, toastId)) return;
   timer.stop();
-  setAttempt(id, null);
+  clearAttempt(id);
   toast.dismiss(toastId);
 };
 
 /**
- * The content of the undo toast. "Undo" is disabled when the delete starts.
- * The countdown stops while the pointer or the focus is on the toast.
+ * The content of the undo toast. "Undo" is disabled when the countdown ends.
+ * The countdown pauses while the pointer or the focus is on the toast.
  */
 const UndoToast = ({
   id,
@@ -88,75 +82,83 @@ const UndoToast = ({
     let hover = false;
     let focus = false;
     const sync = () => (hover || focus ? timer.pause() : timer.play());
-    const onEnter = () => {
-      hover = true;
-      sync();
-    };
-    const onLeave = () => {
-      hover = false;
-      sync();
-    };
-    const onFocusIn = () => {
-      focus = true;
-      sync();
-    };
-    const onFocusOut = (event: FocusEvent) => {
-      focus = element.contains(event.relatedTarget as Node | null);
-      sync();
-    };
-    element.addEventListener("mouseenter", onEnter);
-    element.addEventListener("mouseleave", onLeave);
-    element.addEventListener("focusin", onFocusIn);
-    element.addEventListener("focusout", onFocusOut);
-    return () => {
-      element.removeEventListener("mouseenter", onEnter);
-      element.removeEventListener("mouseleave", onLeave);
-      element.removeEventListener("focusin", onFocusIn);
-      element.removeEventListener("focusout", onFocusOut);
-    };
+    const controller = new AbortController();
+    const { signal } = controller;
+    element.addEventListener(
+      "mouseenter",
+      () => {
+        hover = true;
+        sync();
+      },
+      { signal },
+    );
+    element.addEventListener(
+      "mouseleave",
+      () => {
+        hover = false;
+        sync();
+      },
+      { signal },
+    );
+    element.addEventListener(
+      "focusin",
+      () => {
+        focus = true;
+        sync();
+      },
+      { signal },
+    );
+    element.addEventListener(
+      "focusout",
+      (event) => {
+        focus = element.contains(event.relatedTarget as Node | null);
+        sync();
+      },
+      { signal },
+    );
+    return () => controller.abort();
   }, [timer]);
 
   return (
-    <div ref={ref}>
-      <ToasterItem>
-        <span>{t("contacts.otherContacts.deleted", { name })}</span>
-        <Button
-          className="suite__toaster__item__action"
-          size="small"
-          color="brand"
-          variant="tertiary"
-          disabled={!pending}
-          data-testid={`undo-delete-other-${id}`}
-          onClick={() => undo(id, toastId, timer)}
-        >
-          {t("contacts.otherContacts.undo")}
-        </Button>
-      </ToasterItem>
-    </div>
+    <ToasterItem ref={ref}>
+      <span>{t("contacts.otherContacts.deleted", { name })}</span>
+      <Button
+        className="suite__toaster__item__action"
+        size="small"
+        color="brand"
+        variant="tertiary"
+        disabled={!pending}
+        data-testid={`undo-delete-other-${id}`}
+        onClick={() => undo(id, toastId, timer)}
+      >
+        {t("contacts.otherContacts.undo")}
+      </Button>
+    </ToasterItem>
   );
 };
 
 /**
- * Delete a correspondent after an undo toast closes.
+ * Delete a correspondent after a delay, so that the user can undo it.
  *
- * `remove` hides the correspondent at once and shows the toast. When the
- * countdown ends, the toast closes and the delete request starts, unless the
- * user clicked "Undo".
- * If the tab closes first, the correspondent stays. `hidden` holds the ids
- * of the correspondents that the list must not show.
+ * `remove` hides the row at once and starts an undo countdown. The
+ * countdown pauses while the pointer or the focus is on the toast. When the
+ * countdown ends, the toast closes and the delete request starts.
+ *
+ * "Undo" or a failed request shows the row again. A deleted row stays
+ * hidden in stale lists. If the tab closes before the countdown ends, the
+ * delete does not occur. `hidden` holds the ids of the rows to hide.
  */
 export const useDeferredDeleteCorrespondent = () => {
   const { t } = useTranslation();
   const invalidate = useInvalidate();
   const hidden = useSyncExternalStore(subscribe, getAttempts);
 
-  const commit = async (id: string, name: string, toastId: string) => {
-    setAttempt(id, { state: "deleting", toastId });
+  const commit = async (id: string, name: string) => {
+    setAttempt(id, null);
     try {
       await correspondentsDestroy(id);
-      setAttempt(id, { state: "deleted", toastId });
     } catch {
-      setAttempt(id, null);
+      clearAttempt(id);
       addErrorToast(t("contacts.otherContacts.deleteFailed", { name }));
     }
     invalidate();
@@ -169,15 +171,15 @@ export const useDeferredDeleteCorrespondent = () => {
     const timer = countdown(UNDO_DELAY_MS, () => {
       if (!isPending(id, toastId)) return;
       toast.dismiss(toastId);
-      void commit(id, name, toastId);
+      void commit(id, name);
     });
-    setAttempt(id, { state: "pending", toastId });
+    setAttempt(id, toastId);
     addToast(<UndoToast id={id} name={name} toastId={toastId} timer={timer} />, {
       toastId,
-      // React-Toastify starts its own timer again after some events, for
-      // example at the end of the entry animation. Thus a countdown of our
-      // own closes the toast. Only the countdown and "Undo" close it: else
-      // the toast could unmount while the countdown pauses.
+      // React-Toastify can start its timer again when the entry animation
+      // ends. Thus our countdown closes the toast. Only the countdown and
+      // "Undo" can close it, because the toast must not close while the
+      // countdown pauses.
       autoClose: false,
       closeOnClick: false,
       draggable: false,

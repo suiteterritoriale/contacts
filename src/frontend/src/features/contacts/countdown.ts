@@ -2,30 +2,35 @@
 export type Countdown = { play: () => void; pause: () => void; stop: () => void };
 
 /**
- * A timer that calls *onEnd* after *delay* milliseconds of play time.
+ * A timer that calls `onEnd` after `delay` milliseconds of play time.
  *
  * The countdown starts paused. `pause` keeps the remaining time, and `play`
- * continues from it. `stop` cancels the countdown.
+ * continues from it. `stop` cancels the countdown for good: after `stop`,
+ * `play` does nothing.
  */
 export const countdown = (delay: number, onEnd: () => void): Countdown => {
   let remaining = delay;
   let startedAt = 0;
   let handle: number | undefined;
-  const stop = () => {
+  let stopped = false;
+  const clear = () => {
     window.clearTimeout(handle);
     handle = undefined;
   };
   return {
     play: () => {
-      if (handle !== undefined) return;
+      if (stopped || handle !== undefined) return;
       startedAt = performance.now();
       handle = window.setTimeout(onEnd, remaining);
     },
     pause: () => {
       if (handle === undefined) return;
-      stop();
+      clear();
       remaining -= performance.now() - startedAt;
     },
-    stop,
+    stop: () => {
+      stopped = true;
+      clear();
+    },
   };
 };

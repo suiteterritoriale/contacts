@@ -58,11 +58,12 @@ describe("countdown", () => {
     expect(onEnd).toHaveBeenCalledTimes(1);
   });
 
-  it("never calls onEnd after stop", () => {
+  it("never calls onEnd after stop, also after a new play", () => {
     const onEnd = vi.fn();
     const timer = countdown(1000, onEnd);
     timer.play();
     timer.stop();
+    timer.play();
 
     vi.advanceTimersByTime(5000);
     expect(onEnd).not.toHaveBeenCalled();

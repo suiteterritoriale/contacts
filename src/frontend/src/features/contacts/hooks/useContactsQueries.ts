@@ -144,7 +144,7 @@ const INVALIDATE_PREFIXES = [
   "/api/v1.0/correspondents/",
 ];
 
-/** A function that refetches all the address book queries. */
+/** Return a function that invalidates all the address book queries. */
 export const useInvalidate = () => {
   const queryClient = useQueryClient();
   return () => {
