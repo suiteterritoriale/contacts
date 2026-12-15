@@ -470,6 +470,11 @@ the search function directly (no HTTP, no auth) for common and rare queries
 and reports p50 / p95 per query. It exits with an error when the overall
 p95 reaches `--target-ms` (50 by default).
 
+About 0.5% of the seeded contacts are structures (kind `org`); set the share
+with `--org-share`. The `org:` and `individual:` queries search one card
+kind. `org: no structure` finds many persons but no structure: it is the
+worst case of the `kind` filter.
+
 The `Search benchmark` workflow (`.github/workflows/benchmark.yml`) does the
 same at full size every Monday on `main`, about 30 minutes, mostly seeding.
 Run it on demand from the Actions tab (**Run workflow**), or with

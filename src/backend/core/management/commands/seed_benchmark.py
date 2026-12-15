@@ -7,7 +7,9 @@ with ``benchmark-`` and goes away with ``--clear``.
 
 Defaults are the target of docs/resource_server.md ("Performance"): 1M
 contacts, 200k in one organization, 10k in one personal book, 5k groups per
-organization, 10M interactions. Seeding all of it takes a while; scale it
+organization, 10M interactions. About 0.5% of the contacts are structures
+(kind ``org``), spread evenly; the other contacts are persons, with the kind
+``individual`` or no kind. Seeding all of it takes a while; scale it
 down with the options to try things out.
 """
 
@@ -21,6 +23,7 @@ from django.utils import timezone
 
 from core import models
 from core.enums import Scope
+from core.models import ContactKind
 from core.utils import build_search_text
 
 PREFIX = "benchmark-"
@@ -46,6 +49,10 @@ WORDS = (
     "service equipe direction conseil comite pole bureau mission cellule "
     "projet groupe commission atelier reseau club unite antenne agence"
 ).split()
+STRUCTURES = (
+    "mairie ecole college lycee association cabinet clinique syndicat "
+    "prefecture entreprise"
+).split()
 
 
 def _person(rng, index):
@@ -57,6 +64,17 @@ def _person(rng, index):
     return given, family, full_name, email
 
 
+def _structure(number, index):
+    """The name and address of the structure *number*.
+
+    The names hold no given name, so a query on a given name finds no
+    structure.
+    """
+    word = STRUCTURES[number % len(STRUCTURES)]
+    family = FAMILY[number // len(STRUCTURES) % len(FAMILY)]
+    return f"{word.title()} {family.title()}", f"contact{index:x}@{family}.example"
+
+
 class Command(BaseCommand):
     """Seed (or --clear) benchmark data."""
 
@@ -66,6 +84,7 @@ class Command(BaseCommand):
         super().__init__(*args, **kwargs)
         self.started = time.monotonic()
         self.rng = random.Random(42)  # noqa: S311  # fake data, reseeded in handle
+        self.structure_every = 0
 
     def add_arguments(self, parser):
         parser.add_argument("--contacts", type=int, default=1_000_000)
@@ -74,6 +93,12 @@ class Command(BaseCommand):
         parser.add_argument("--groups", type=int, default=5_000)
         parser.add_argument("--interactions", type=int, default=10_000_000)
         parser.add_argument("--users", type=int, default=1_000)
+        parser.add_argument(
+            "--org-share",
+            type=float,
+            default=0.005,
+            help="Share of the contacts that are structures (kind org).",
+        )
         parser.add_argument("--seed", type=int, default=42)
         parser.add_argument(
             "--clear", action="store_true", help="Delete the benchmark data only."
@@ -88,6 +113,10 @@ class Command(BaseCommand):
             raise CommandError("Benchmark data exists already: run with --clear first.")
         if options["org_contacts"] > options["contacts"]:
             raise CommandError("--org-contacts can't exceed --contacts.")
+        if not 0 <= options["org_share"] <= 1:
+            raise CommandError("--org-share must be between 0 and 1.")
+        share = options["org_share"]
+        self.structure_every = round(1 / share) if share else 0
         self.rng = random.Random(options["seed"])  # noqa: S311  # fake data
         self._seed(options)
 
@@ -168,12 +197,17 @@ class Command(BaseCommand):
         for offset in range(0, count, BATCH):
             batch = []
             for index in range(start + offset, start + min(offset + BATCH, count)):
+                # The person draws from the generator even for a structure,
+                # so the persons stay the same whatever the share.
                 given, family, full_name, email = _person(self.rng, index)
                 phone = f"06{self.rng.randrange(10**8):08d}"
                 row = models.Contact(
                     organization=org,
                     owner=owner,
                     scope=scope,
+                    kind=ContactKind.INDIVIDUAL
+                    if index % 2
+                    else ContactKind.UNSPECIFIED,
                     full_name=full_name,
                     given_name=given.title(),
                     family_name=family.title(),
@@ -181,6 +215,12 @@ class Command(BaseCommand):
                     phones=[{"type": "cell", "value": phone}] if index % 3 == 0 else [],
                     sort_key=f"{family} {given}",
                 )
+                if self.structure_every and index % self.structure_every == 0:
+                    full_name, email = _structure(index // self.structure_every, index)
+                    row.kind = ContactKind.ORG
+                    row.full_name, row.sort_key = full_name, full_name.lower()
+                    row.given_name = row.family_name = given = family = ""
+                    row.emails = [{"type": "work", "value": email}]
                 row.search_text = build_search_text(
                     full_name, given, family, email, phone if row.phones else ""
                 )

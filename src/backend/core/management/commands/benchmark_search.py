@@ -1,10 +1,11 @@
 """Time the people & group search on benchmark data (see seed_benchmark).
 
 Calls ``core.services.search.search`` directly, as the benchmark user, for a
-fixed list of common and rare queries: no HTTP and no authentication, only
-what Contacts owns. Reports p50 / p95 per query and overall, against the
-50 ms target of docs/resource_server.md ("Performance"), and exits with an
-error when the overall p95 is over it (the weekly CI run relies on that).
+fixed list of common and rare queries, on all kinds and on one card kind
+(``kinds``): no HTTP and no authentication, only what Contacts owns.
+Reports p50 / p95 per query and overall, against the 50 ms target of
+docs/resource_server.md ("Performance"), and exits with an error when the
+overall p95 is over it (the weekly CI run relies on that).
 """
 
 import statistics
@@ -14,6 +15,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
 from core import models
+from core.services import jscontact
 from core.services.search import search
 
 from .seed_benchmark import BENCHMARK_EMAIL
@@ -33,6 +35,46 @@ QUERIES = {
     "phone digits": "0612",
     "group word": "service",
 }
+# Queries on one card kind: (text, kinds). Few contacts are structures, and
+# no structure name holds a given name such as "jean".
+KIND_QUERIES = {
+    "org: empty": ("", (jscontact.ORG,)),
+    "org: 1 letter": ("m", (jscontact.ORG,)),
+    "org: 2 letters": ("ma", (jscontact.ORG,)),
+    "org: common name": ("martin", (jscontact.ORG,)),
+    "org: no structure": ("jean", (jscontact.ORG,)),
+    "org: no match": ("zzzqqq", (jscontact.ORG,)),
+    "individual: empty": ("", (jscontact.INDIVIDUAL,)),
+    "individual: 2 let.": ("ma", (jscontact.INDIVIDUAL,)),
+    "individual: name": ("martin", (jscontact.INDIVIDUAL,)),
+}
+
+
+def _queries():
+    """All the queries: ``(label, (text, kinds))``."""
+    return [
+        *((label, (text, jscontact.KINDS)) for label, text in QUERIES.items()),
+        *KIND_QUERIES.items(),
+    ]
+
+
+def _time(user, text, kinds, *, runs, limit):
+    """Run one search *runs* times after a warm-up.
+
+    Returns the timings in ms, then the SQL queries and the results of a run.
+    """
+    timings, sql_count, found = [], 0, 0
+    for run in range(runs + 1):
+        counter = _QueryCounter()
+        with transaction.atomic(), connection.execute_wrapper(counter):
+            started = time.perf_counter()
+            results = search(user, text, kinds=kinds, limit=limit)
+            elapsed = (time.perf_counter() - started) * 1000
+        if run == 0:
+            continue  # warm-up
+        timings.append(elapsed)
+        sql_count, found = counter.count, len(results)
+    return timings, sql_count, found
 
 
 class _QueryCounter:
@@ -91,18 +133,10 @@ class Command(BaseCommand):
 
         target = options["target_ms"]
         everything = []
-        for label, text in QUERIES.items():
-            timings, sql_count, found = [], 0, 0
-            for run in range(options["runs"] + 1):
-                counter = _QueryCounter()
-                with transaction.atomic(), connection.execute_wrapper(counter):
-                    started = time.perf_counter()
-                    results = search(user, text, limit=options["limit"])
-                    elapsed = (time.perf_counter() - started) * 1000
-                if run == 0:
-                    continue  # warm-up
-                timings.append(elapsed)
-                sql_count, found = counter.count, len(results)
+        for label, (text, kinds) in _queries():
+            timings, sql_count, found = _time(
+                user, text, kinds, runs=options["runs"], limit=options["limit"]
+            )
             everything += timings
             p95 = _percentile(timings, 0.95)
             flag = "" if p95 < target else "  ← over target"
