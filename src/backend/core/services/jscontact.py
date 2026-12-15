@@ -16,10 +16,14 @@ Conformance notes:
   prefixed with the ``JSCONTACT_VENDOR_PREFIX`` domain (RFC 9553, 1.8).
 """
 
+from typing import Any
+
 from django.conf import settings
+from django.urls import reverse
 
 from core.enums import Scope
-from core.models import ContactKind
+from core.models import Contact, ContactKind
+from core.services import photos
 from core.services.exports import form_of_address_abbreviation
 
 VERSION = "1.0"
@@ -95,7 +99,25 @@ def card_kind(contact_kind):
     return ORG if contact_kind == ContactKind.ORG else INDIVIDUAL
 
 
-def contact_card(contact):
+def _photo_uri(contact: Contact) -> str:
+    """The URL of the photo of the card, or "".
+
+    An inline photo gets a signed, short-lived URL to the photo endpoint,
+    under ``APP_URL``. Without ``APP_URL``, it gets no URL. The token names
+    the card's row, not the row that holds the photo: an overlay can show
+    the photo of a parent in the trash. The card reads the stored hash and
+    URL only, never the image.
+    """
+    source = contact.field_source("photo")
+    if not source.photo_hash:
+        return source.photo_url
+    if not settings.APP_URL:
+        return ""
+    token = photos.sign(contact.pk, source.photo_hash)
+    return settings.APP_URL.rstrip("/") + reverse("external-photo", args=[token])
+
+
+def contact_card(contact: Contact) -> dict[str, Any]:
     """*contact* as a JSContact card (merged, for an overlay)."""
     value = contact.merged_value
     card = _card(contact.pk, card_kind(value("kind")))
@@ -127,10 +149,7 @@ def contact_card(contact):
         card["organizations"] = {"o1": organization}
     if job_title := value("job_title"):
         card["titles"] = {"t1": {"kind": "title", "name": job_title}}
-    # Photos stored inline (data: URIs) are left out: they would make every
-    # typeahead row heavy.
-    photo = value("photo") or ""
-    if photo.startswith("https://"):
+    if photo := _photo_uri(contact):
         card["media"] = {"m1": {"kind": "photo", "uri": photo}}
 
     if form_of_address:

@@ -3,6 +3,7 @@
 import datetime
 from unittest import mock
 
+from django.conf import settings
 from django.db import OperationalError
 from django.utils import timezone
 
@@ -95,9 +96,9 @@ def test_contacts_and_groups_come_in_one_list(api, user):
     }
 
 
-def test_empty_fields_and_inline_photos_are_left_out(api, user):
-    """Empty fields and inline photos are left out of the card."""
-    contact(user, full_name="Ada", photo="data:image/png;base64,iVBORw0KGgo=")
+def test_empty_fields_are_left_out(api, user):
+    """Empty fields are left out of the card."""
+    contact(user, full_name="Ada")
     group(user, name="Adas")
 
     rows = api.get(URL, {"q": "ada"}).json()["results"]
@@ -106,6 +107,28 @@ def test_empty_fields_and_inline_photos_are_left_out(api, user):
     assert "titles" not in rows[0]
     assert "media" not in rows[0]
     assert "emails" not in rows[1]
+
+
+def test_an_inline_photo_gets_a_signed_url(api, user):
+    """The card links to the photo endpoint, which serves the image."""
+    contact(user, full_name="Ada", photo="data:image/png;base64,iVBORw0KGgo=")
+
+    rows = api.get(URL, {"q": "ada"}).json()["results"]
+
+    uri = rows[0]["media"]["m1"]["uri"]
+    assert uri.startswith(f"{settings.APP_URL}/external_api/v1.0/photos/")
+    photo = api.get(uri)
+    assert photo.status_code == 200
+    assert photo.content == b"\x89PNG\r\n\x1a\n"
+
+
+def test_the_search_leaves_the_photo_in_the_database(user):
+    """A search row reads the photo hash, not the image."""
+    contact(user, full_name="Ada", photo="data:image/png;base64,iVBORw0KGgo=")
+
+    personal, _organization = search_service.contact_books(user)
+
+    assert "photo" in personal.get().get_deferred_fields()
 
 
 def test_members_count_counts_visible_members(api, user):

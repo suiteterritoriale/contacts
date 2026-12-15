@@ -1,12 +1,13 @@
 """Contacts and groups as JSContact cards (core.services.jscontact)."""
 
+from django.conf import settings
 from django.test import override_settings
 
 import pytest
 
 from core import factories, models
 from core.enums import Scope
-from core.services import jscontact
+from core.services import jscontact, photos
 
 pytestmark = pytest.mark.django_db
 
@@ -156,9 +157,34 @@ def test_company_department_title_and_photo():
     }
 
 
-def test_empty_properties_and_inline_photos_are_left_out():
-    """A property with nothing to say is absent, and data: photos too."""
-    contact = _contact(full_name="Ada", photo="data:image/png;base64,iVBORw0KGgo=")
+def test_an_inline_photo_gets_a_signed_url():
+    """A photo stored in Contacts links to the photo endpoint."""
+    contact = _contact(photo="data:image/png;base64,iVBORw0KGgo=")
+
+    uri = jscontact.contact_card(contact)["media"]["m1"]["uri"]
+
+    prefix = f"{settings.APP_URL}/external_api/v1.0/photos/"
+    assert uri.startswith(prefix)
+    grant = photos.unsign(uri.removeprefix(prefix).removesuffix("/"))
+    assert (grant.contact_id, grant.photo_hash) == (str(contact.pk), contact.photo_hash)
+
+
+@override_settings(APP_URL="")
+def test_without_app_url_an_inline_photo_is_left_out():
+    """A photo stored in Contacts has no URL without APP_URL."""
+    inline = _contact(photo="data:image/png;base64,iVBORw0KGgo=")
+    linked = _contact(photo="https://cdn.example/ada.png")
+
+    assert "media" not in jscontact.contact_card(inline)
+    assert (
+        jscontact.contact_card(linked)["media"]["m1"]["uri"]
+        == "https://cdn.example/ada.png"
+    )
+
+
+def test_empty_properties_are_left_out():
+    """A property with nothing to say is absent."""
+    contact = _contact(full_name="Ada")
 
     card = jscontact.contact_card(contact)
 

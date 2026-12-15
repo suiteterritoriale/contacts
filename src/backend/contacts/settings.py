@@ -736,7 +736,17 @@ class Base(Configuration):
         environ_name="JSCONTACT_VENDOR_PREFIX",
         environ_prefix=None,
     )
-    # Endpoints of /external_api/ that are served.
+    # Public URL of the backend, such as "https://contacts.example.org". The
+    # external API cards give the photos stored in Contacts under it.
+    # Empty: the cards leave out these photos.
+    APP_URL = values.Value("", environ_name="APP_URL", environ_prefix=None)
+    # Seconds a photo URL of a card stays valid at most. It stays valid for
+    # at least three quarters of this time. The URL serves a photo
+    # stored inline, without authentication: the signature is the access
+    # control.
+    EXTERNAL_API_PHOTO_URL_MAX_AGE = values.PositiveIntegerValue(
+        3600, environ_name="EXTERNAL_API_PHOTO_URL_MAX_AGE", environ_prefix=None
+    )
     # Endpoints of /external_api/ that are served. For interactions,
     # "kinds" lists the kinds each app (token audience) may report, so
     # Drive can't report emails sent.
@@ -996,6 +1006,8 @@ class Test(Base):
     # Hermetic org resolution: tests assume the email-domain fallback,
     # whatever the developer's environment configures.
     OIDC_USERINFO_ORGANIZATION_CLAIM = ""
+    # CI does not read env.d. Without APP_URL, cards leave out inline photos.
+    APP_URL = "https://contacts.example.org"
 
     SESSION_CACHE_ALIAS = "default"
     CACHES = {

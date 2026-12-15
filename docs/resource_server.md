@@ -19,9 +19,10 @@ a person shows up if they exist as a contact.
                                    introspection (cached), then the search
 ```
 
-The browser never calls Contacts: the consumer's backend relays, with the
-access token stored in its session (`OIDC_STORE_ACCESS_TOKEN`). No CORS, no
-token in the frontend.
+The consumer's backend makes the authenticated calls, with the access token
+stored in its session (`OIDC_STORE_ACCESS_TOKEN`). No CORS, no token in the
+frontend. The browser only loads the photo URLs of the cards (see
+[Photos](#get-photostoken)).
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -29,6 +30,7 @@ token in the frontend.
 | `POST /external_api/v1.0/interactions/` | "the user just shared with, wrote to, invited... these": feeds the ranking |
 | `GET  /external_api/v1.0/groups/{id}/members/` | expand a group into people, for apps that invite one by one |
 | `POST /external_api/v1.0/contacts/` | "Add as contact": save an address in the user's contacts |
+| `GET  /external_api/v1.0/photos/{token}/` | a photo stored in Contacts, from the signed URL of a card |
 
 The OpenAPI schema is served at `/external_api/v1.0/swagger.json` (UI at
 `/external_api/v1.0/swagger/`) when `USE_SWAGGER` or `DEBUG` is on, as in
@@ -58,6 +60,8 @@ the web app's schema, so the frontend client doesn't list these endpoints.
 | `INTERACTION_HALF_LIFE_DAYS` | `30` | ranking decay, see below |
 | `CORRESPONDENTS_RANK_WEIGHT` | `0.5` | factor on the rank of a collected address in the search, see [Ranking](#ranking) |
 | `SEARCH_STATEMENT_TIMEOUT_MS` | `300` | time limit of each SQL statement of a search, in milliseconds |
+| `APP_URL` | `""` | public URL of the backend (`https://contacts.example.org`). The photo URLs of the cards start with it. Empty: the cards leave out the photos stored in Contacts |
+| `EXTERNAL_API_PHOTO_URL_MAX_AGE` | `3600` | maximum validity of the photo URLs of the cards, in seconds, see [Photos](#get-photostoken) |
 | `API_EXTERNAL_SEARCH_THROTTLE_RATE` | `300/minute` | per user |
 | `API_EXTERNAL_INTERACTIONS_THROTTLE_RATE` | `60/minute` | per user |
 | `API_EXTERNAL_INTERACTIONS_CHANNEL_THROTTLE_RATE` | `1200/minute` | per service channel |
@@ -172,7 +176,7 @@ with nothing to say are left out.
 | emails | `emails` by id (`e1`…): type `work` → `contexts.work`, `home` or `private` → `contexts.private`, `other` or none → neither, any other text → `label`; the first one has `pref: 1` |
 | company, department | `organizations.o1.name`, `.units[0].name` |
 | job title | `titles.t1` |
-| photo (https only; inline photos are left out) | `media.m1.uri` |
+| photo | `media.m1.uri`: the https URL, or a signed URL for a photo stored in Contacts (see [Photos](#get-photostoken)) |
 | address book: the user's own or the organization's | `numerique.gouv.fr:scope`: `personal` / `organization`; a collected address is `personal`; the private copy that a user keeps of an organization contact is `organization`, but its changes are private to the user |
 | synced from | `numerique.gouv.fr:source` (`""` when not synced) |
 | collected from the interactions (not in the address book) | `numerique.gouv.fr:isCollected`: `true`; contacts and groups do not have it |
@@ -401,6 +405,21 @@ Visible, non-trashed members as cards, alphabetical, paginated (`page`,
 
 Members without an email stay, as cards without `emails`, so the app can
 tell the user who can't be invited. `404` for a group the user can't see.
+
+### `GET /photos/{token}/`
+
+A photo stored in Contacts (an upload or a vCard import) has no URL of its
+own. The card gives a signed URL to this endpoint instead. Put this URL in
+`<img src>` as it is: it needs no `Authorization` header.
+
+- A URL stays valid for at least three quarters of
+  `EXTERNAL_API_PHOTO_URL_MAX_AGE` after you get the card (45 minutes with
+  the default). To show the photo for longer, get the card again. It can
+  give the same URL.
+- **`404`** when the URL has expired, or when the photo or the contact is
+  no longer available.
+- The URL starts with `APP_URL`. Without `APP_URL`, the cards do not give
+  these photos.
 
 ## Ranking
 
