@@ -694,8 +694,8 @@ class Contact(BaseModel):
         """Copy this personal contact into its organization's address book.
 
         Everything is copied but the notes and the labels, which stay
-        private. The owner's groups, star and Interaction rows move to the
-        shared contact (they are stored on canonical rows). This row then
+        private. The owner's groups, star, own card and Interaction rows move
+        to the shared contact (they are stored on canonical rows). This row then
         shows the shared one: it is deleted, or kept as the owner's overlay
         when it holds notes or labels. Returns the shared contact.
         """
@@ -723,6 +723,7 @@ class Contact(BaseModel):
         # would sit on an overlay, where search reads no rank. The shared
         # row is new, so no unique (user, contact) pair can clash.
         self.interactions.update(contact=shared)
+        User.objects.filter(me_card=self).update(me_card=shared)
 
         if not (self.notes or self.labels.exists()):
             self.delete()
@@ -743,7 +744,7 @@ class Contact(BaseModel):
 
         Each one takes the merged values it was showing, and what was
         stored on this canonical row for its owner: their personal groups'
-        memberships, their star and their Interaction row.
+        memberships, their star, their own card and their Interaction row.
         """
         memberships = list(
             self.memberships.filter(group__scope=Scope.PERSONAL).values_list(
@@ -772,6 +773,9 @@ class Contact(BaseModel):
             )
             if overlay.owner_id in starred:
                 overlay.favorited_by.add(overlay.owner_id)
+            User.objects.filter(pk=overlay.owner_id, me_card=self).update(
+                me_card=overlay
+            )
             # The overlay is now its owner's canonical row. It only holds an
             # Interaction of its own if one was written past record().
             if not overlay.interactions.exists():

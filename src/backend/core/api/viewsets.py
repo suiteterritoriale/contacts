@@ -489,9 +489,10 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
                 )
             user.me_card_id = canonical_id
             user.save(update_fields=["me_card"])
-        elif user.me_card_id == canonical_id:
-            user.me_card = None
-            user.save(update_fields=["me_card"])
+        else:
+            models.User.objects.filter(pk=user.pk, me_card_id=canonical_id).update(
+                me_card=None
+            )
         return response.Response(status=status.HTTP_204_NO_CONTENT)
 
     # Contact writes run in a transaction so that the post_save receivers
@@ -904,27 +905,37 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
             pass
         return response.Response(status=status.HTTP_204_NO_CONTENT)
 
-    @extend_schema(request=None, responses={204: None})
-    @action(detail=True, methods=["post"], url_path="add-me")
+    @extend_schema(methods=["GET"], responses=serializers.AddMeSerializer)
+    @extend_schema(methods=["POST"], request=None, responses={204: None})
+    @action(detail=True, methods=["get", "post"], url_path="add-me")
     def add_me(self, request, pk=None):  # pylint: disable=unused-argument
-        """Add the card of the acting user to the group.
+        """Show (GET) or add (POST) the card of the acting user in the group.
 
         The card is the one the user set as their own card. Without one, it
         is the card the user sees under their own email address, and it
-        becomes their own card. Without such a card, a personal card is
-        created from the account. A shared group takes only a card of the
+        becomes their own card. Without such a card, POST creates a personal
+        card from the account. A shared group takes only a card of the
         organization directory.
         """
         group = self.get_object()
-        self._check_writable(group)
         user = self.acting_user
+        if request.method == "GET":
+            card = address_book.candidate(user, directory_only=group.is_org_group)
+            serializer = serializers.AddMeSerializer(
+                {"contact": card}, context=self.get_serializer_context()
+            )
+            return response.Response(serializer.data)
+        self._check_writable(group)
         with user_transactions.serialize_for_user(user):
+            user.refresh_from_db(fields=["me_card"])
             if not user.email and user.me_card_id is None:
                 raise drf_exceptions.ValidationError(
                     {"detail": "Your account has no email address."}
                 )
             canonical = address_book.own_card(user, directory_only=group.is_org_group)
-            if canonical is None:
+            if canonical is None or (
+                group.is_org_group and not address_book.in_directory(user, canonical)
+            ):
                 raise drf_exceptions.ValidationError(
                     {"detail": "You have no card in the organization directory."}
                 )
@@ -936,9 +947,7 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
             except IntegrityError, DjangoValidationError:
                 # Added concurrently: the membership exists, which is the goal.
                 pass
-            if user.me_card_id is None:
-                user.me_card = canonical
-                user.save(update_fields=["me_card"])
+            address_book.adopt(user, canonical)
         return response.Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(request=serializers.GroupMemberSerializer, responses={204: None})

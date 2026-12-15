@@ -32,7 +32,11 @@ def find(
         return None
     personal = models.Contact.objects.personal_book(user)
     if directory_only:
-        personal = personal.filter(overlay_of__isnull=False)
+        personal = personal.filter(
+            overlay_of__organization_id=user.organization_id,
+            overlay_of__scope=Scope.ORGANIZATION.value,
+            overlay_of__owner__isnull=True,
+        )
     for book in (
         personal.select_related("overlay_of"),
         models.Contact.objects.organization_book(user),
@@ -68,23 +72,41 @@ def me(user: models.User) -> models.Contact | None:
     )
 
 
+def in_directory(user: models.User, contact: models.Contact) -> bool:
+    """Whether *contact* is a row of the organization directory of *user*."""
+    return (
+        contact.organization_id == user.organization_id
+        and contact.scope == Scope.ORGANIZATION.value
+        and contact.owner_id is None
+    )
+
+
+def candidate(
+    user: models.User, *, directory_only: bool = False
+) -> models.Contact | None:
+    """The card that stands for *user*, as the user sees it, or None.
+
+    The card the user set as their own card comes first. Then comes the
+    card the user knows under their email address (see ``find``). With
+    *directory_only*, only a card of the organization directory fits.
+    """
+    card = me(user)
+    if card is not None and (
+        not directory_only or in_directory(user, card.overlay_of or card)
+    ):
+        return card
+    return find(user, user.email, directory_only=directory_only)
+
+
 def own_card(
     user: models.User, *, directory_only: bool = False
 ) -> models.Contact | None:
     """The canonical row of the card that stands for *user*, or None.
 
-    The card the user set as their own card comes first. Then comes the
-    card the user knows under their email address (see ``find``). Without
-    one, a personal card is created from the account. With
-    *directory_only*, only a row of the organization directory fits, and
-    no card is created.
+    It is the row of ``candidate``. Without a candidate, a personal card is
+    created from the account. With *directory_only*, no card is created.
     """
-    card = me(user)
-    if card is not None:
-        canonical = card.overlay_of or card
-        if not directory_only or canonical.owner_id is None:
-            return canonical
-    card = find(user, user.email, directory_only=directory_only)
+    card = candidate(user, directory_only=directory_only)
     if card is not None:
         return card.overlay_of or card
     if directory_only or not user.email:
@@ -98,3 +120,17 @@ def own_card(
         created_by=user,
         updated_by=user,
     )
+
+
+def adopt(user: models.User, card: models.Contact) -> None:
+    """Make the canonical row *card* the own card of *user* if they have none.
+
+    A card in the trash counts as none. The change applies only if the
+    stored card did not change since *user* was read.
+    """
+    if me(user) is not None:
+        return
+    models.User.objects.filter(pk=user.pk, me_card_id=user.me_card_id).update(
+        me_card=card
+    )
+    user.me_card = card

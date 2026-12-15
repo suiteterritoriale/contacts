@@ -25,6 +25,7 @@ import {
 import {
   useGroupsAddContactCreate,
   useGroupsAddMeCreate,
+  useGroupsAddMeRetrieve,
   useGroupsContactsList,
   useGroupsCreate,
   useGroupsDestroy,
@@ -125,6 +126,12 @@ export const useGroupContacts = (groupId: string | undefined) => {
     query: { enabled: !!groupId },
   });
   return { ...query, contacts: query.data?.data ?? [] };
+};
+
+/** The card that "add me" adds to the group, or null when the user has none yet. */
+export const useAddMeCard = (groupId: string, enabled: boolean) => {
+  const query = useGroupsAddMeRetrieve(groupId, { query: { enabled } });
+  return { ...query, card: query.data?.data.contact ?? null };
 };
 
 /** Infinite list of the user's correspondents, by rank, that match *q*. */

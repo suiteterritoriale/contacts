@@ -4,6 +4,7 @@
  * OpenAPI spec version: 1.0.0 (v1.0)
  */
 
+export * from "./add_me";
 export * from "./channel_create_request";
 export * from "./channel_with_key";
 export * from "./channel";
