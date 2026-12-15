@@ -11,6 +11,7 @@ import { Button, DropdownMenu, Spinner } from "@gouvfr-lasuite/ui-components";
 import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
+  Book,
   Download,
   Filter,
   More,
@@ -269,6 +270,16 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
                       {rowLabels.map((label) => (
                         <LabelBadge key={label.id} label={label} />
                       ))}
+                      {(contact.is_org_contact || contact.overlay_of) && (
+                        <span
+                          className="contact-row__scope"
+                          role="img"
+                          title={t("contacts.list.directoryTag")}
+                          aria-label={t("contacts.list.directoryTag")}
+                        >
+                          <Book size={14} aria-hidden="true" />
+                        </span>
+                      )}
                     </Link>
                     {isTrash && (
                       <span className="contact-row__actions">
