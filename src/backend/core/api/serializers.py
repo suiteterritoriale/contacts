@@ -683,6 +683,15 @@ class GroupMemberSerializer(serializers.Serializer):  # pylint: disable=abstract
     contact_id = serializers.UUIDField()
 
 
+class AddMeSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """The card that the user adds to a group when they add themselves.
+
+    The contact is null when the user has no such card yet.
+    """
+
+    contact = ContactListSerializer(allow_null=True, read_only=True)
+
+
 class FileUploadSerializer(serializers.Serializer):  # pylint: disable=abstract-method
     """Multipart payload of import endpoints."""
 

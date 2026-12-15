@@ -97,6 +97,31 @@ def test_add_me_to_a_shared_group_skips_a_personal_card(client, user, admins):
     assert list(group.members.all()) == [directory]
 
 
+def test_add_me_to_a_shared_group_skips_an_overlay_of_a_personal_card(
+    client, user, admins
+):
+    """An overlay of a synced personal card is not a directory card."""
+    admins.add(user.sub)
+    group = factories.ContactGroupFactory(owner=None, organization=user.organization)
+    synced = factories.ContactFactory(
+        owner=user,
+        source="sync",
+        external_id="1",
+        emails=[{"type": "home", "value": "me@example.org"}],
+    )
+    models.Contact.objects.create(
+        owner=user, organization=user.organization, overlay_of=synced
+    )
+    directory = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        emails=[{"type": "work", "value": "me@example.org"}],
+    )
+
+    assert add_me(client, group).status_code == 204
+    assert list(group.members.all()) == [directory]
+
+
 def test_add_me_to_a_shared_group_without_a_directory_card(client, user, admins):
     admins.add(user.sub)
     group = factories.ContactGroupFactory(owner=None, organization=user.organization)
@@ -110,3 +135,36 @@ def test_add_me_refuses_a_read_only_group(client, user, admins):
     group = factories.ContactGroupFactory(owner=None, organization=user.organization)
 
     assert add_me(client, group).status_code == 403
+
+
+def test_add_me_shows_the_card(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    mine = factories.ContactFactory(
+        owner=user, emails=[{"type": "work", "value": "me@example.org"}]
+    )
+
+    response = client.get(f"{GROUPS_URL}{group.id}/add-me/")
+
+    assert response.status_code == 200
+    assert response.json()["contact"]["id"] == str(mine.id)
+
+
+def test_add_me_shows_no_card_without_one(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+
+    response = client.get(f"{GROUPS_URL}{group.id}/add-me/")
+
+    assert response.status_code == 200
+    assert response.json() == {"contact": None}
+    assert not models.Contact.objects.filter(owner=user).exists()
+
+
+def test_add_me_shows_only_a_directory_card_for_a_shared_group(client, user):
+    group = factories.ContactGroupFactory(owner=None, organization=user.organization)
+    factories.ContactFactory(
+        owner=user, emails=[{"type": "home", "value": "me@example.org"}]
+    )
+
+    response = client.get(f"{GROUPS_URL}{group.id}/add-me/")
+
+    assert response.json() == {"contact": None}

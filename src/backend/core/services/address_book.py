@@ -8,6 +8,7 @@ it overrides them with.
 """
 
 from core import models
+from core.enums import Scope
 from core.utils import fold
 
 # Number of candidates fetched per batch during an email lookup.
@@ -29,7 +30,11 @@ def find(
         return None
     personal = models.Contact.objects.personal_book(user)
     if directory_only:
-        personal = personal.filter(overlay_of__isnull=False)
+        personal = personal.filter(
+            overlay_of__organization_id=user.organization_id,
+            overlay_of__scope=Scope.ORGANIZATION.value,
+            overlay_of__owner__isnull=True,
+        )
     for book in (
         personal.select_related("overlay_of"),
         models.Contact.objects.organization_book(user),
@@ -47,3 +52,48 @@ def find(
             if address in contact.email_values:
                 return contact
     return None
+
+
+def in_directory(user: models.User, contact: models.Contact) -> bool:
+    """Whether *contact* is a row of the organization directory of *user*."""
+    return (
+        contact.organization_id == user.organization_id
+        and contact.scope == Scope.ORGANIZATION.value
+        and contact.owner_id is None
+    )
+
+
+def candidate(
+    user: models.User, *, directory_only: bool = False
+) -> models.Contact | None:
+    """The card that stands for *user*, as the user sees it, or None.
+
+    It is the card the user knows under their email address (see
+    ``find``). With *directory_only*, only a card of the organization
+    directory fits.
+    """
+    return find(user, user.email, directory_only=directory_only)
+
+
+def own_card(
+    user: models.User, *, directory_only: bool = False
+) -> models.Contact | None:
+    """The canonical row of the card that stands for *user*, or None.
+
+    It is the row of ``candidate``. Without a candidate, a personal card is
+    created from the account. With *directory_only*, no card is created.
+    """
+    card = candidate(user, directory_only=directory_only)
+    if card is not None:
+        return card.overlay_of or card
+    if directory_only or not user.email:
+        return None
+    return models.Contact.objects.create(
+        owner=user,
+        organization_id=user.organization_id,
+        scope=Scope.PERSONAL,
+        full_name=user.full_name or "",
+        emails=[{"type": "", "value": user.email}],
+        created_by=user,
+        updated_by=user,
+    )

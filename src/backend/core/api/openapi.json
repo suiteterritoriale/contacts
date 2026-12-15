@@ -1374,9 +1374,49 @@
             }
         },
         "/api/v1.0/groups/{id}/add-me/": {
+            "get": {
+                "operationId": "groups_add_me_retrieve",
+                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nThe card is the one the user sees under their own email address.\nWithout one, POST creates a personal card from the account. A shared\ngroup takes only a card of the organization directory.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AddMe"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
             "post": {
                 "operationId": "groups_add_me_create",
-                "description": "Add the card of the acting user to the group.\n\nThe card is the one the user sees under their own email address.\nWithout one, a personal card is created from the account. A shared\ngroup takes only a card of the organization directory.",
+                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nThe card is the one the user sees under their own email address.\nWithout one, POST creates a personal card from the account. A shared\ngroup takes only a card of the organization directory.",
                 "parameters": [
                     {
                         "in": "path",
@@ -2004,6 +2044,24 @@
     },
     "components": {
         "schemas": {
+            "AddMe": {
+                "type": "object",
+                "description": "The card that the user adds to a group when they add themselves.\n\nThe contact is null when the user has no such card yet.",
+                "properties": {
+                    "contact": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ContactList"
+                            }
+                        ],
+                        "readOnly": true,
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "contact"
+                ]
+            },
             "Channel": {
                 "type": "object",
                 "description": "Read serializer for Channel model.",
