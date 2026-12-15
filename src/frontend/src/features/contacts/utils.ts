@@ -32,6 +32,28 @@ export const canJoinGroup = (
   group: { is_org_group?: boolean },
 ) => !group.is_org_group || !!contact.is_org_contact || !!contact.overlay_of;
 
+/**
+ * The row that "add me" shows in a group, or null when it shows no row.
+ *
+ * The row shows the card that the server gives (*card*). Without a card,
+ * a personal group shows the account: "add me" then creates a card from
+ * it. A shared group takes only a directory card. A user who is a member
+ * already gets no row.
+ */
+export const addMeRow = (
+  card: { id: string; display_name: string; emails?: { value: string }[] } | null,
+  group: { is_org_group?: boolean },
+  account: { email?: string; full_name?: string } | null | undefined,
+  memberIds: Set<string>,
+): { display_name: string; emails: { value: string }[] } | null => {
+  if (card) {
+    if (memberIds.has(card.id)) return null;
+    return { display_name: card.display_name, emails: card.emails ?? [] };
+  }
+  if (group.is_org_group || !account?.email) return null;
+  return { display_name: account.full_name || account.email, emails: [{ value: account.email }] };
+};
+
 type NameParts = {
   honorific_prefix?: string;
   given_name?: string;

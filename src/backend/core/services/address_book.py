@@ -2,9 +2,11 @@
 
 The books are those of the search (``ContactQuerySet.personal_book`` and
 ``organization_book``): the cards the user sees, with their overlays in
-place of the rows they cover, and no trash. An address matches a card when
-the card shows it: an overlay shows the addresses it inherits, or the ones
-it overrides them with.
+place of the rows they cover. They have no row in the trash. But an
+overlay that is not in the trash can cover a row in the trash. The lookups
+of the own card skip such overlays too (see ``in_trash``). An address
+matches a card when the card shows it: an overlay shows the addresses it
+inherits, or the ones it overrides them with.
 """
 
 from django.db.models import Q
@@ -23,15 +25,15 @@ def find(
     address: str | None,
     *,
     directory_only: bool = False,
-    skip_trash: bool = False,
+    skip_trashed_parents: bool = False,
 ) -> models.Contact | None:
     """The card *user* knows under the email *address*, or None.
 
     A card of the user's own book comes before one of the organization's.
     In a book, the oldest card comes first, then the smallest id. With
     *directory_only*, the own book gives only the overlays of directory
-    cards. With *skip_trash*, an overlay of a card in the trash (see
-    ``in_trash``) does not match, and the search goes on.
+    cards. With *skip_trashed_parents*, an overlay of a card in the trash
+    does not match, and the search goes on.
     """
     address = models.normalize_email(address)
     if not address:
@@ -57,9 +59,9 @@ def find(
             "created_at", "pk"
         )
         for contact in candidates.iterator(chunk_size=CANDIDATE_BATCH_SIZE):
-            if address in contact.email_values and not (
-                skip_trash and in_trash(contact)
-            ):
+            if skip_trashed_parents and in_trash(contact):
+                continue
+            if address in contact.email_values:
                 return contact
     return None
 
@@ -93,7 +95,7 @@ def in_directory(user: models.User, contact: models.Contact) -> bool:
     )
 
 
-def candidate(
+def add_me_candidate(
     user: models.User, *, directory_only: bool = False
 ) -> models.Contact | None:
     """The card that stands for *user*, as the user sees it, or None.
@@ -108,18 +110,21 @@ def candidate(
         not directory_only or in_directory(user, card.overlay_of or card)
     ):
         return card
-    return find(user, user.email, directory_only=directory_only, skip_trash=True)
+    return find(
+        user, user.email, directory_only=directory_only, skip_trashed_parents=True
+    )
 
 
-def own_card(
+def resolve_or_create_own_card(
     user: models.User, *, directory_only: bool = False
 ) -> models.Contact | None:
     """The canonical row of the card that stands for *user*, or None.
 
-    It is the row of ``candidate``. Without a candidate, a personal card is
-    created from the account. With *directory_only*, no card is created.
+    It is the row of ``add_me_candidate``. Without a candidate, a personal
+    card is created from the account. No card is created with
+    *directory_only*, or when the account has no email address.
     """
-    card = candidate(user, directory_only=directory_only)
+    card = add_me_candidate(user, directory_only=directory_only)
     if card is not None:
         return card.overlay_of or card
     if directory_only or not user.email:
@@ -135,7 +140,7 @@ def own_card(
     )
 
 
-def adopt(user: models.User, card: models.Contact) -> None:
+def adopt_if_missing(user: models.User, card: models.Contact) -> None:
     """Make the canonical row *card* the own card of *user* if they have none.
 
     A card in the trash counts as none. The change applies only if the
