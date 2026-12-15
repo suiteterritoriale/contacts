@@ -486,7 +486,7 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
         )
         if contact is None:
             raise drf_exceptions.NotFound("Contact not found.")
-        if request.method == "POST" and contact.deleted_at is not None:
+        if request.method == "POST" and address_book.in_trash(contact):
             raise drf_exceptions.ValidationError(
                 "This contact is in the trash; restore it first."
             )

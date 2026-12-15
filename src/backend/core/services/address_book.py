@@ -137,6 +137,13 @@ def adopt(user: models.User, card: models.Contact) -> None:
     user.me_card = card
 
 
+def in_trash(contact: models.Contact) -> bool:
+    """Whether *contact*, or the row it overlays, is in the trash."""
+    return contact.deleted_at is not None or (
+        contact.overlay_of is not None and contact.overlay_of.deleted_at is not None
+    )
+
+
 def set_me_card(
     user: models.User, contact_id, *, unset: bool = False
 ) -> models.Contact | None:
@@ -144,12 +151,18 @@ def set_me_card(
 
     The contact is read under the user lock, so a share that runs at the
     same time cannot turn it into an overlay before it is stored. The card
-    is stored as the canonical row. A card in the trash is not set. With
-    *unset*, the own card is unset only when it is this contact. Returns
-    the contact as read, or None when the user does not see it.
+    is stored as the canonical row. A card in the trash (see ``in_trash``)
+    is not set. With *unset*, the own card is unset only when it is this
+    contact. Returns the contact as read, or None when the user does not
+    see it.
     """
     with user_transactions.serialize_for_user(user):
-        contact = models.Contact.objects.visible_to(user).filter(pk=contact_id).first()
+        contact = (
+            models.Contact.objects.visible_to(user)
+            .select_related("overlay_of")
+            .filter(pk=contact_id)
+            .first()
+        )
         if contact is None:
             return None
         canonical_id = contact.overlay_of_id or contact.pk
@@ -158,7 +171,7 @@ def set_me_card(
                 me_card=None
             )
             user.refresh_from_db(fields=["me_card"])
-        elif contact.deleted_at is None:
+        elif not in_trash(contact):
             user.me_card_id = canonical_id
             user.save(update_fields=["me_card"])
     return contact
