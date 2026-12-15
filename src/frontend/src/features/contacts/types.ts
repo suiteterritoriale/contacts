@@ -15,12 +15,15 @@ export type {
   TypedValue,
 } from "@/features/api/gen/models";
 
+import type { ContactsListScope } from "@/features/api/gen/models";
+
 /** Server-side filters of the contact list. */
 export interface ContactFilters {
   q?: string;
   label?: string;
   group?: string;
   favorites?: boolean;
+  scope?: ContactsListScope;
   trash?: boolean;
   sortDesc?: boolean;
 }

@@ -20,6 +20,7 @@ export * from "./contact_request";
 export * from "./contact";
 export * from "./contacts_destroy_params";
 export * from "./contacts_list_params";
+export * from "./contacts_list_scope";
 export * from "./contacts_list_sort";
 export * from "./correspondent";
 export * from "./correspondents_list_params";

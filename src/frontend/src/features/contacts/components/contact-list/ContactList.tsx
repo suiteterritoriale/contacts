@@ -42,7 +42,8 @@ const ListToolbar = ({ search }: { search: ContactsSearch }) => {
   const [filterOpen, setFilterOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const sortDesc = search.sort === "desc";
-  const isFiltered = !!(search.label || search.favorites);
+  const isFiltered = !!(search.label || search.favorites || search.scope);
+  const noFilter = { label: undefined, favorites: undefined, scope: undefined };
 
   const setSearch = (patch: Partial<ContactsSearch>) =>
     void navigate({
@@ -60,19 +61,30 @@ const ListToolbar = ({ search }: { search: ContactsSearch }) => {
           {
             label: t("contacts.list.filterAll"),
             isChecked: !isFiltered,
-            callback: () => setSearch({ label: undefined, favorites: undefined }),
+            callback: () => setSearch(noFilter),
           },
           {
             label: t("contacts.nav.favorites"),
             isChecked: !!search.favorites,
-            callback: () => setSearch({ label: undefined, favorites: "1" }),
-            showSeparator: labels.length > 0,
+            callback: () => setSearch({ ...noFilter, favorites: "1" }),
+            showSeparator: true,
           },
-          ...labels.map((label) => ({
+          ...labels.map((label, index) => ({
             label: label.name,
             isChecked: search.label === label.id,
-            callback: () => setSearch({ label: label.id, favorites: undefined }),
+            callback: () => setSearch({ ...noFilter, label: label.id }),
+            showSeparator: index === labels.length - 1,
           })),
+          {
+            label: t("contacts.list.scopePersonal"),
+            isChecked: search.scope === "personal",
+            callback: () => setSearch({ ...noFilter, scope: "personal" }),
+          },
+          {
+            label: t("contacts.list.scopeOrganization"),
+            isChecked: search.scope === "organization",
+            callback: () => setSearch({ ...noFilter, scope: "organization" }),
+          },
         ]}
       >
         <Button
@@ -178,7 +190,13 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
         ? t("contacts.nav.favorites")
         : search.label
           ? (labelsById.get(search.label)?.name ?? t("contacts.list.title"))
-          : t("contacts.list.title");
+          : search.scope
+            ? t(
+                search.scope === "organization"
+                  ? "contacts.list.scopeOrganization"
+                  : "contacts.list.scopePersonal",
+              )
+            : t("contacts.list.title");
 
   // The server sorts, so letter buckets follow the order across pages.
   const sections = useMemo(() => {
@@ -199,7 +217,7 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
     ? t("contacts.trash.empty")
     : search.q
       ? t("contacts.list.noResults")
-      : search.label || search.favorites
+      : search.label || search.favorites || search.scope
         ? t("contacts.list.noMatch")
         : t("contacts.list.empty");
 
@@ -274,8 +292,8 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
                         <span
                           className="contact-row__scope"
                           role="img"
-                          title={t("contacts.list.directoryTag")}
-                          aria-label={t("contacts.list.directoryTag")}
+                          title={t("contacts.list.fromDirectory")}
+                          aria-label={t("contacts.list.fromDirectory")}
                         >
                           <Book size={14} aria-hidden="true" />
                         </span>

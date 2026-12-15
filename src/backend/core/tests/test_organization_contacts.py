@@ -360,3 +360,27 @@ def test_the_import_endpoint_imports_into_the_organization(admin):
     assert response.status_code == 202, response.content
     # Test settings use the eager broker: the import already ran.
     assert models.Contact.objects.get().scope == Scope.ORGANIZATION
+
+
+# --- address book filter ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("scope", "names"),
+    [
+        ("personal", {"Mine"}),
+        ("organization", {"Accueil", "Mon service"}),
+        ("other", {"Mine", "Accueil", "Mon service"}),
+    ],
+)
+def test_the_list_filters_by_address_book(colleague, scope, names):
+    factories.ContactFactory(owner=colleague, full_name="Mine")
+    org_contact(colleague.organization, full_name="Accueil")
+    service = org_contact(colleague.organization, full_name="Service")
+    _overlay(
+        colleague, service, full_name="Mon service", overridden_fields=["full_name"]
+    )
+
+    response = client_for(colleague).get(CONTACTS_URL, {"scope": scope})
+
+    assert {c["full_name"] for c in response.json()["results"]} == names

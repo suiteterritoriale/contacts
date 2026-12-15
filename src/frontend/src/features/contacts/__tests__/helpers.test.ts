@@ -75,26 +75,37 @@ describe("name helpers", () => {
 describe("parseContactsSearch", () => {
   it("keeps known non-empty values only", () => {
     expect(
-      parseContactsSearch({ q: "jean", label: "l1", favorites: "1", sort: "desc", other: "x" }),
-    ).toEqual({ q: "jean", label: "l1", favorites: "1", sort: "desc" });
+      parseContactsSearch({
+        q: "jean",
+        label: "l1",
+        favorites: "1",
+        sort: "desc",
+        scope: "organization",
+        other: "x",
+      }),
+    ).toEqual({ q: "jean", label: "l1", favorites: "1", sort: "desc", scope: "organization" });
   });
 
   it("drops empty or unexpected values", () => {
-    expect(parseContactsSearch({ q: "", favorites: "true", sort: "asc", label: 3 })).toEqual({
+    expect(
+      parseContactsSearch({ q: "", favorites: "true", sort: "asc", label: 3, scope: "all" }),
+    ).toEqual({
       q: undefined,
       label: undefined,
       favorites: undefined,
       sort: undefined,
+      scope: undefined,
     });
   });
 });
 
 describe("filtersFromSearch", () => {
   it("maps URL flags to API filters", () => {
-    expect(filtersFromSearch({ q: "a", favorites: "1", sort: "desc" })).toEqual({
+    expect(filtersFromSearch({ q: "a", favorites: "1", sort: "desc", scope: "personal" })).toEqual({
       q: "a",
       label: undefined,
       favorites: true,
+      scope: "personal",
       sortDesc: true,
     });
     expect(filtersFromSearch({})).toEqual({

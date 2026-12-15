@@ -281,6 +281,15 @@ class ActingUserMixin:
             OpenApiParameter("favorites", bool, description="Only favorites."),
             OpenApiParameter("group", str, description="Filter by group id."),
             OpenApiParameter("label", str, description="Filter by label id."),
+            OpenApiParameter(
+                "scope",
+                str,
+                enum=["personal", "organization"],
+                description=(
+                    "Only one address book. A local copy of an organization "
+                    "contact goes with the organization."
+                ),
+            ),
             OpenApiParameter("trash", bool, description="List the corbeille instead."),
             OpenApiParameter(
                 "sort",
@@ -377,6 +386,12 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
                 "Label not found.",
             )
             queryset = queryset.filter(labels=label)
+        # A local copy stands for the organization contact it hides.
+        from_organization = Q(scope=Scope.ORGANIZATION) | Q(overlay_of__isnull=False)
+        if params.get("scope") == Scope.ORGANIZATION:
+            queryset = queryset.filter(from_organization)
+        elif params.get("scope") == Scope.PERSONAL:
+            queryset = queryset.exclude(from_organization)
 
         # Sorting server-side: the client cannot reverse the list itself
         # without holding every page, which is not an option on a real

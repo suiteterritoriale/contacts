@@ -89,6 +89,7 @@ const listParams = (filters: ContactFilters): ContactsListParams => {
   if (filters.label) params.label = filters.label;
   if (filters.group) params.group = filters.group;
   if (filters.favorites) params.favorites = true;
+  if (filters.scope) params.scope = filters.scope;
   if (filters.trash) params.trash = true;
   if (filters.sortDesc) params.sort = "desc";
   return params;

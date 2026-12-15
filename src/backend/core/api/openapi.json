@@ -331,6 +331,18 @@
                     },
                     {
                         "in": "query",
+                        "name": "scope",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "organization",
+                                "personal"
+                            ]
+                        },
+                        "description": "Only one address book. A local copy of an organization contact goes with the organization."
+                    },
+                    {
+                        "in": "query",
                         "name": "sort",
                         "schema": {
                             "type": "string",
