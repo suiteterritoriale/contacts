@@ -44,7 +44,7 @@ recently the user picked them.
 | Model                     | Purpose |
 | ------------------------- | ------- |
 | `Organization`            | Tenant; `external_id` from a configurable OIDC claim (`siret`) or the email domain, see [organizations.md](organizations.md). |
-| `User`                    | OIDC-provisioned account, belongs to one organization. |
+| `User`                    | OIDC-provisioned account, belongs to one organization. `me_card` is its own card (see [Key flows](#key-flows)). |
 | `Contact`                 | vCard-ish card. `scope` says whose it is: `personal` (its `owner`'s) or `organization` (the organization's curated address book, no `owner`; a database constraint ties the two). Who sees a row is `Contact.objects.visible_to(user)`, who writes it `Contact.is_writable`: its owner, or for an organization row the organization's administrators (`is_admin`); a row from a `source` is read-only. `created_by` / `updated_by` record who wrote it. `overlay_of` + `overridden_fields` hold a user's local **overlay** merged on top of a contact they cannot edit (created via `POST /contacts/{id}/fork/`); deleting that contact for good detaches the overlays into personal contacts. Multi-valued props (emails, phones, ...) are JSONB `{type, value}` lists; unmodeled vCard props survive in `vcard_extra`. Names follow vCard: `full_name` is `FN` (the only name required, filled from the parts when blank), the `N` parts and `nickname` are optional; the list is sorted by family name, or by full name when there is none. |
 | `ContactLabel`            | Per-user colored labels (libellés); a predefined set is seeded when the user is created. |
 | `ContactGroup` (+membership) | Named sets of contacts, scoped like contacts. A personal group is its owner's; an organization group is visible to the whole organization and edited by its administrators (`is_admin`, see [entitlements.md](entitlements.md)), and only holds contacts the whole organization sees; one from a `source` is read-only. Groups are never overlaid. |
@@ -92,6 +92,17 @@ The REST paths on this page are relative to `/api/v1.0/`.
   be overlaid: `POST /contacts/{id}/fork/` creates a personal overlay
   storing only the fields the user changed, so untouched fields keep
   tracking the original.
+- **Own card ("This is me")**: `PUT /users/me/card/` with a `contact_id`
+  sets the card that stands for the user. `GET` gives it, `DELETE` clears
+  it. The card can be any contact that the user sees: a personal contact,
+  or a contact of the organization. Contacts does not check that the card
+  is really the user. The choice applies to this user only: other users
+  do not see it, and it gives no new rights. The web app shows it with
+  `is_me` and "(you)". For an overlay, the server stores the row that the
+  overlay covers. A card in the trash, or an overlay of a card in the
+  trash, counts as no card. "Add me" in a group uses the own card first.
+  When the user has no own card, "add me" makes the card it adds the own
+  card.
 - **Trash (corbeille)**: `DELETE /contacts/{id}/` sets `deleted_at`,
   `GET /contacts/?trash=true` lists the user's trashed rows (plus the
   organization's, for an administrator), `POST /contacts/{id}/restore/`
