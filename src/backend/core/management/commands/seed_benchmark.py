@@ -84,7 +84,7 @@ class Command(BaseCommand):
         super().__init__(*args, **kwargs)
         self.started = time.monotonic()
         self.rng = random.Random(42)  # noqa: S311  # fake data, reseeded in handle
-        self.structure_every = 0
+        self.org_share = 0.0
 
     def add_arguments(self, parser):
         parser.add_argument("--contacts", type=int, default=1_000_000)
@@ -115,8 +115,7 @@ class Command(BaseCommand):
             raise CommandError("--org-contacts can't exceed --contacts.")
         if not 0 <= options["org_share"] <= 1:
             raise CommandError("--org-share must be between 0 and 1.")
-        share = options["org_share"]
-        self.structure_every = round(1 / share) if share else 0
+        self.org_share = options["org_share"]
         self.rng = random.Random(options["seed"])  # noqa: S311  # fake data
         self._seed(options)
 
@@ -215,8 +214,11 @@ class Command(BaseCommand):
                     phones=[{"type": "cell", "value": phone}] if index % 3 == 0 else [],
                     sort_key=f"{family} {given}",
                 )
-                if self.structure_every and index % self.structure_every == 0:
-                    full_name, email = _structure(index // self.structure_every, index)
+                # Index n is a structure when (n + 1) * share reaches a new integer.
+                # Thus the structures spread evenly, at the exact share.
+                structure = int(index * self.org_share)
+                if int((index + 1) * self.org_share) > structure:
+                    full_name, email = _structure(structure, index)
                     row.kind = ContactKind.ORG
                     row.full_name, row.sort_key = full_name, full_name.lower()
                     row.given_name = row.family_name = given = family = ""
