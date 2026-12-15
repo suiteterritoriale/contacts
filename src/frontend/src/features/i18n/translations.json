@@ -313,7 +313,10 @@
           "add": "Add to contacts",
           "addNamed": "Add {{name}} to contacts",
           "delete": "Delete",
-          "deleteNamed": "Delete {{name}}"
+          "deleteNamed": "Delete {{name}}",
+          "deleted": "Deleted {{name}}",
+          "undo": "Undo",
+          "deleteFailed": "{{name}} could not be deleted."
         },
         "import": {
           "title": "Import contacts",
@@ -800,7 +803,10 @@
           "add": "Ajouter aux contacts",
           "addNamed": "Ajouter {{name}} aux contacts",
           "delete": "Supprimer",
-          "deleteNamed": "Supprimer {{name}}"
+          "deleteNamed": "Supprimer {{name}}",
+          "deleted": "Supprimé : {{name}}",
+          "undo": "Annuler",
+          "deleteFailed": "Impossible de supprimer {{name}}."
         },
         "import": {
           "title": "Importer des contacts",
@@ -1287,7 +1293,10 @@
           "add": "Toevoegen aan contacten",
           "addNamed": "{{name}} toevoegen aan contacten",
           "delete": "Verwijderen",
-          "deleteNamed": "{{name}} verwijderen"
+          "deleteNamed": "{{name}} verwijderen",
+          "deleted": "{{name}} verwijderd",
+          "undo": "Ongedaan maken",
+          "deleteFailed": "{{name}} kon niet worden verwijderd."
         },
         "import": {
           "title": "Contacten importeren",
