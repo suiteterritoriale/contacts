@@ -96,10 +96,7 @@ def card_kind(contact_kind):
 
 
 def contact_card(contact):
-    """*contact* as a JSContact card (merged, for an overlay).
-
-    ``card_kind`` gives the kind of the card.
-    """
+    """*contact* as a JSContact card (merged, for an overlay)."""
     value = contact.merged_value
     card = _card(contact.pk, card_kind(value("kind")))
 

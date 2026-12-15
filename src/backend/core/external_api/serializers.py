@@ -101,7 +101,7 @@ class _CardSerializer(serializers.Serializer):
             "@type": serializers.ChoiceField(choices=["Card"]),
             "version": serializers.ChoiceField(choices=[jscontact.VERSION]),
             "uid": serializers.CharField(help_text='"urn:uuid:" and the row id.'),
-            "kind": serializers.ChoiceField(choices=list(self.card_kinds)),
+            "kind": serializers.ChoiceField(choices=self.card_kinds),
             "name": NameSerializer(),
             **self.card_fields(),
         }
@@ -239,7 +239,8 @@ class SearchQuerySerializer(serializers.Serializer):
         required=False,
         default=",".join(jscontact.KINDS),
         help_text="Comma-separated card kinds to return. "
-        '"individual": persons. "org": structures. "group": groups.',
+        '"individual": persons, with the addresses collected from the '
+        'user\'s interactions. "org": structures. "group": groups.',
     )
     limit = serializers.IntegerField(
         required=False, default=10, min_value=1, max_value=50
@@ -248,8 +249,7 @@ class SearchQuerySerializer(serializers.Serializer):
     def validate_kind(self, value):
         """A non-empty subset of the card kinds."""
         kinds = [kind.strip() for kind in value.split(",") if kind.strip()]
-        unknown = sorted(set(kinds) - set(jscontact.KINDS))
-        if unknown or not kinds:
+        if not kinds or not set(kinds).issubset(jscontact.KINDS):
             raise serializers.ValidationError(
                 f"Use a comma-separated list of: {', '.join(jscontact.KINDS)}."
             )

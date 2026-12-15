@@ -36,7 +36,7 @@ QUERIES = {
     "group word": "service",
 }
 # Queries on one card kind: (text, kinds). Few contacts are structures, and
-# no structure name holds a given name such as "jean".
+# no structure name contains "jean".
 KIND_QUERIES = {
     "org: empty": ("", (jscontact.ORG,)),
     "org: 1 letter": ("m", (jscontact.ORG,)),

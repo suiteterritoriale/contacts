@@ -36,11 +36,12 @@ the contacts in every queue but the favorites, matched on their name and
 address.
 
 The ``kinds`` of a search are card kinds (``core.services.jscontact``):
-``individual``, ``org`` and ``group``. Every query filters on them, so a
-queue holds only rows of these kinds.
+``individual``, ``org`` and ``group``. Each queue keeps only the rows of
+these kinds before it applies the limit.
 """
 
 from dataclasses import dataclass
+from functools import cached_property
 
 from django.conf import settings
 from django.db.models import Count, F, OuterRef, Q, Subquery, Value
@@ -57,15 +58,6 @@ CONTACT = "contact"
 GROUP = jscontact.GROUP
 CORRESPONDENT = "correspondent"
 KINDS = jscontact.KINDS
-# The contact kinds behind each card kind.
-CONTACT_KINDS = {
-    card: tuple(
-        value
-        for value in models.ContactKind.values
-        if jscontact.card_kind(value) == card
-    )
-    for card in (jscontact.INDIVIDUAL, jscontact.ORG)
-}
 
 # Interactions considered for ranking, most recent first. A pick older
 # than a year weighs under 1/4000 of a fresh one with the default half-life.
@@ -182,8 +174,9 @@ def contact_books(user, kinds=None):
     on its own: an OR of both books can't be read in order from one index.
     The books show the cards the user sees (``ContactQuerySet.effective``).
     Contacts without any email are left out (consumers invite by email).
-    *kinds* keeps only the contacts of these kinds, as the user sees them.
-    None keeps all.
+    *kinds* are stored contact kinds (``ContactKind`` values, "" included),
+    not card kinds. The books keep only the contacts of these kinds, as the
+    user sees them. None keeps all the contacts and adds no filter.
     """
     personal = (
         models.Contact.objects.personal_book(user)
@@ -252,18 +245,14 @@ class _Search:
         self.taken = {CONTACT: set(), GROUP: set(), CORRESPONDENT: set()}
         self.own_email = models.normalize_email(user.email)
 
-    @property
+    @cached_property
     def contact_kinds(self):
-        """The contact kinds to find. None finds all of them."""
-        values = [value for kind in self.kinds for value in CONTACT_KINDS.get(kind, ())]
-        if set(values) >= set(models.ContactKind.values):
-            return None
-        return values
-
-    @property
-    def finds_contacts(self):
-        """Whether the search finds contacts."""
-        return self.contact_kinds != []
+        """The stored contact kinds behind the card kinds of the search."""
+        return tuple(
+            value
+            for value in models.ContactKind.values
+            if jscontact.card_kind(value) in self.kinds
+        )
 
     @property
     def finds_correspondents(self):
@@ -271,7 +260,13 @@ class _Search:
         return jscontact.INDIVIDUAL in self.kinds
 
     def books(self):
-        """The contact books, with only the contacts of the kinds to find."""
+        """The contact books, with only the contacts of the kinds to find.
+
+        When the search finds all the contact kinds, the books get no kind
+        filter.
+        """
+        if len(self.contact_kinds) == len(models.ContactKind.values):
+            return contact_books(self.user)
         return contact_books(self.user, self.contact_kinds)
 
     @property
@@ -316,14 +311,16 @@ class _Search:
         """
         size = self.missing + SELF_MARGIN
         rows = []
-        if self.finds_contacts:
+        if self.contact_kinds:
             for book in self.books():
                 matches = self._untaken(book.filter(condition_for(CONTACT)), CONTACT)
                 rows += [
                     (CONTACT, row) for row in matches.order_by("sort_key", "pk")[:size]
                 ]
-        condition = condition_for(CORRESPONDENT)
-        if self.finds_correspondents and condition is not None:
+        if (
+            self.finds_correspondents
+            and (condition := condition_for(CORRESPONDENT)) is not None
+        ):
             matches = self._untaken(
                 correspondent_book(self.user).filter(condition), CORRESPONDENT
             )
@@ -382,7 +379,7 @@ class _Search:
             ]
 
         rows = []
-        if self.finds_contacts:
+        if self.contact_kinds:
             personal, organization = self.books()
             rows += ranked_rows(
                 personal,
@@ -422,7 +419,7 @@ class _Search:
                     user_id=user.pk
                 ).values_list("contact_id", flat=True)
             )
-            if self.finds_contacts
+            if self.contact_kinds
             else [],
             GROUP: list(
                 models.ContactGroup.favorited_by.through.objects.filter(

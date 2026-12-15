@@ -446,11 +446,12 @@ How the search holds it:
   order above lets the search run as a few queries, each limited to the rows
   still missing, and stop as soon as the response is full. Personal and
   organization books are queried apart, so each walks the
-  `(organization, owner, sort_key)` index in order. Structures are few: a
-  partial copy of this index holds only them, so a search with `kind=org`
-  reads only the structures of the organization. A second partial index
-  holds the organization and the trigrams of the structures only (it needs
-  the `btree_gin` extension), so a match on the text also reads only them.
+  `(organization, owner, sort_key)` index in order. Structures are rare. A
+  partial copy of this index holds only them, so PostgreSQL can read the
+  structures in order without a scan of all the contacts. A second partial
+  index holds the trigrams of the structures, by organization (it needs the
+  `btree_gin` extension). With it, a text search with `kind=org` does not
+  read the trigrams of all the contacts.
 - **Rank computed in SQL**, only for the user's 1000 most recent picks of
   each kind (contacts, groups), and only the rows the response needs are
   loaded, with only the columns it shows.
