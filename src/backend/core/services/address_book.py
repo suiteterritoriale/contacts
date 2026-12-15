@@ -19,14 +19,19 @@ CANDIDATE_BATCH_SIZE = 20
 
 
 def find(
-    user: models.User, address: str | None, *, directory_only: bool = False
+    user: models.User,
+    address: str | None,
+    *,
+    directory_only: bool = False,
+    skip_trash: bool = False,
 ) -> models.Contact | None:
     """The card *user* knows under the email *address*, or None.
 
     A card of the user's own book comes before one of the organization's.
     In a book, the oldest card comes first, then the smallest id. With
     *directory_only*, the own book gives only the overlays of directory
-    cards.
+    cards. With *skip_trash*, an overlay of a card in the trash (see
+    ``in_trash``) does not match, and the search goes on.
     """
     address = models.normalize_email(address)
     if not address:
@@ -40,7 +45,7 @@ def find(
         )
     for book in (
         personal.select_related("overlay_of"),
-        models.Contact.objects.organization_book(user),
+        models.Contact.objects.organization_book(user).select_related("overlay_of"),
     ):
         # Every address the card shows is a word of its search_text (an
         # overlay's includes what it inherits), so the trigram index finds
@@ -52,7 +57,9 @@ def find(
             "created_at", "pk"
         )
         for contact in candidates.iterator(chunk_size=CANDIDATE_BATCH_SIZE):
-            if address in contact.email_values:
+            if address in contact.email_values and not (
+                skip_trash and in_trash(contact)
+            ):
                 return contact
     return None
 
@@ -101,10 +108,7 @@ def candidate(
         not directory_only or in_directory(user, card.overlay_of or card)
     ):
         return card
-    card = find(user, user.email, directory_only=directory_only)
-    if card is None or in_trash(card):
-        return None
-    return card
+    return find(user, user.email, directory_only=directory_only, skip_trash=True)
 
 
 def own_card(

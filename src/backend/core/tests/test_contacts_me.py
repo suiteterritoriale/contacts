@@ -170,3 +170,16 @@ def test_an_own_card_whose_parent_is_in_the_trash_counts_as_none(user):
     directory.save()
 
     assert address_book.me(user) is None
+
+
+def test_an_overlay_whose_parent_is_in_the_trash_is_not_me(client, user):
+    directory = factories.ContactFactory(owner=None, organization=user.organization)
+    overlay = models.Contact.objects.create(
+        owner=user, organization=user.organization, overlay_of=directory
+    )
+    user.me_card = directory
+    user.save()
+    directory.deleted_at = timezone.now()
+    directory.save()
+
+    assert client.get(f"{CONTACTS_URL}{overlay.id}/").json()["is_me"] is False
