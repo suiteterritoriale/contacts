@@ -94,7 +94,7 @@ FOLD_AT = 75  # octets, RFC 2426 section 2.6
 # The version of the vCard text of the contact and group cards. Increase it
 # when the text of an unchanged card changes. Then the CardDAV ETags and
 # sync tokens change, and the clients download all the cards again.
-CARD_FORMAT_VERSION = 2
+CARD_FORMAT_VERSION = 1
 
 
 def card_format():
