@@ -225,7 +225,7 @@ const useCardMenu = (contact: Contact): DropdownMenuItem[] => {
       label: contact.is_me ? t("contacts.me.unset") : t("contacts.me.set"),
       icon: <User />,
       callback: () =>
-        contact.is_me ? unsetMe.mutate({ id: contact.id }) : setMe.mutate({ id: contact.id }),
+        contact.is_me ? unsetMe.mutate() : setMe.mutate({ data: { contact_id: contact.id } }),
     },
     contact.is_writable
       ? {

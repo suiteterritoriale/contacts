@@ -710,6 +710,12 @@ class AddMeSerializer(serializers.Serializer):  # pylint: disable=abstract-metho
     contact = ContactListSerializer(allow_null=True, read_only=True)
 
 
+class MeCardSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """Payload that sets the own card of the user."""
+
+    contact_id = serializers.UUIDField()
+
+
 class FileUploadSerializer(serializers.Serializer):  # pylint: disable=abstract-method
     """Multipart payload of import endpoints."""
 
