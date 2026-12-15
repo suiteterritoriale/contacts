@@ -126,7 +126,10 @@ def test_add_me_to_a_shared_group_without_a_directory_card(client, user, admins)
     admins.add(user.sub)
     group = factories.ContactGroupFactory(owner=None, organization=user.organization)
 
-    assert add_me(client, group).status_code == 400
+    response = add_me(client, group)
+
+    assert response.status_code == 400
+    assert response.json()["errors"][0]["code"] == "missing_directory_card"
     assert not group.members.exists()
     assert not models.Contact.objects.filter(owner=user).exists()
 
@@ -194,3 +197,15 @@ def test_add_me_shows_only_the_labels_of_the_user(client, user):
 
     assert response.json()["contact"]["id"] == str(directory.id)
     assert str(label.id) not in str(response.json())
+
+
+def test_add_me_without_an_account_email(client, user):
+    user.email = ""
+    user.save()
+    group = factories.ContactGroupFactory(owner=user)
+
+    response = add_me(client, group)
+
+    assert response.status_code == 400
+    assert response.json()["errors"][0]["code"] == "missing_account_email"
+    assert not group.members.exists()
