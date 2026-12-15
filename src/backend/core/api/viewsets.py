@@ -31,7 +31,7 @@ from core import models
 from core.authentication.channel import resolve_acting_user
 from core.authentication.silent_login import get_silent_login_blockers
 from core.entitlements import user_is_admin
-from core.enums import ChannelScope, Scope
+from core.enums import AddMeErrorCode, ChannelScope, Scope
 from core.phones import phone_query_digits
 from core.services import address_book, user_transactions
 from core.services.import_validation import validate_import_file
@@ -945,7 +945,8 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
             user.refresh_from_db(fields=["me_card"])
             if not user.email and user.me_card_id is None:
                 raise drf_exceptions.ValidationError(
-                    {"detail": "Your account has no email address."}
+                    "Your account has no email address.",
+                    code=AddMeErrorCode.MISSING_ACCOUNT_EMAIL,
                 )
             canonical = address_book.resolve_or_create_own_card(
                 user, directory_only=group.is_org_group
@@ -954,7 +955,8 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
                 group.is_org_group and not address_book.in_directory(user, canonical)
             ):
                 raise drf_exceptions.ValidationError(
-                    {"detail": "You have no card in the organization directory."}
+                    "You have no card in the organization directory.",
+                    code=AddMeErrorCode.MISSING_DIRECTORY_CARD,
                 )
             self._ensure_membership(group, canonical)
             address_book.adopt_if_missing(user, canonical)

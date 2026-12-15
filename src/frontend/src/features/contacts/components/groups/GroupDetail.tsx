@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
 import { Button, DropdownMenu, Spinner } from "@gouvfr-lasuite/ui-components";
@@ -32,6 +33,7 @@ import {
 } from "../../hooks/useContactsQueries";
 import { useAuth } from "@/features/auth/Auth";
 import { addErrorToast } from "@/features/ui/components/toaster/Toaster";
+import { APIError } from "@/features/api/APIError";
 import { useContactsModals } from "../../modals";
 import type { ContactGroup, ContactListItem } from "../../types";
 import { addMeRow, canJoinGroup, contactMatches } from "../../utils";
@@ -71,6 +73,18 @@ const MemberRole = ({ group, member }: { group: ContactGroup; member: ContactLis
       </button>
     </DropdownMenu>
   );
+};
+
+/** The error codes of "add me" that have their own message. */
+const ADD_ME_ERROR_CODES = ["missing_account_email", "missing_directory_card"];
+
+/** The message for a failed "add me", in the language of the user. */
+const addMeErrorMessage = (error: unknown, t: TFunction): string => {
+  const code: unknown = error instanceof APIError ? error.data?.errors?.[0]?.code : undefined;
+  if (typeof code === "string" && ADD_ME_ERROR_CODES.includes(code)) {
+    return t(`contacts.groups.addMeErrors.${code}`);
+  }
+  return t("contacts.groups.addMeFailed");
 };
 
 const GroupCard = ({ group }: { group: ContactGroup }) => {
@@ -264,7 +278,7 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
                 onClick={() => {
                   addMe.mutate(
                     { id: group.id },
-                    { onError: () => addErrorToast(t("contacts.groups.addMeFailed")) },
+                    { onError: (error) => addErrorToast(addMeErrorMessage(error, t)) },
                   );
                   setQuery("");
                 }}
