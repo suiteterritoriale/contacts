@@ -1376,7 +1376,7 @@
         "/api/v1.0/groups/{id}/add-me/": {
             "get": {
                 "operationId": "groups_add_me_retrieve",
-                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nThe card is the one the user sees under their own email address.\nWithout one, POST creates a personal card from the account. A shared\ngroup takes only a card of the organization directory.",
+                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nGET only shows the card, or null. It changes nothing. POST adds the\ncard, and can create it. The card is the one the user sees under\ntheir own email address. Without one, POST creates a personal card\nfrom the account. A shared group takes only a card of the\norganization directory.",
                 "parameters": [
                     {
                         "in": "path",
@@ -1416,7 +1416,7 @@
             },
             "post": {
                 "operationId": "groups_add_me_create",
-                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nThe card is the one the user sees under their own email address.\nWithout one, POST creates a personal card from the account. A shared\ngroup takes only a card of the organization directory.",
+                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nGET only shows the card, or null. It changes nothing. POST adds the\ncard, and can create it. The card is the one the user sees under\ntheir own email address. Without one, POST creates a personal card\nfrom the account. A shared group takes only a card of the\norganization directory.",
                 "parameters": [
                     {
                         "in": "path",

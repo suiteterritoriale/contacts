@@ -4,6 +4,7 @@ import { colorOf, initialsOf } from "../components/avatar/ContactAvatar";
 import { deleteModalPrefix } from "../components/contact-detail/DeleteContactModal";
 import { filtersFromSearch, parseContactsSearch } from "../navigation";
 import {
+  addMeRow,
   honorificOf,
   composedNameOf,
   contactMatches,
@@ -183,5 +184,36 @@ describe("deleteModalPrefix", () => {
   it("uses the revert wording for overlays and trash wording otherwise", () => {
     expect(deleteModalPrefix({ overlay_of: "abc" })).toBe("contacts.revertModal");
     expect(deleteModalPrefix({ overlay_of: null })).toBe("contacts.deleteModal");
+  });
+});
+
+describe("addMeRow", () => {
+  const card = { id: "c1", display_name: "Camille Martin", emails: [{ value: "c@example.org" }] };
+  const account = { email: "me@example.org", full_name: "Me" };
+
+  it("shows the card of the server", () => {
+    expect(addMeRow(card, {}, account, new Set())).toEqual({
+      display_name: "Camille Martin",
+      emails: [{ value: "c@example.org" }],
+    });
+  });
+
+  it("shows no row to a member", () => {
+    expect(addMeRow(card, {}, account, new Set(["c1"]))).toBeNull();
+  });
+
+  it("shows the account in a personal group without a card", () => {
+    expect(addMeRow(null, { is_org_group: false }, account, new Set())).toEqual({
+      display_name: "Me",
+      emails: [{ value: "me@example.org" }],
+    });
+  });
+
+  it("shows no row in a shared group without a card", () => {
+    expect(addMeRow(null, { is_org_group: true }, account, new Set())).toBeNull();
+  });
+
+  it("shows no row without a card and an account email", () => {
+    expect(addMeRow(null, {}, { full_name: "Me" }, new Set())).toBeNull();
   });
 });

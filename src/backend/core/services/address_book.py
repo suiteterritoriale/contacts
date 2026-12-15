@@ -63,7 +63,7 @@ def in_directory(user: models.User, contact: models.Contact) -> bool:
     )
 
 
-def candidate(
+def add_me_candidate(
     user: models.User, *, directory_only: bool = False
 ) -> models.Contact | None:
     """The card that stands for *user*, as the user sees it, or None.
@@ -75,15 +75,16 @@ def candidate(
     return find(user, user.email, directory_only=directory_only)
 
 
-def own_card(
+def resolve_or_create_own_card(
     user: models.User, *, directory_only: bool = False
 ) -> models.Contact | None:
     """The canonical row of the card that stands for *user*, or None.
 
-    It is the row of ``candidate``. Without a candidate, a personal card is
-    created from the account. With *directory_only*, no card is created.
+    It is the row of ``add_me_candidate``. Without a candidate, a personal
+    card is created from the account. No card is created with
+    *directory_only*, or when the account has no email address.
     """
-    card = candidate(user, directory_only=directory_only)
+    card = add_me_candidate(user, directory_only=directory_only)
     if card is not None:
         return card.overlay_of or card
     if directory_only or not user.email:

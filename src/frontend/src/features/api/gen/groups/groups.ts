@@ -891,9 +891,11 @@ export const getGroupsAddMeRetrieveUrl = (id: string) => {
 /**
  * Show (GET) or add (POST) the card of the acting user in the group.
  *
- * The card is the one the user sees under their own email address.
- * Without one, POST creates a personal card from the account. A shared
- * group takes only a card of the organization directory.
+ * GET only shows the card, or null. It changes nothing. POST adds the
+ * card, and can create it. The card is the one the user sees under
+ * their own email address. Without one, POST creates a personal card
+ * from the account. A shared group takes only a card of the
+ * organization directory.
  */
 export const groupsAddMeRetrieve = async (
   id: string,
@@ -1039,9 +1041,11 @@ export const getGroupsAddMeCreateUrl = (id: string) => {
 /**
  * Show (GET) or add (POST) the card of the acting user in the group.
  *
- * The card is the one the user sees under their own email address.
- * Without one, POST creates a personal card from the account. A shared
- * group takes only a card of the organization directory.
+ * GET only shows the card, or null. It changes nothing. POST adds the
+ * card, and can create it. The card is the one the user sees under
+ * their own email address. Without one, POST creates a personal card
+ * from the account. A shared group takes only a card of the
+ * organization directory.
  */
 export const groupsAddMeCreate = async (
   id: string,

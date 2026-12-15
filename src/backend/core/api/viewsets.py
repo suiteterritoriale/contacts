@@ -870,15 +870,20 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
                     )
                 }
             )
+        self._ensure_membership(group, canonical)
+        return response.Response(status=status.HTTP_204_NO_CONTENT)
+
+    @staticmethod
+    def _ensure_membership(group, contact):
+        """Add *contact* to *group*. Do nothing when it is already a member."""
         try:
             with transaction.atomic():
                 models.ContactGroupMembership.objects.get_or_create(
-                    group=group, contact=canonical
+                    group=group, contact=contact
                 )
         except IntegrityError, DjangoValidationError:
-            # Added concurrently: the membership exists, which is the goal.
+            # A concurrent request added it: the membership exists.
             pass
-        return response.Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(methods=["GET"], responses=serializers.AddMeSerializer)
     @extend_schema(methods=["POST"], request=None, responses={204: None})
@@ -886,14 +891,18 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
     def add_me(self, request, pk=None):  # pylint: disable=unused-argument
         """Show (GET) or add (POST) the card of the acting user in the group.
 
-        The card is the one the user sees under their own email address.
-        Without one, POST creates a personal card from the account. A shared
-        group takes only a card of the organization directory.
+        GET only shows the card, or null. It changes nothing. POST adds the
+        card, and can create it. The card is the one the user sees under
+        their own email address. Without one, POST creates a personal card
+        from the account. A shared group takes only a card of the
+        organization directory.
         """
         group = self.get_object()
         user = self.acting_user
         if request.method != "POST":
-            card = address_book.candidate(user, directory_only=group.is_org_group)
+            card = address_book.add_me_candidate(
+                user, directory_only=group.is_org_group
+            )
             if card is not None:
                 # Read again with what the serializer shows for this user
                 # only: their labels, the groups they see.
@@ -908,21 +917,16 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
                 {"detail": "Your account has no email address."}
             )
         with user_transactions.serialize_for_user(user):
-            canonical = address_book.own_card(user, directory_only=group.is_org_group)
+            canonical = address_book.resolve_or_create_own_card(
+                user, directory_only=group.is_org_group
+            )
             if canonical is None or (
                 group.is_org_group and not address_book.in_directory(user, canonical)
             ):
                 raise drf_exceptions.ValidationError(
                     {"detail": "You have no card in the organization directory."}
                 )
-            try:
-                with transaction.atomic():
-                    models.ContactGroupMembership.objects.get_or_create(
-                        group=group, contact=canonical
-                    )
-            except IntegrityError, DjangoValidationError:
-                # Added concurrently: the membership exists, which is the goal.
-                pass
+            self._ensure_membership(group, canonical)
         return response.Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(request=serializers.GroupMemberSerializer, responses={204: None})
