@@ -539,8 +539,10 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
             raise drf_exceptions.ValidationError(
                 "Only one of your own contacts can be shared."
             )
-        with transaction.atomic():
+        with user_transactions.serialize_for_user(user):
             shared = contact.share_with_organization(user)
+        # The own card can move to the shared contact.
+        user.refresh_from_db(fields=["me_card"])
         return response.Response(
             self._serialize(self.get_queryset().get(pk=shared.pk)),
             status=status.HTTP_201_CREATED,
@@ -554,6 +556,8 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
         so it is removed outright rather than sent to the corbeille.
         """
         self._check_writable(instance)
+        # Users before contacts: deleting the row changes its holders.
+        models.User.objects.lock_own_card_holders([instance.pk])
         instance = self._lock(instance)
         if instance.overlay_of_id is not None:
             instance.delete()
@@ -919,8 +923,12 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
         """
         group = self.get_object()
         user = self.acting_user
-        if request.method == "GET":
+        if request.method != "POST":
             card = address_book.candidate(user, directory_only=group.is_org_group)
+            if card is not None:
+                # Read again with what the serializer shows for this user
+                # only: their labels, the groups they see.
+                card = visible_contacts(user).get(pk=card.pk)
             serializer = serializers.AddMeSerializer(
                 {"contact": card}, context=self.get_serializer_context()
             )

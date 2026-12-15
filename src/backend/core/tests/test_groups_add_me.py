@@ -257,3 +257,29 @@ def test_add_me_keeps_an_own_card_set_meanwhile(client, user, monkeypatch):
     user.refresh_from_db()
     assert user.me_card == chosen
     assert list(group.members.all()) == [chosen]
+
+
+def test_add_me_head_changes_nothing(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+
+    assert client.head(f"{GROUPS_URL}{group.id}/add-me/").status_code == 200
+
+    assert not group.members.exists()
+    assert not models.Contact.objects.filter(owner=user).exists()
+
+
+def test_add_me_shows_only_the_labels_of_the_user(client, user):
+    group = factories.ContactGroupFactory(owner=None, organization=user.organization)
+    directory = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        emails=[{"type": "work", "value": "me@example.org"}],
+    )
+    colleague = factories.UserFactory(organization=user.organization)
+    label = models.ContactLabel.objects.create(owner=colleague, name="Private")
+    directory.labels.add(label)
+
+    response = client.get(f"{GROUPS_URL}{group.id}/add-me/")
+
+    assert response.json()["contact"]["id"] == str(directory.id)
+    assert str(label.id) not in str(response.json())

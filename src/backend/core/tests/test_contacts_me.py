@@ -8,6 +8,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from core import factories, models
+from core.entitlements.backends.local import LocalEntitlementsBackend
 from core.services import address_book
 
 pytestmark = pytest.mark.django_db
@@ -125,3 +126,19 @@ def test_deleting_the_own_card_keeps_the_overlay_as_own_card(user):
 
     user.refresh_from_db()
     assert user.me_card == overlay
+
+
+def test_sharing_the_own_card_answers_is_me(client, user, monkeypatch):
+    monkeypatch.setattr(
+        LocalEntitlementsBackend,
+        "get_user_entitlements",
+        lambda *args, **kwargs: {"can_access": True, "is_admin": True},
+    )
+    card = factories.ContactFactory(owner=user, notes="private")
+    user.me_card = card
+    user.save()
+
+    response = client.post(f"{CONTACTS_URL}{card.id}/share/")
+
+    assert response.status_code == 201
+    assert response.json()["is_me"] is True
