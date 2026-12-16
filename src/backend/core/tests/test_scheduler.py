@@ -19,7 +19,7 @@ import core.tasks
 import carddav.tasks
 from contacts import scheduler
 
-# pylint: disable=protected-access,no-member,redefined-outer-name
+# pylint: disable=protected-access,no-member
 
 
 class StalledLock:
@@ -47,7 +47,7 @@ class StalledLock:
 )
 def test_purge_schedule(name: str, crontab: str) -> None:
     """Each purge has the expected daily cron schedule, in UTC."""
-    trigger = {job.name: job for job in registry.get_jobs()}[name].trigger
+    (trigger,) = (job.trigger for job in registry.get_jobs() if job.name == name)
 
     assert str(trigger.timezone) == "UTC"
     assert str(trigger) == str(CronTrigger.from_crontab(crontab))
@@ -69,8 +69,8 @@ def test_purge_task_calls_its_command(task: Any, command: str) -> None:
     call_command.assert_called_once_with(command)
 
 
-@pytest.fixture
-def paused_scheduler() -> Iterator[BackgroundScheduler]:
+@pytest.fixture(name="paused_scheduler")
+def fixture_paused_scheduler() -> Iterator[BackgroundScheduler]:
     """A paused scheduler with the cron jobs."""
     sched = scheduler._build_scheduler()
     try:

@@ -23,10 +23,12 @@ BATCH_SIZE = 500
 def purge_batch(cutoff: datetime) -> int | None:
     """Delete up to BATCH_SIZE contacts trashed before *cutoff*.
 
-    Return the number of deleted contacts, or None when no contact is left.
-    A restore can commit between the read of the batch and its lock. The
-    locked read checks ``deleted_at`` again, so the purge keeps a contact
-    that a user restored.
+    Return None when no expired contact is left. Return 0 when other
+    transactions restored or deleted all the contacts of the batch before
+    the lock. Other expired contacts can then still be left.
+
+    The locked read checks ``deleted_at`` again, so the purge keeps a
+    contact that a user restored.
     """
     expired = Contact.objects.filter(deleted_at__lt=cutoff)
     ids = list(expired.order_by("pk").values_list("pk", flat=True)[:BATCH_SIZE])

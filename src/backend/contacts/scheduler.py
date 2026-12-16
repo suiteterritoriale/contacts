@@ -1,14 +1,10 @@
-"""Periodic task scheduler that runs in the worker.
+"""Periodic task scheduler in a dramatiq fork process.
 
-Each worker starts this function as a dramatiq ``--fork-function`` process.
-All the scheduler processes try to get one Redis lock. Only the process that
-holds the lock sends the periodic tasks. When this process stops, the lock
-becomes free and another worker takes it.
+By default, each worker starts a scheduler. The schedulers try to get one
+Redis lock. The holder sends the tasks that ``@cron`` declares.
 
-The ``@cron`` decorators in the ``tasks`` modules declare the schedule.
-
-dramatiq starts this function once and does not restart it. Thus the function
-must not return. It loops until the process gets a signal.
+dramatiq does not restart the scheduler process when it stops. Thus the
+scheduler tries again after a Redis error, until the process gets a signal.
 """
 
 import functools
@@ -122,11 +118,10 @@ def _make_lock(url: str, ttl: float) -> Lock:
 
 
 def _resume(sched: BackgroundScheduler) -> None:
-    """Resume the scheduler from the next future run of each job.
+    """Resume the scheduler, without the runs of the past.
 
-    A paused scheduler keeps the past run times of its jobs. On resume, it
-    runs a job that is late by less than its misfire grace time. The previous
-    holder of the lock possibly sent this run already.
+    APScheduler sends a late run when it is in the misfire grace time. The
+    previous holder of the lock possibly sent this run already.
     """
     now = datetime.now(sched.timezone)
     for job in sched.get_jobs():
@@ -181,7 +176,7 @@ def run_scheduler() -> NoReturn:
     """Get the scheduler lock and send the periodic tasks while it is held.
 
     On SIGTERM, dramatiq raises ``SystemExit`` in this process. The ``finally``
-    blocks then release the lock.
+    blocks then try to release the lock. They ignore a Redis error.
     """
     conf = get_settings()
     refresh = conf.LOCK_REFRESH_INTERVAL  # pylint: disable=no-member

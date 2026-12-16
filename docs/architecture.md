@@ -164,8 +164,8 @@ The worker sends three purge tasks each day (UTC):
 | 03:30 | `purge_carddav_changes_task`  | `purge_carddav_changes`  |
 | 04:00 | `purge_dramatiq_tasks_task`   | `purge_dramatiq_tasks`   |
 
-Each task runs the management command of the same name. You can also run
-a command by hand, for example `python manage.py purge_trashed_contacts`.
+You can also run a command by hand, for example
+`python manage.py purge_trashed_contacts`.
 `purge_dramatiq_tasks` deletes the task history of the Django admin that is
 older than `--days` days (default 30).
 
