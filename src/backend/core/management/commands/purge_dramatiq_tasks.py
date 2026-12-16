@@ -7,7 +7,7 @@ ago (default 30). Nothing else deletes these rows. Schedule it daily (cron).
 from argparse import ArgumentParser
 from typing import Any
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
 from django_dramatiq.models import Task
 
@@ -31,6 +31,8 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **options: Any) -> None:
         """Run the purge."""
         days = options["days"]
+        if days < 0:
+            raise CommandError("--days must be 0 or more.")
         Task.tasks.delete_old_tasks(days * SECONDS_PER_DAY)
         self.stdout.write(
             self.style.SUCCESS(f"Purged the tasks older than {days} day(s).")

@@ -4,7 +4,7 @@
 
 from datetime import timedelta
 
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.utils import timezone
 
 import pytest
@@ -74,5 +74,26 @@ def test_purge_keeps_30_days_by_default():
     Task.tasks.filter(id=task.id).update(created_at=timezone.now() - timedelta(days=29))
 
     call_command("purge_dramatiq_tasks")
+
+    assert Task.tasks.exists()
+
+
+def test_purge_with_0_days_deletes_all_the_tasks():
+    Task.tasks.create_or_update_from_message(
+        Message(queue_name="default", actor_name="a", args=(), kwargs={}, options={})
+    )
+
+    call_command("purge_dramatiq_tasks", days=0)
+
+    assert not Task.tasks.exists()
+
+
+def test_purge_refuses_a_negative_age():
+    Task.tasks.create_or_update_from_message(
+        Message(queue_name="default", actor_name="a", args=(), kwargs={}, options={})
+    )
+
+    with pytest.raises(CommandError, match="--days"):
+        call_command("purge_dramatiq_tasks", days=-1)
 
     assert Task.tasks.exists()
