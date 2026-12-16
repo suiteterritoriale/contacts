@@ -933,6 +933,13 @@ $radius: 4px;
   }
 }
 
+// Marks the user's own card next to its name.
+.me-mark {
+  margin-left: var(--c--globals--spacings--3xs);
+  color: $text-muted;
+  font-weight: normal;
+}
+
 // The suggestions hang from the search field, as one dropdown.
 .member-search:has(+ .member-candidates) {
   border-bottom-left-radius: 0;

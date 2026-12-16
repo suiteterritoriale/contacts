@@ -151,6 +151,7 @@ export const ListToolbar = ({ search }: { search: ContactsSearch }) => {
 
 /** The name, with the family name the list is sorted on in bold. */
 const ContactRowName = ({ contact }: { contact: ContactListItem }) => {
+  const { t } = useTranslation();
   const parts = isOrganization(contact)
     ? null
     : splitAroundFamilyName(contact.display_name, contact.family_name);
@@ -165,6 +166,7 @@ const ContactRowName = ({ contact }: { contact: ContactListItem }) => {
       ) : (
         contact.display_name
       )}
+      {contact.is_me && <span className="me-mark">{t("contacts.me.mark")}</span>}
     </span>
   );
 };

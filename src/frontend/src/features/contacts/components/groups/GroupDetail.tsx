@@ -345,7 +345,10 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
                   photo={member.photo}
                 />
                 <span className="member-row__body">
-                  <span className="member-row__name">{member.display_name}</span>
+                  <span className="member-row__name">
+                    {member.display_name}
+                    {member.is_me && <span className="me-mark">{t("contacts.me.mark")}</span>}
+                  </span>
                   {member.emails?.[0]?.value && (
                     <span className="member-row__email">{member.emails[0].value}</span>
                   )}

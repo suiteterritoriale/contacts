@@ -1388,7 +1388,7 @@
         "/api/v1.0/groups/{id}/add-me/": {
             "get": {
                 "operationId": "groups_add_me_retrieve",
-                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nGET only shows the card, or null. It changes nothing. POST adds the\ncard, and can create it. The card is the one the user sees under\ntheir own email address. Without one, POST creates a personal card\nfrom the account. A shared group takes only a card of the\norganization directory.",
+                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nGET only shows the card, or null. It changes nothing. POST adds the\ncard, and can create it. The card is the one the user set as their\nown card. Without one, it is the card the user sees under their own\nemail address, and it becomes their own card. Without such a card,\nPOST creates a personal card from the account. A shared group takes\nonly a card of the organization directory. When the own card is a\npersonal card, a shared group takes the directory card, and the own\ncard does not change.",
                 "parameters": [
                     {
                         "in": "path",
@@ -1428,7 +1428,7 @@
             },
             "post": {
                 "operationId": "groups_add_me_create",
-                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nGET only shows the card, or null. It changes nothing. POST adds the\ncard, and can create it. The card is the one the user sees under\ntheir own email address. Without one, POST creates a personal card\nfrom the account. A shared group takes only a card of the\norganization directory.",
+                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nGET only shows the card, or null. It changes nothing. POST adds the\ncard, and can create it. The card is the one the user set as their\nown card. Without one, it is the card the user sees under their own\nemail address, and it becomes their own card. Without such a card,\nPOST creates a personal card from the account. A shared group takes\nonly a card of the organization directory. When the own card is a\npersonal card, a shared group takes the directory card, and the own\ncard does not change.",
                 "parameters": [
                     {
                         "in": "path",
@@ -2052,6 +2052,88 @@
                     }
                 }
             }
+        },
+        "/api/v1.0/users/me/card/": {
+            "get": {
+                "operationId": "users_me_card_retrieve",
+                "description": "Show (GET), set (PUT) or clear (DELETE) the own card of the user.\n\nGET gives the card as the user sees it: their overlay of the card,\nif they have one. Without an own card, GET gives 404. PUT takes the\nid of a contact that the user sees. The server stores the row that\nthe contact overlays, if it is an overlay.",
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Contact"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "put": {
+                "operationId": "users_me_card_update",
+                "description": "Show (GET), set (PUT) or clear (DELETE) the own card of the user.\n\nGET gives the card as the user sees it: their overlay of the card,\nif they have one. Without an own card, GET gives 404. PUT takes the\nid of a contact that the user sees. The server stores the row that\nthe contact overlays, if it is an overlay.",
+                "tags": [
+                    "users"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MeCardRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "users_me_card_destroy",
+                "description": "Show (GET), set (PUT) or clear (DELETE) the own card of the user.\n\nGET gives the card as the user sees it: their overlay of the card,\nif they have one. Without an own card, GET gives 404. PUT takes the\nid of a contact that the user sees. The server stores the row that\nthe contact overlays, if it is an overlay.",
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -2528,6 +2610,11 @@
                         "description": "Whether the acting user starred this contact or the row it overlays.",
                         "readOnly": true
                     },
+                    "is_me": {
+                        "type": "boolean",
+                        "description": "Whether this contact, or the row it overlays, is the user's own card.\n\nA card in the trash, or an overlay of a card in the trash, is not.",
+                        "readOnly": true
+                    },
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
@@ -2613,6 +2700,7 @@
                     "group_ids",
                     "id",
                     "is_favorite",
+                    "is_me",
                     "is_writable",
                     "overlay_of",
                     "overridden_fields",
@@ -2844,6 +2932,11 @@
                         "description": "Whether the acting user starred this contact or the row it overlays.",
                         "readOnly": true
                     },
+                    "is_me": {
+                        "type": "boolean",
+                        "description": "Whether this contact, or the row it overlays, is the user's own card.\n\nA card in the trash, or an overlay of a card in the trash, is not.",
+                        "readOnly": true
+                    },
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
@@ -2903,6 +2996,7 @@
                     "group_ids",
                     "id",
                     "is_favorite",
+                    "is_me",
                     "is_writable",
                     "job_title",
                     "kind",
@@ -3172,6 +3266,19 @@
                 ],
                 "type": "string",
                 "description": "* `en-us` - English\n* `fr-fr` - French\n* `nl-nl` - Dutch"
+            },
+            "MeCardRequest": {
+                "type": "object",
+                "description": "Payload that sets the own card of the user.",
+                "properties": {
+                    "contact_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "contact_id"
+                ]
             },
             "Organization": {
                 "type": "object",

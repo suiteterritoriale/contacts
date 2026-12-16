@@ -32,6 +32,7 @@ export * from "./import_error_detail";
 export * from "./import_result";
 export * from "./kind_enum";
 export * from "./language_enum";
+export * from "./me_card_request";
 export * from "./organization";
 export * from "./paginated_contact_list_list";
 export * from "./paginated_correspondent_list";

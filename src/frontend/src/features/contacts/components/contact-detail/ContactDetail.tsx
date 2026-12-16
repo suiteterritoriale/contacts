@@ -34,6 +34,7 @@ import {
   StarSlash,
   Trash,
   Undo,
+  User,
 } from "@gouvfr-lasuite/ui-components/icons";
 import { useAuth } from "@/features/auth/Auth";
 import { useConfig } from "@/features/config/ConfigProvider";
@@ -46,7 +47,9 @@ import {
   useLabels,
   useRemoveContactFromGroup,
   useRestoreContact,
+  useSetMeCard,
   useUnfavoriteContact,
+  useUnsetMeCard,
   useUpdateContact,
 } from "../../hooks/useContactsQueries";
 import { useContactsModals } from "../../modals";
@@ -173,6 +176,8 @@ const useCardMenu = (contact: Contact): DropdownMenuItem[] => {
   const { groups } = useGroups();
   const favorite = useFavoriteContact();
   const unfavorite = useUnfavoriteContact();
+  const setMe = useSetMeCard();
+  const unsetMe = useUnsetMeCard();
   const restore = useRestoreContact();
   const addToGroup = useAddContactToGroup();
   const removeFromGroup = useRemoveContactFromGroup();
@@ -215,6 +220,12 @@ const useCardMenu = (contact: Contact): DropdownMenuItem[] => {
         contact.is_favorite
           ? unfavorite.mutate({ id: contact.id })
           : favorite.mutate({ id: contact.id }),
+    },
+    {
+      label: contact.is_me ? t("contacts.me.unset") : t("contacts.me.set"),
+      icon: <User />,
+      callback: () =>
+        contact.is_me ? unsetMe.mutate() : setMe.mutate({ data: { contact_id: contact.id } }),
     },
     contact.is_writable
       ? {
@@ -367,6 +378,7 @@ const ContactCard = ({ contact }: { contact: Contact }) => {
         />
         <h2 id="contact-card-name" className="contact-card__name">
           {name}
+          {contact.is_me && <span className="me-mark">{t("contacts.me.mark")}</span>}
           {contact.is_favorite && (
             <StarFilled
               size={18}

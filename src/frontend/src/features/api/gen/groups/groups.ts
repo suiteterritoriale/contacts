@@ -892,10 +892,13 @@ export const getGroupsAddMeRetrieveUrl = (id: string) => {
  * Show (GET) or add (POST) the card of the acting user in the group.
  *
  * GET only shows the card, or null. It changes nothing. POST adds the
- * card, and can create it. The card is the one the user sees under
- * their own email address. Without one, POST creates a personal card
- * from the account. A shared group takes only a card of the
- * organization directory.
+ * card, and can create it. The card is the one the user set as their
+ * own card. Without one, it is the card the user sees under their own
+ * email address, and it becomes their own card. Without such a card,
+ * POST creates a personal card from the account. A shared group takes
+ * only a card of the organization directory. When the own card is a
+ * personal card, a shared group takes the directory card, and the own
+ * card does not change.
  */
 export const groupsAddMeRetrieve = async (
   id: string,
@@ -1042,10 +1045,13 @@ export const getGroupsAddMeCreateUrl = (id: string) => {
  * Show (GET) or add (POST) the card of the acting user in the group.
  *
  * GET only shows the card, or null. It changes nothing. POST adds the
- * card, and can create it. The card is the one the user sees under
- * their own email address. Without one, POST creates a personal card
- * from the account. A shared group takes only a card of the
- * organization directory.
+ * card, and can create it. The card is the one the user set as their
+ * own card. Without one, it is the card the user sees under their own
+ * email address, and it becomes their own card. Without such a card,
+ * POST creates a personal card from the account. A shared group takes
+ * only a card of the organization directory. When the own card is a
+ * personal card, a shared group takes the directory card, and the own
+ * card does not change.
  */
 export const groupsAddMeCreate = async (
   id: string,

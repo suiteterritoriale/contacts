@@ -2,11 +2,14 @@
 
 # pylint: disable=missing-function-docstring,redefined-outer-name,unused-argument
 
+from django.utils import timezone
+
 import pytest
 from rest_framework.test import APIClient
 
 from core import factories, models
 from core.entitlements.backends.local import LocalEntitlementsBackend
+from core.services import user_transactions
 
 pytestmark = pytest.mark.django_db
 
@@ -140,6 +143,47 @@ def test_add_me_refuses_a_read_only_group(client, user, admins):
     assert add_me(client, group).status_code == 403
 
 
+def test_add_me_uses_the_own_card_first(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    factories.ContactFactory(
+        owner=user, emails=[{"type": "work", "value": "me@example.org"}]
+    )
+    own = factories.ContactFactory(owner=user, emails=[])
+    user.me_card = own
+    user.save()
+
+    assert add_me(client, group).status_code == 204
+    assert list(group.members.all()) == [own]
+
+
+def test_add_me_sets_the_own_card(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+
+    assert add_me(client, group).status_code == 204
+
+    user.refresh_from_db()
+    assert user.me_card == group.members.get()
+
+
+def test_add_me_to_a_shared_group_skips_a_personal_own_card(client, user, admins):
+    admins.add(user.sub)
+    group = factories.ContactGroupFactory(owner=None, organization=user.organization)
+    personal = factories.ContactFactory(owner=user, emails=[])
+    user.me_card = personal
+    user.save()
+    directory = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        emails=[{"type": "work", "value": "me@example.org"}],
+    )
+
+    assert add_me(client, group).status_code == 204
+
+    assert list(group.members.all()) == [directory]
+    user.refresh_from_db()
+    assert user.me_card == personal
+
+
 def test_add_me_shows_the_card(client, user):
     group = factories.ContactGroupFactory(owner=user)
     mine = factories.ContactFactory(
@@ -173,6 +217,51 @@ def test_add_me_shows_only_a_directory_card_for_a_shared_group(client, user):
     assert response.json() == {"contact": None}
 
 
+def test_add_me_shows_the_own_card_first(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    factories.ContactFactory(
+        owner=user, emails=[{"type": "work", "value": "me@example.org"}]
+    )
+    own = factories.ContactFactory(owner=user, emails=[])
+    user.me_card = own
+    user.save()
+
+    response = client.get(f"{GROUPS_URL}{group.id}/add-me/")
+
+    assert response.json()["contact"]["id"] == str(own.id)
+
+
+def test_add_me_replaces_an_own_card_in_the_trash(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    trashed = factories.ContactFactory(owner=user, emails=[], deleted_at=timezone.now())
+    user.me_card = trashed
+    user.save()
+
+    assert add_me(client, group).status_code == 204
+
+    user.refresh_from_db()
+    assert user.me_card == group.members.get()
+
+
+def test_add_me_keeps_an_own_card_set_meanwhile(client, user, monkeypatch):
+    """A card set by another request before the lock is not replaced."""
+    group = factories.ContactGroupFactory(owner=user)
+    chosen = factories.ContactFactory(owner=user, emails=[])
+    serialize = user_transactions.serialize_for_user
+
+    def set_then_lock(acting_user):
+        models.User.objects.filter(pk=acting_user.pk).update(me_card=chosen)
+        return serialize(acting_user)
+
+    monkeypatch.setattr(user_transactions, "serialize_for_user", set_then_lock)
+
+    assert add_me(client, group).status_code == 204
+
+    user.refresh_from_db()
+    assert user.me_card == chosen
+    assert list(group.members.all()) == [chosen]
+
+
 def test_add_me_head_changes_nothing(client, user):
     group = factories.ContactGroupFactory(owner=user)
 
@@ -197,6 +286,90 @@ def test_add_me_shows_only_the_labels_of_the_user(client, user):
 
     assert response.json()["contact"]["id"] == str(directory.id)
     assert str(label.id) not in str(response.json())
+
+
+def test_add_me_skips_an_overlay_of_a_card_in_the_trash(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    directory = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        emails=[{"type": "work", "value": "me@example.org"}],
+        deleted_at=timezone.now(),
+    )
+    models.Contact.objects.create(
+        owner=user, organization=user.organization, overlay_of=directory
+    )
+
+    assert add_me(client, group).status_code == 204
+
+    member = group.members.get()
+    assert member != directory
+    user.refresh_from_db()
+    assert user.me_card == member
+
+
+def test_add_me_replaces_an_own_card_whose_parent_is_in_the_trash(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    directory = factories.ContactFactory(
+        owner=None, organization=user.organization, emails=[]
+    )
+    models.Contact.objects.create(
+        owner=user, organization=user.organization, overlay_of=directory
+    )
+    user.me_card = directory
+    user.save()
+    directory.deleted_at = timezone.now()
+    directory.save()
+
+    assert add_me(client, group).status_code == 204
+
+    member = group.members.get()
+    assert member != directory
+    user.refresh_from_db()
+    assert user.me_card == member
+
+
+def overlay_of_a_card_in_the_trash(user):
+    directory = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        emails=[{"type": "work", "value": "me@example.org"}],
+        deleted_at=timezone.now(),
+    )
+    return models.Contact.objects.create(
+        owner=user, organization=user.organization, overlay_of=directory
+    )
+
+
+def test_add_me_finds_a_valid_card_after_one_in_the_trash(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    overlay_of_a_card_in_the_trash(user)
+    valid = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        emails=[{"type": "work", "value": "me@example.org"}],
+    )
+
+    assert add_me(client, group).status_code == 204
+
+    assert list(group.members.all()) == [valid]
+
+
+def test_add_me_to_a_shared_group_finds_a_valid_card_after_one_in_the_trash(
+    client, user, admins
+):
+    admins.add(user.sub)
+    group = factories.ContactGroupFactory(owner=None, organization=user.organization)
+    overlay_of_a_card_in_the_trash(user)
+    valid = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        emails=[{"type": "work", "value": "me@example.org"}],
+    )
+
+    assert add_me(client, group).status_code == 204
+
+    assert list(group.members.all()) == [valid]
 
 
 def test_add_me_without_an_account_email(client, user):

@@ -30,6 +30,12 @@ export interface ContactList {
   readonly photo: string;
   /** Whether the acting user starred this contact or the row it overlays. */
   readonly is_favorite: boolean;
+  /**
+   * Whether this contact, or the row it overlays, is the user's own card.
+   *
+   * A card in the trash, or an overlay of a card in the trash, is not.
+   */
+  readonly is_me: boolean;
   /** The row belongs to the organization. An overlay belongs to its owner. Set at creation, by an administrator only; fixed afterwards. */
   is_org_contact?: boolean;
   /**
