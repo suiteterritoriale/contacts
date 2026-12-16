@@ -419,7 +419,7 @@ export const ContactFormModal = ({
 
         <div className="contact-form__photo">
           <ContactAvatar
-            name={displayedName || "?"}
+            name={displayedName}
             givenName={givenName}
             familyName={familyName}
             photo={photo}
