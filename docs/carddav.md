@@ -257,6 +257,12 @@ of one-column
 properties (a second `ORG`, `NOTE`...). See `core/services/vcf_service.py`
 for the mapping.
 
+The `ORG` of an organization holds only its name, because Apple Contacts
+shows `ORG` as the title of a company card. Two lines hold its parent:
+`X-LS-PARENT-ORG` and `X-LS-PARENT-DEPARTMENT`. On a `PUT`, only these
+lines change the parent, and a line that the client drops keeps its value.
+See `carddav/organizations.py` for the update rules.
+
 A card is served without the characters that XML 1.0 does not allow, such
 as a vertical tab. The stored data keeps these characters.
 

@@ -23,28 +23,34 @@ property name, so parse -> serialize -> parse is stable:
 Mappings: FN <-> full_name; N <-> family_name, given_name, middle_name,
 form_of_address (an honorific in the export language) plus honorific_prefix,
 honorific_suffix; KIND or Apple's X-ABShowAs <-> kind; NICKNAME <->
-nickname; ORG <-> company and department; PHOTO <-> photo; CATEGORIES <->
-the owner's labels (parsed as ``label_names``). GRAMGENDER is not modeled:
-it does not give a form of address, and stays a raw line. A card with only
-FN keeps it whole: splitting it would misfile single names, multi-word
-family names and family-name-first orders. A row without an owner has no
-labels: its stored CATEGORIES lines are written back verbatim.
+nickname; ORG <-> company and department (see ``_read_org``); PHOTO <->
+photo; CATEGORIES <-> the owner's labels (parsed as ``label_names``).
+GRAMGENDER is not modeled: it does not give a form of address, and stays a
+raw line. A card with only FN keeps it whole: splitting it would misfile
+single names, multi-word family names and family-name-first orders. A row
+without an owner has no labels: its stored CATEGORIES lines are written
+back verbatim.
 """
+
+# pylint: disable=too-many-lines
 
 import base64
 import binascii
 import io
 import logging
 import re
+from dataclasses import dataclass
+from typing import Any
 
 from django.core.exceptions import ValidationError
 
 import vobject
-from vobject.base import VObjectError
+from vobject.base import ContentLine, VObjectError
 
 from core.models import (
     FORM_OF_ADDRESS_ALIASES,
     NAME_PARTS,
+    Contact,
     ContactKind,
     compose_name,
 )
@@ -57,6 +63,10 @@ logger = logging.getLogger(__name__)
 # Dropped on parse: VERSION and PRODID describe the file, REV is rewritten.
 _SKIPPED = frozenset({"VERSION", "PRODID", "REV"})
 _SINGLE = frozenset({"FN", "N", "NICKNAME", "ORG", "TITLE", "NOTE", "PHOTO"})
+# The lines of the parent of an organization, and their columns. Each
+# column has a line of its own: Apple devices keep only the text before
+# the first ";" of a property they do not know.
+PARENT_LINES = {"X-LS-PARENT-ORG": "company", "X-LS-PARENT-DEPARTMENT": "department"}
 # Only the first instance of a _SINGLE property fills its column. Later
 # ones are kept verbatim under this key (not a property name) and written
 # after the modeled lines. A second N is dropped: both vCard 3 and 4 allow
@@ -310,8 +320,8 @@ def _decode_n(value):
     }
 
 
-def _decode(name, line):  # pylint: disable=too-many-return-statements
-    """The column value(s) one modeled line stands for."""
+def _decode(name: str, line: ContentLine, name_first: bool = False) -> Any:  # pylint: disable=too-many-return-statements
+    """The column value(s) one modeled line stands for (see ``_decode_org``)."""
     value = line.value
     if name in ("FN", "TITLE", "NOTE"):
         return _unescape(value).strip()
@@ -320,11 +330,7 @@ def _decode(name, line):  # pylint: disable=too-many-return-statements
     if name == "N":
         return _decode_n(value)
     if name == "ORG":
-        units = [_unescape(part).strip() for part in _split(value, ";")]
-        return {
-            "company": units[0],
-            "department": ", ".join(unit for unit in units[1:] if unit),
-        }
+        return _decode_org(_org_components(value), name_first)
     if name == "PHOTO":
         return _decode_photo(line)
     if name == "ADR":
@@ -334,6 +340,30 @@ def _decode(name, line):  # pylint: disable=too-many-return-statements
         if name == "TEL" and text.lower().startswith("tel:"):
             text = text[4:]
     return {"type": _type_param(line, _DEFAULT_TYPE[name]), "value": text}
+
+
+def _org_components(value: str) -> list[str]:
+    """Decode an ORG value into one or more components."""
+    return [_unescape(part).strip() for part in _split(value, ";")]
+
+
+def _decode_org(components: list[str], name_first: bool) -> dict[str, str]:
+    """The contact columns of the ORG *components*.
+
+    RFC 6350 lets ORG hold the name of an organization, then its units.
+    The first component is the name of the organization with
+    *name_first*. Else it is the company. The components after it become
+    one department, with a comma between them. This join is a choice of
+    the application.
+    """
+    first, *units = components
+    item = {
+        "company": "" if name_first else first,
+        "department": ", ".join(unit for unit in units if unit),
+    }
+    if name_first:
+        item["full_name"] = first
+    return item
 
 
 def _n_prefix(item: dict[str, str]) -> str:
@@ -378,8 +408,10 @@ def _encode(name, item):
         )
         return "N:" + ";".join(_escape(part) for part in components)
     if name == "ORG":
-        department = f";{_escape(item['department'])}" if item["department"] else ""
-        return f"ORG:{_escape(item['company'])}{department}"
+        first = item.get("full_name", item["company"])
+        department = item["department"]
+        suffix = f";{_escape(department)}" if department else ""
+        return f"ORG:{_escape(first)}{suffix}"
     if name == "ADR":
         return f"ADR{_type_suffix(item['type'])}:;;{_escape(item['value'])};;;;"
     return f"{name}{_type_suffix(item['type'])}:{_escape(item['value'])}"
@@ -502,7 +534,7 @@ def parse_vcf_file(data):
                 if _is_group(lines):
                     groups.append(_parse_group(lines))
                 else:
-                    cards.append(_parse_card(lines))
+                    cards.append(_parse_card(lines)[0])
             except Exception:  # pylint: disable=broad-exception-caught
                 logger.exception("Failed to parse a vCard component")
                 errors += 1
@@ -513,20 +545,24 @@ def parse_vcf_file(data):
     return cards, groups, errors
 
 
-def parse_one_card(data):
+def parse_one_card(
+    data: bytes | str,
+) -> tuple[bool, dict[str, Any], "OrgLines | None"]:
     """Parse a body that must hold exactly one vCard (a CardDAV PUT).
 
-    Returns ``(is_group, fields)``: group fields (see ``_parse_group``) for
-    a group card, Contact kwargs otherwise. Raises
+    Returns ``(is_group, fields, org)``: group fields (see
+    ``_parse_group``) and no *org* for a group card. For a contact card,
+    the Contact kwargs and its ``OrgLines``. Raises
     :class:`InvalidVCardError` for anything else.
     """
     components = list(_read_components(data))
     if len(components) != 1 or components[0][0] != "VCARD":
         raise InvalidVCardError("the body must hold exactly one VCARD")
     lines = components[0][1]
-    is_group = _is_group(lines)
     try:
-        return is_group, (_parse_group(lines) if is_group else _parse_card(lines))
+        if _is_group(lines):
+            return True, _parse_group(lines), None
+        return False, *_parse_card(lines)
     except Exception as exc:  # pylint: disable=broad-exception-caught
         raise InvalidVCardError(str(exc)) from exc
 
@@ -540,6 +576,7 @@ def parse_one_card(data):
 # are read too.
 
 _KIND_NAMES = frozenset({"KIND", "X-ADDRESSBOOKSERVER-KIND"})
+_KIND_LINES = _KIND_NAMES | {"X-ABSHOWAS"}
 _MEMBER_NAMES = frozenset({"MEMBER", "X-ADDRESSBOOKSERVER-MEMBER"})
 # Where a group keeps the member lines that name no known card yet.
 PENDING_MEMBERS = "X-ADDRESSBOOKSERVER-MEMBER"
@@ -654,32 +691,76 @@ def _set_aside(name, line, fields, seen):
 
 
 def _read_kind(name, line, stated):
-    """Read a KIND or X-ABShowAs line with a value we model.
+    """Record the kind that a kind line gives. Return True if the line is used.
 
-    Return False for another line, or for a value we do not model: the
-    line is then kept as it is. Only the first supported value of each
-    property counts. KIND and X-ADDRESSBOOKSERVER-KIND are the same
-    property. Their value wins over X-ABShowAs.
+    An empty kind in *stated* means that the property has no value that we
+    model. A KIND wins over X-ABShowAs, also when we do not model its
+    value. Only the first KIND counts, and the first X-ABShowAs:COMPANY.
+    The lines that we do not use stay in ``vcard_extra``.
     """
     if name in _KIND_NAMES:
-        name = "KIND"
-    if name not in ("KIND", "X-ABSHOWAS") or name in stated:
+        if "KIND" in stated:
+            return False
+        value = _unescape(line.value).strip().lower()
+        stated["KIND"] = value if value in _KINDS else ""
+        return bool(stated["KIND"])
+    if name != "X-ABSHOWAS" or stated.get(name):
         return False
-    value = _unescape(line.value).strip().lower()
-    if name == "KIND" and value in _KINDS:
-        stated[name] = value
-        return True
-    if name == "X-ABSHOWAS" and value == "company":
-        stated[name] = ContactKind.ORG.value
-        return True
-    return False
+    if _unescape(line.value).strip().lower() != "company":
+        stated.setdefault(name, "")
+        return False
+    stated[name] = ContactKind.ORG.value
+    return True
 
 
-def _parse_card(lines):
-    """Convert the content lines of one VCARD into contact fields and label names.
+@dataclass(frozen=True)
+class OrgLines:
+    """The organization lines of a card, before the import or update rules."""
 
-    ``label_names`` holds the CATEGORIES values. A card without a
-    CATEGORIES property has no ``label_names`` key.
+    kind: str | None
+    """The kind. None if the card has no kind line, "" if we do not model it."""
+    fn: str | None
+    """The FN, or None if the card has no FN."""
+    org: list[str] | None
+    """The decoded ORG components, or None if the card has no ORG."""
+    parents: dict[str, str]
+    """The value of the first parent line of each column. No key, no line."""
+
+
+def _read_org(fields: dict[str, Any], org: OrgLines, line: ContentLine | None) -> str:
+    """Fill kind, company and department as a standalone card gives them.
+
+    Return the name of the organization that ORG gives, or "". The ORG of
+    an organization starts with its name when the first component is the
+    FN, or when the card has no FN. Else ORG holds the company and the
+    department, as for a person. A parent line of an organization
+    replaces its column, also when it is empty. The parent lines of a
+    person stay in ``vcard_extra``.
+    """
+    fields["kind"] = org.kind or ""
+    is_org = fields["kind"] == ContactKind.ORG
+    name = ""
+    if org.org is not None and line is not None:
+        name_first = is_org and (org.fn or "") in ("", org.org[0])
+        value = _decode_org(org.org, name_first)
+        fields["company"] = value["company"]
+        fields["department"] = value["department"]
+        if any(value.values()) and _raw(line) != _encode("ORG", value):
+            fields["vcard_extra"].setdefault("ORG", []).append(_raw(line))
+        name = value.get("full_name", "")
+    if is_org:
+        fields.update(org.parents)
+        for parent_line in PARENT_LINES:
+            fields["vcard_extra"].pop(parent_line, None)
+    return name
+
+
+def _parse_card(lines: list[ContentLine]) -> tuple[dict[str, Any], OrgLines]:
+    """Parse one VCARD into standalone fields and its organization lines.
+
+    ``label_names`` holds the CATEGORIES values. A card without
+    CATEGORIES has no ``label_names`` key. ``OrgLines`` tells which lines
+    the card has, for the update rules of CardDAV.
     """
     fields = {
         "full_name": "",
@@ -704,12 +785,19 @@ def _parse_card(lines):
     }
     extra = fields["vcard_extra"]
     seen = set()
-    full_name = ""
+    full_name = None
     stated = {}
+    org_line = None
+    parents = {}
 
     for line in lines:
         name = line.name.upper()
+        if name in PARENT_LINES:
+            parents.setdefault(PARENT_LINES[name], _unescape(line.value).strip())
         if _read_kind(name, line, stated) or _set_aside(name, line, fields, seen):
+            continue
+        if name == "ORG":
+            org_line = line
             continue
 
         value = _decode(name, line)
@@ -717,8 +805,8 @@ def _parse_card(lines):
             used = bool(value["value"])
             if used:
                 fields[_TYPED[name]].append(value)
-        elif name in ("N", "ORG"):
-            used = name == "N" or any(value.values())
+        elif name == "N":
+            used = True
             fields.update(value)
         elif name == "FN":
             used = bool(value)
@@ -730,13 +818,21 @@ def _parse_card(lines):
         if used and name in _SHADOWED and _raw(line) != _encode(name, value):
             extra.setdefault(name, []).append(_raw(line))
 
-    fields["kind"] = stated.get("KIND") or stated.get("X-ABSHOWAS", "")
+    org = OrgLines(
+        kind=stated.get("KIND", stated.get("X-ABSHOWAS")),
+        fn=full_name,
+        org=_org_components(org_line.value) if org_line else None,
+        parents=parents,
+    )
+    org_name = _read_org(fields, org, org_line)
     # An empty FN reads as what serialization would write in its place,
     # so a second round trip gives the same full_name.
-    fields["full_name"] = full_name or _default_full_name(
-        [fields[part] for part in NAME_PARTS], fields["emails"]
+    fields["full_name"] = (
+        full_name
+        or org_name
+        or _default_full_name([fields[part] for part in NAME_PARTS], fields["emails"])
     )
-    return fields
+    return fields, org
 
 
 # --- serialization ----------------------------------------------------
@@ -785,14 +881,16 @@ def serialize_contact(contact):
     lines = ["VERSION:3.0"]
 
     def emit(name, item):
+        name_first = name == "ORG" and "full_name" in item
         for line in shadows[name]:
-            if _decode(name, line) == item:
+            if _decode(name, line, name_first) == item:
                 shadows[name].remove(line)
                 lines.append(_with_one_n_prefix(line) if name == "N" else _raw(line))
                 return
         lines.append(_encode(name, item))
 
-    emit("FN", formatted_name(contact))
+    full_name = formatted_name(contact)
+    emit("FN", full_name)
     emit("N", structured_name(contact))
     lines += _kind_lines(merged("kind"))
     if nickname := merged("nickname"):
@@ -802,10 +900,9 @@ def serialize_contact(contact):
             if isinstance(entry, dict) and entry.get("value"):
                 item = {"type": entry.get("type") or "", "value": entry["value"]}
                 emit(name, item)
-    company = merged("company") or ""
-    department = merged("department") or ""
-    if company or department:
-        emit("ORG", {"company": company, "department": department})
+    if org := _org_item(contact, full_name):
+        emit("ORG", org)
+    lines += _parent_lines(contact)
     if job_title := merged("job_title"):
         emit("TITLE", job_title)
     if notes := merged("notes"):
@@ -822,11 +919,44 @@ def serialize_contact(contact):
     skipped = {"CATEGORIES"} if contact.owner_id else set()
     # A raw kind line could disagree with the kind column.
     if merged("kind"):
-        skipped |= {"KIND", "X-ADDRESSBOOKSERVER-KIND", "X-ABSHOWAS"}
+        skipped |= _KIND_LINES
+    if merged("kind") == ContactKind.ORG:
+        skipped.update(PARENT_LINES)
     lines += _unmodeled_lines(extra, skipped)
 
     body = "".join(_fold(line) for line in lines)
     return f"BEGIN:VCARD\r\n{body}END:VCARD\r\n"
+
+
+def _org_item(contact: Contact, full_name: str) -> dict[str, str] | None:
+    """The ORG columns of *contact*, or None for no ORG line.
+
+    The ORG of an organization holds only its name, *full_name*. Apple Contacts shows
+    this name as the title of the card. DAVx5 can make a new FN from the
+    ORG. The parent columns go on separate lines.
+    """
+    merged = contact.merged_value
+    if merged("kind") == ContactKind.ORG:
+        if not full_name:
+            return None
+        return {"full_name": full_name, "company": "", "department": ""}
+    item = {
+        "company": merged("company") or "",
+        "department": merged("department") or "",
+    }
+    return item if any(item.values()) else None
+
+
+def _parent_lines(contact: Contact) -> list[str]:
+    """The parent lines of an organization."""
+    merged = contact.merged_value
+    if merged("kind") != ContactKind.ORG:
+        return []
+    return [
+        f"{name}:{_escape(value)}"
+        for name, column in PARENT_LINES.items()
+        if (value := merged(column))
+    ]
 
 
 def _kind_lines(kind):
