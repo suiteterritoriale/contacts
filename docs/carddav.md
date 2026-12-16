@@ -152,14 +152,6 @@ predicate the REST API uses. `directory` is read-only for everyone, even
 the administrators who edit the organization's rows in the web app.
 CardDAV adds a protocol, never a permission.
 
-macOS Contacts syncs only one address book per account: the one whose
-address comes first in alphabetical order. That is `contacts`, so a Mac
-shows the user's own contacts and not the directory.
-
-`/carddav/addressbooks/personal/` is the older address of `contacts`. It
-works the same, so devices set up with it keep their sync. The home does
-not list it.
-
 ### Card names
 
 A card created by a client keeps the name the client chose for it (Apple
@@ -379,6 +371,8 @@ colleague's book does not invalidate this one's tokens. Schedule
 - **No `getcontentlength`**: clients that display card sizes show nothing.
 - **`PROPFIND Depth:1` and `addressbook-query` are unpaginated**: a very
   large address book is rendered in a single response.
+- **macOS Contacts shows only `contacts`**: it syncs one address book per
+  account, the first in alphabetical order.
 - **One address book per kind.** Users cannot create additional books:
   there is no model for "a book".
 - **No `CARDDAV:no-uid-conflict` check**: two cards of one book may carry
