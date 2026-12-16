@@ -8,6 +8,7 @@ from rest_framework import serializers
 from core import models, validators
 from core.entitlements import EntitlementsUnavailableError, get_user_entitlements
 from core.enums import ChannelScope, ChannelScopeLevel, ChannelType, Scope
+from core.services import address_book
 
 
 def _acting_user(context):
@@ -130,6 +131,17 @@ def _typed_values():
     )
 
 
+class CorrespondentSerializer(serializers.ModelSerializer):
+    """Serialize a correspondent: an address the user interacted with."""
+
+    email = serializers.CharField(source="value", read_only=True)
+
+    class Meta:
+        model = models.Correspondent
+        fields = ["id", "name", "email"]
+        read_only_fields = fields
+
+
 class ContactLabelSerializer(serializers.ModelSerializer):
     """Serialize contact labels (libellés)."""
 
@@ -175,12 +187,22 @@ class ContactSerializer(serializers.ModelSerializer):
     is_org_contact = serializers.BooleanField(
         default=False,
         help_text=(
-            "In the organization's shared address book. Set at creation, by "
-            "an administrator only; fixed afterwards."
+            "The row belongs to the organization. An overlay belongs to its "
+            "owner. Set at creation, by an administrator only; fixed "
+            "afterwards."
+        ),
+    )
+    address_book = serializers.ChoiceField(
+        choices=[(scope.value, scope.value) for scope in Scope],
+        read_only=True,
+        help_text=(
+            "The address book the contact shows in, in lists and filters. An "
+            "overlay shows in the address book of the contact it overlays."
         ),
     )
     is_writable = serializers.SerializerMethodField(read_only=True)
     is_favorite = serializers.SerializerMethodField(read_only=True)
+    is_me = serializers.SerializerMethodField(read_only=True)
     group_ids = serializers.SerializerMethodField(read_only=True)
     label_ids = serializers.PrimaryKeyRelatedField(
         source="labels",
@@ -213,7 +235,9 @@ class ContactSerializer(serializers.ModelSerializer):
             "notes",
             "photo",
             "is_favorite",
+            "is_me",
             "is_org_contact",
+            "address_book",
             "is_writable",
             "source",
             "external_id",
@@ -229,6 +253,7 @@ class ContactSerializer(serializers.ModelSerializer):
             "id",
             "display_name",
             "is_favorite",
+            "is_me",
             "is_writable",
             "source",
             "external_id",
@@ -269,6 +294,19 @@ class ContactSerializer(serializers.ModelSerializer):
         return models.Contact.favorited_by.through.objects.filter(
             contact_id__in=rows, user_id=user.pk
         ).exists()
+
+    def get_is_me(self, contact) -> bool:
+        """Whether this contact, or the row it overlays, is the user's own card.
+
+        A card in the trash, or an overlay of a card in the trash, is not.
+        """
+        user = _acting_user(self.context)
+        if user is None or user.me_card_id is None:
+            return False
+        return user.me_card_id in (
+            contact.pk,
+            contact.overlay_of_id,
+        ) and not address_book.in_trash(contact)
 
     @extend_schema_field(serializers.ListField(child=serializers.UUIDField()))
     def get_group_ids(self, contact):
@@ -425,7 +463,9 @@ class ContactListSerializer(ContactSerializer):
             "job_title",
             "photo",
             "is_favorite",
+            "is_me",
             "is_org_contact",
+            "address_book",
             "is_writable",
             "source",
             "overlay_of",
@@ -672,6 +712,21 @@ class GroupMemberSerializer(serializers.Serializer):  # pylint: disable=abstract
     contact_id = serializers.UUIDField()
 
 
+class AddMeSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """The card that the user adds to a group when they add themselves.
+
+    The contact is null when the user has no such card yet.
+    """
+
+    contact = ContactListSerializer(allow_null=True, read_only=True)
+
+
+class MeCardSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """Payload that sets the own card of the user."""
+
+    contact_id = serializers.UUIDField()
+
+
 class FileUploadSerializer(serializers.Serializer):  # pylint: disable=abstract-method
     """Multipart payload of import endpoints."""
 
@@ -698,10 +753,18 @@ class ImportErrorDetailSerializer(serializers.Serializer):  # pylint: disable=ab
     entry = serializers.IntegerField(
         allow_null=True, help_text="1-based position; null for the whole file."
     )
+    line = serializers.IntegerField(
+        allow_null=True,
+        help_text=(
+            "Line of a CSV file where the row starts, counted from 1, header"
+            " included; null for a vCard file and for the whole file."
+        ),
+    )
     name = serializers.CharField(allow_blank=True)
     reason = serializers.ChoiceField(
         choices=[
             "unreadable",
+            "no_known_column",
             "no_name",
             "invalid_email",
             "invalid_phone",
@@ -723,6 +786,20 @@ class ImportResultSerializer(serializers.Serializer):  # pylint: disable=abstrac
     total = serializers.IntegerField()
     groups = serializers.IntegerField(help_text="Groups imported from group cards.")
     error_details = ImportErrorDetailSerializer(many=True)
+    skipped_names = serializers.ListField(
+        child=serializers.CharField(allow_blank=True),
+        help_text="Full names of the skipped contacts, after parsing (at most 20).",
+    )
+    ignored_columns = serializers.ListField(
+        child=serializers.CharField(),
+        help_text=(
+            "Header names of the CSV columns that have data but are not read"
+            " (at most 20)."
+        ),
+    )
+    ignored_column_count = serializers.IntegerField(
+        help_text="Number of the CSV columns that have data but are not read."
+    )
 
 
 class TaskStatusSerializer(serializers.Serializer):  # pylint: disable=abstract-method
@@ -754,11 +831,42 @@ class ConfigSerializer(serializers.Serializer):  # pylint: disable=abstract-meth
     FRONTEND_LAGAUFRE_ENABLED = serializers.BooleanField()
     FRONTEND_LAGAUFRE_WIDGET_PATH = serializers.CharField(allow_null=True)
     FRONTEND_LAGAUFRE_WIDGET_API_URL = serializers.CharField(allow_null=True)
+    FRONTEND_SILENT_LOGIN_ENABLED = serializers.BooleanField()
     FRONTEND_MESSAGES_COMPOSE_URL = serializers.CharField(allow_blank=True)
     TRASHBIN_CUTOFF_DAYS = serializers.IntegerField()
+    IMPORT_MAX_FILE_SIZE = serializers.IntegerField(
+        help_text="Largest file that the import accepts, in bytes."
+    )
     FEATURE_CARDDAV = serializers.BooleanField()
     LANGUAGES = serializers.ListField(
         child=serializers.ListField(child=serializers.CharField())
     )
     LANGUAGE_CODE = serializers.CharField()
     theme_customization = serializers.DictField()
+
+
+@extend_schema_field(ContactSerializer)
+class _DeferredContactField(serializers.DictField):
+    """A contact as an object. Its fields are not checked here.
+
+    The schema shows ``ContactSerializer``. The caller checks the fields
+    when it creates the contact.
+    """
+
+
+class PromoteCorrespondentSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """The body of a promotion of a correspondent.
+
+    It checks ``email`` and that ``contact`` is an object. The fields of
+    ``contact`` are checked only when the promotion creates a contact.
+    """
+
+    email = serializers.EmailField(
+        max_length=254,
+        help_text=(
+            "The address of the correspondent, as listed. When the "
+            "correspondent is gone, it finds the contact currently visible "
+            "under that address."
+        ),
+    )
+    contact = _DeferredContactField(help_text="The new contact.")

@@ -19,10 +19,11 @@ UTF-8 with optional BOM)::
   export needs, each with an optional ``_type`` column (``work``,
   ``home``, ``cell``, ``other``..., French words accepted). Without one,
   emails, phones and addresses are ``work``.
-- ``labels``: label names separated by ``;`` inside the cell (or ``,``
-  when the file delimiter is ``;``).
+- ``labels``: label names separated by ``;`` inside the cell. In a file
+  separated by ``;``, a cell without ``;`` is split on ``,``.
 
-Unknown columns are ignored. Common alternative headers are mapped:
+Unknown columns are ignored, and the import result names those with data.
+A file with no known column is refused. Common alternative headers are mapped:
 French ones (``prenom``, ``nom``, ``courriel``, ``telephone``,
 ``organisme``, ``service``, ``poste``...), plain ``email`` / ``phone`` /
 ``phone2`` columns, and Google Contacts and Outlook exports. The import
@@ -316,12 +317,32 @@ def _resolve_header(cells):
     return columns
 
 
+class NoKnownColumnError(ValueError):
+    """The header of a CSV file has no column that the import reads."""
+
+
 def parse_csv(data):
     """Parse CSV bytes/str into Contact field dicts.
 
     Returns ``(cards, errors)``; each card holds the same Contact fields and
     ``label_names`` as a ``vcf_service.parse_vcf`` card, without ``photo``
-    or ``vcard_extra``.
+    or ``vcard_extra``. A card also holds ``line``: the line of the file
+    where its row starts, counted from 1, header included. Raises
+    ``NoKnownColumnError`` as ``parse_csv_file``.
+    """
+    cards, _ignored, errors = parse_csv_file(data)
+    return cards, errors
+
+
+def parse_csv_file(data):
+    """Parse CSV bytes/str into ``(cards, ignored_columns, errors)``.
+
+    *cards* and *errors* as ``parse_csv``. *ignored_columns* are the header
+    names of the columns that the parser does not read and that have a
+    value in at least one row: the data that the import loses.
+
+    Raises ``NoKnownColumnError`` when no header cell is known. The parser
+    refuses such a file, so that it does not import wrong data.
     """
     data = decode_text(data)
 
@@ -330,23 +351,23 @@ def parse_csv(data):
     except csv.Error:
         dialect = csv.excel
 
-    rows, errors = _read_rows(data, dialect)
+    rows, lines, errors = _read_rows(data, dialect)
     if not rows:
-        return [], errors
+        return [], [], errors
 
     columns = _resolve_header(rows[0])
     if not any(columns):
-        # No recognizable header: refuse rather than mis-import.
-        return [], errors + len(rows)
+        raise NoKnownColumnError
 
     label_separator = "," if dialect.delimiter == ";" else ";"
     cards = []
     failures = 0
-    for row in rows[1:]:
+    for row, line in zip(rows[1:], lines[1:], strict=True):
         if not any(cell.strip() for cell in row):
             continue
         try:
-            cards.append(_to_fields(*_read_row(columns, row), label_separator))
+            card = _to_fields(*_read_row(columns, row), label_separator)
+            cards.append({**card, "line": line})
         except Exception:  # pylint: disable=broad-exception-caught
             # One traceback is sufficient. A file can contain many bad rows.
             if not failures:
@@ -354,20 +375,38 @@ def parse_csv(data):
             failures += 1
     if failures > 1:
         logger.error("Failed to parse %d CSV rows", failures)
-    return cards, errors + failures
+    return cards, _ignored_columns(rows, columns), errors + failures
+
+
+def _ignored_columns(rows, columns):
+    """The header names of the unread columns that have a value in a row."""
+    header = rows[0]
+    unread = [
+        position
+        for position, column in enumerate(columns)
+        if column is None and header[position].strip()
+    ]
+    return [
+        header[position].strip()
+        for position in unread
+        if any(position < len(row) and row[position].strip() for row in rows[1:])
+    ]
 
 
 def _read_rows(data, dialect):
     """Read every row, skipping the ones the csv module rejects.
 
-    Returns ``(rows, errors)``. A malformed row (e.g. a field over the csv
-    module's size limit) counts as one error instead of aborting the file.
+    Returns ``(rows, lines, errors)``. *lines* holds the line of the file
+    where each row starts. A row can span lines: a quoted cell can contain
+    line breaks. A malformed row (e.g. a field over the csv module's size
+    limit) counts as one error instead of aborting the file.
     """
     reader = csv.reader(io.StringIO(data), dialect)
-    rows = []
+    rows, lines = [], []
     errors = 0
     first_error = None
     while True:
+        line = reader.line_num + 1
         try:
             row = next(reader)
         except StopIteration:
@@ -377,13 +416,14 @@ def _read_rows(data, dialect):
             errors += 1
             continue
         rows.append(row)
+        lines.append(line)
     if errors:
         # Write one record for the file. A small binary file can contain
         # thousands of unreadable rows.
         logger.warning(
             "Skipped %d unreadable CSV rows, the first one: %s", errors, first_error
         )
-    return rows, errors
+    return rows, lines, errors
 
 
 def _read_row(columns, row):
@@ -439,14 +479,23 @@ def _address_text(entry):
 
 
 def _typed_lists(entries):
-    """The emails/phones/addresses/urls lists of one row, in slot order."""
+    """The emails/phones/addresses/urls lists of one row, in slot order.
+
+    Google puts the values of one label in one cell, separated by " ::: "
+    ("a@x.org ::: b@y.org"). Each value becomes an entry with the type of
+    the cell. The spaces are part of the separator: a URL can contain
+    ":::". An address is one value: it can contain any text.
+    """
     lists = {field: [] for field in TYPED_KINDS.values()}
     for (kind, _slot), entry in sorted(entries.items(), key=lambda item: item[0][1]):
-        value = _address_text(entry) if kind == "address" else entry.get("value")
-        if value:
-            lists[TYPED_KINDS[kind]].append(
-                {"type": entry.get("type", _DEFAULT_TYPES[kind]), "value": value}
-            )
+        if kind == "address":
+            values = [_address_text(entry)]
+        else:
+            values = [part.strip() for part in entry.get("value", "").split(" ::: ")]
+        entry_type = entry.get("type", _DEFAULT_TYPES[kind])
+        lists[TYPED_KINDS[kind]] += [
+            {"type": entry_type, "value": value} for value in values if value
+        ]
     return lists
 
 
@@ -457,7 +506,14 @@ def _label_names(cell, separator):
     the mark is dropped, the import decides what they stand for (see
     ``core.tasks.GOOGLE_SYSTEM_LABELS``).
     """
-    parts = cell.split(":::") if ":::" in cell else cell.split(separator)
+    if ":::" in cell:
+        parts = cell.split(":::")
+    elif ";" in cell:
+        # A spreadsheet app can save the file with another separator: the
+        # ";" of the cell stays the separator of its labels.
+        parts = cell.split(";")
+    else:
+        parts = cell.split(separator)
     names = (part.strip().removeprefix("*").strip() for part in parts)
     return [name for name in names if name]
 

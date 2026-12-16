@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { TFunction } from "i18next";
 import { colorOf, initialsOf } from "../components/avatar/ContactAvatar";
 import { deleteModalPrefix } from "../components/contact-detail/DeleteContactModal";
-import { filtersFromSearch, parseContactsSearch } from "../navigation";
+import { filtersFromSearch, parseContactsSearch, replaceListFilter } from "../navigation";
 import {
+  addMeRow,
   honorificOf,
   composedNameOf,
   contactMatches,
@@ -74,26 +75,37 @@ describe("name helpers", () => {
 describe("parseContactsSearch", () => {
   it("keeps known non-empty values only", () => {
     expect(
-      parseContactsSearch({ q: "jean", label: "l1", favorites: "1", sort: "desc", other: "x" }),
-    ).toEqual({ q: "jean", label: "l1", favorites: "1", sort: "desc" });
+      parseContactsSearch({
+        q: "jean",
+        label: "l1",
+        favorites: "1",
+        sort: "desc",
+        book: "organization",
+        other: "x",
+      }),
+    ).toEqual({ q: "jean", label: "l1", favorites: "1", sort: "desc", book: "organization" });
   });
 
   it("drops empty or unexpected values", () => {
-    expect(parseContactsSearch({ q: "", favorites: "true", sort: "asc", label: 3 })).toEqual({
+    expect(
+      parseContactsSearch({ q: "", favorites: "true", sort: "asc", label: 3, book: "all" }),
+    ).toEqual({
       q: undefined,
       label: undefined,
       favorites: undefined,
       sort: undefined,
+      book: undefined,
     });
   });
 });
 
 describe("filtersFromSearch", () => {
   it("maps URL flags to API filters", () => {
-    expect(filtersFromSearch({ q: "a", favorites: "1", sort: "desc" })).toEqual({
+    expect(filtersFromSearch({ q: "a", favorites: "1", sort: "desc", book: "personal" })).toEqual({
       q: "a",
       label: undefined,
       favorites: true,
+      book: "personal",
       sortDesc: true,
     });
     expect(filtersFromSearch({})).toEqual({
@@ -101,6 +113,33 @@ describe("filtersFromSearch", () => {
       label: undefined,
       favorites: false,
       sortDesc: false,
+    });
+  });
+});
+
+describe("replaceListFilter", () => {
+  const from = { q: "jean", sort: "desc", label: "l1", favorites: "1", book: "personal" } as const;
+
+  it("sets one filter and clears the others", () => {
+    expect(replaceListFilter(from, { book: "organization" })).toMatchObject({
+      label: undefined,
+      favorites: undefined,
+      book: "organization",
+    });
+    expect(replaceListFilter(from, { label: "l2" })).toMatchObject({
+      label: "l2",
+      favorites: undefined,
+      book: undefined,
+    });
+  });
+
+  it("clears every filter but keeps the search text and the sort", () => {
+    expect(replaceListFilter(from)).toEqual({
+      q: "jean",
+      sort: "desc",
+      label: undefined,
+      favorites: undefined,
+      book: undefined,
     });
   });
 });
@@ -183,5 +222,36 @@ describe("deleteModalPrefix", () => {
   it("uses the revert wording for overlays and trash wording otherwise", () => {
     expect(deleteModalPrefix({ overlay_of: "abc" })).toBe("contacts.revertModal");
     expect(deleteModalPrefix({ overlay_of: null })).toBe("contacts.deleteModal");
+  });
+});
+
+describe("addMeRow", () => {
+  const card = { id: "c1", display_name: "Camille Martin", emails: [{ value: "c@example.org" }] };
+  const account = { email: "me@example.org", full_name: "Me" };
+
+  it("shows the card of the server", () => {
+    expect(addMeRow(card, {}, account, new Set())).toEqual({
+      display_name: "Camille Martin",
+      emails: [{ value: "c@example.org" }],
+    });
+  });
+
+  it("shows no row to a member", () => {
+    expect(addMeRow(card, {}, account, new Set(["c1"]))).toBeNull();
+  });
+
+  it("shows the account in a personal group without a card", () => {
+    expect(addMeRow(null, { is_org_group: false }, account, new Set())).toEqual({
+      display_name: "Me",
+      emails: [{ value: "me@example.org" }],
+    });
+  });
+
+  it("shows no row in a shared group without a card", () => {
+    expect(addMeRow(null, { is_org_group: true }, account, new Set())).toBeNull();
+  });
+
+  it("shows no row without a card and an account email", () => {
+    expect(addMeRow(null, {}, { full_name: "Me" }, new Set())).toBeNull();
   });
 });

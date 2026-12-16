@@ -49,6 +49,12 @@
 			header_up X-Forwarded-For {client_ip}
 		}
 
+		# API for the other apps of La Suite
+		reverse_proxy /external_api/* {$CONTACTS_FRONTEND_BACKEND_SERVER:localhost:8000} {
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-For {client_ip}
+		}
+
 		# CardDAV and its RFC 6764 discovery URL
 		@carddav path /carddav /carddav/* /.well-known/carddav /.well-known/carddav/
 		reverse_proxy @carddav {$CONTACTS_FRONTEND_BACKEND_SERVER:localhost:8000} {

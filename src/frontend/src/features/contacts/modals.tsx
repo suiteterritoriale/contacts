@@ -11,11 +11,20 @@ import { DeleteGroupModal } from "./components/groups/DeleteGroupModal";
 import { GroupFormModal } from "./components/groups/GroupFormModal";
 import { ImportContactsModal } from "./components/import/ImportContactsModal";
 import { SettingsModal } from "./components/settings/SettingsModal";
+import type { Correspondent } from "@/features/api/gen/models";
 import type { Contact, ContactGroup, ContactListItem } from "./types";
 
 type ModalState =
-  /** `forkSourceId`: edit a local copy of that read-only contact. */
-  | { kind: "contact-form"; contact: Contact | null; forkSourceId?: string }
+  /**
+   * `forkSourceId`: edit a local copy of that read-only contact.
+   * `promote`: the correspondent that the new contact replaces.
+   */
+  | {
+      kind: "contact-form";
+      contact: Contact | null;
+      forkSourceId?: string;
+      promote?: Correspondent;
+    }
   | { kind: "delete-contact"; contact: Contact | ContactListItem; permanent: boolean }
   | { kind: "share-contact"; contact: Contact }
   | { kind: "group-form"; group?: ContactGroup }
@@ -45,6 +54,7 @@ export const ContactsModalsProvider = ({ children }: PropsWithChildren) => {
           isOpen
           contact={modal.contact}
           forkSourceId={modal.forkSourceId}
+          promote={modal.promote}
           onClose={close}
           onSaved={(saved) =>
             void navigate({

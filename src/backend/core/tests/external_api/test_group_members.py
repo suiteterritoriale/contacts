@@ -39,7 +39,7 @@ def test_members_are_listed_alphabetically_with_the_group(api, user):
         "uid": f"urn:uuid:{team.pk}",
         "kind": "group",
         "name": {"full": "Team"},
-        "numerique.gouv.fr:isOrg": False,
+        "numerique.gouv.fr:scope": "personal",
         "numerique.gouv.fr:source": "",
         "numerique.gouv.fr:membersCount": 2,
     }
@@ -65,7 +65,7 @@ def test_members_without_email_are_kept(api, user):
             "uid": f"urn:uuid:{nomail.pk}",
             "kind": "individual",
             "name": {"full": "No mail"},
-            "numerique.gouv.fr:isOrg": False,
+            "numerique.gouv.fr:scope": "personal",
             "numerique.gouv.fr:source": "",
         }
     ]

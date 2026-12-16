@@ -1,10 +1,16 @@
 """Time the people & group search on benchmark data (see seed_benchmark).
 
-Calls ``core.services.search.search`` directly, as the benchmark user, for a
-fixed list of common and rare queries: no HTTP and no authentication, only
-what Contacts owns. Reports p50 / p95 per query and overall, against the
-50 ms target of docs/resource_server.md ("Performance"), and exits with an
-error when the overall p95 is over it (the weekly CI run relies on that).
+The command runs a fixed list of queries as the benchmark user. Some
+queries search all the card kinds, and some search one card kind.
+
+It calls ``core.services.search.search`` directly. Thus the times do not
+include HTTP or authentication.
+
+For each query, it shows the p50 and the p95 times. It also shows them for
+all the counted queries together. The ``kind=org`` queries are not counted:
+they show a known limit. The target is 50 ms (docs/resource_server.md,
+"Performance"). When the p95 of the counted queries reaches the target,
+the command fails. The weekly CI run uses this failure.
 """
 
 import statistics
@@ -14,6 +20,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
 from core import models
+from core.services import jscontact
 from core.services.search import search
 
 from .seed_benchmark import BENCHMARK_EMAIL
@@ -33,6 +40,53 @@ QUERIES = {
     "phone digits": "0612",
     "group word": "service",
 }
+# Queries with kind=individual: (text, kinds). With this kind, the search
+# adds a kind filter to its SQL queries. These queries time the filter.
+KIND_QUERIES = {
+    "individual: empty": ("", (jscontact.INDIVIDUAL,)),
+    "individual: 2 let.": ("ma", (jscontact.INDIVIDUAL,)),
+    "individual: name": ("martin", (jscontact.INDIVIDUAL,)),
+}
+# Queries with kind=org alone: (text, kinds). No caller sends this kind alone,
+# and no index serves it. The table shows these queries, but the overall p95
+# does not count them.
+INFO_QUERIES = {
+    "org: 1 letter": ("m", (jscontact.ORG,)),
+    "org: 2 letters": ("ma", (jscontact.ORG,)),
+    "org: common name": ("martin", (jscontact.ORG,)),
+    "org: no structure": ("jean", (jscontact.ORG,)),
+}
+
+
+def _queries():
+    """All the queries: ``(label, (text, kinds), counted)``.
+
+    The overall p95 counts only the queries with *counted* true.
+    """
+    return [
+        *((label, (text, jscontact.KINDS), True) for label, text in QUERIES.items()),
+        *((label, query, True) for label, query in KIND_QUERIES.items()),
+        *((label, query, False) for label, query in INFO_QUERIES.items()),
+    ]
+
+
+def _time(user, text, kinds, *, runs, limit):
+    """Run one search *runs* times after a warm-up.
+
+    Returns the timings in ms, then the SQL queries and the results of a run.
+    """
+    timings, sql_count, found = [], 0, 0
+    for run in range(runs + 1):
+        counter = _QueryCounter()
+        with transaction.atomic(), connection.execute_wrapper(counter):
+            started = time.perf_counter()
+            results = search(user, text, kinds=kinds, limit=limit)
+            elapsed = (time.perf_counter() - started) * 1000
+        if run == 0:
+            continue  # warm-up
+        timings.append(elapsed)
+        sql_count, found = counter.count, len(results)
+    return timings, sql_count, found
 
 
 class _QueryCounter:
@@ -65,7 +119,7 @@ class Command(BaseCommand):
             "--target-ms",
             type=float,
             default=TARGET_MS,
-            help="Fail when the overall p95 reaches it.",
+            help="Fail when the p95 of the counted queries reaches it.",
         )
 
     def handle(self, *args, **options):
@@ -91,21 +145,16 @@ class Command(BaseCommand):
 
         target = options["target_ms"]
         everything = []
-        for label, text in QUERIES.items():
-            timings, sql_count, found = [], 0, 0
-            for run in range(options["runs"] + 1):
-                counter = _QueryCounter()
-                with transaction.atomic(), connection.execute_wrapper(counter):
-                    started = time.perf_counter()
-                    results = search(user, text, limit=options["limit"])
-                    elapsed = (time.perf_counter() - started) * 1000
-                if run == 0:
-                    continue  # warm-up
-                timings.append(elapsed)
-                sql_count, found = counter.count, len(results)
-            everything += timings
+        for label, (text, kinds), counted in _queries():
+            timings, sql_count, found = _time(
+                user, text, kinds, runs=options["runs"], limit=options["limit"]
+            )
             p95 = _percentile(timings, 0.95)
-            flag = "" if p95 < target else "  ← over target"
+            if counted:
+                everything += timings
+                flag = "" if p95 < target else "  ← over target"
+            else:
+                flag = "  (not counted)"
             self.stdout.write(
                 f"{label:<20} {found:>7} {sql_count:>4} "
                 f"{statistics.median(timings):>8.1f} {p95:>8.1f}{flag}"
@@ -113,7 +162,7 @@ class Command(BaseCommand):
 
         p95 = _percentile(everything, 0.95)
         self.stdout.write(
-            f"\nAll queries: p50 {statistics.median(everything):.1f} ms, "
+            f"\nCounted queries: p50 {statistics.median(everything):.1f} ms, "
             f"p95 {p95:.1f} ms (target < {target:g} ms)"
         )
         if p95 >= target:

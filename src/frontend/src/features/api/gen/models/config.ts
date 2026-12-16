@@ -31,8 +31,11 @@ export interface Config {
   FRONTEND_LAGAUFRE_WIDGET_PATH: string | null;
   /** @nullable */
   FRONTEND_LAGAUFRE_WIDGET_API_URL: string | null;
+  FRONTEND_SILENT_LOGIN_ENABLED: boolean;
   FRONTEND_MESSAGES_COMPOSE_URL: string;
   TRASHBIN_CUTOFF_DAYS: number;
+  /** Largest file that the import accepts, in bytes. */
+  IMPORT_MAX_FILE_SIZE: number;
   FEATURE_CARDDAV: boolean;
   LANGUAGES: string[][];
   LANGUAGE_CODE: string;

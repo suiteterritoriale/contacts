@@ -18,6 +18,12 @@ logger = logging.getLogger(__name__)
 # still counts them all; this only bounds what travels back to the browser.
 MAX_ERROR_DETAILS = 20
 
+# How many unread columns the result names.
+MAX_IGNORED_COLUMNS = 20
+
+# Most skipped contacts that an import result names.
+MAX_SKIPPED_NAMES = 20
+
 # How many characters of a refused value an error detail quotes.
 MAX_QUOTED_VALUE_LENGTH = 100
 
@@ -203,10 +209,11 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
     The group cards of a vCard file are imported after the contacts (see
     ``_import_groups``).
 
-    Returns ``{imported, skipped, errors, total, groups, error_details}``.
-    Parser exceptions propagate to the caller.
+    Returns ``{imported, skipped, errors, total, groups, error_details,
+    skipped_names, ignored_columns, ignored_column_count}``. Parser exceptions propagate to the
+    caller.
     """
-    from core.services.csv_service import parse_csv  # noqa: PLC0415
+    from core.services.csv_service import parse_csv_file  # noqa: PLC0415
     from core.services.vcf_service import (  # noqa: PLC0415
         parse_vcf_file,
         stored_uid,
@@ -214,8 +221,11 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
 
     set_task_progress(0, {"message": "Parsing file..."})
 
+    # A vCard keeps the properties without a column in vcard_extra, so it
+    # has no ignored column.
+    ignored_columns = []
     if file_format == "csv":
-        cards, parse_errors = parse_csv(data)
+        cards, ignored_columns, parse_errors = parse_csv_file(data)
         groups = []
     else:
         cards, groups, parse_errors = parse_vcf_file(data)
@@ -231,9 +241,13 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
     # to show the user a list, not to ship the whole file back.
     details = []
     if parse_errors:
-        details.append({"entry": None, "name": "", "reason": "unreadable"})
+        details.append(
+            {"entry": None, "line": None, "name": "", "reason": "unreadable"}
+        )
+    skipped_names = []
 
     for index, fields in enumerate(cards):
+        line = fields.pop("line", None)
         uid = stored_uid(fields.get("vcard_extra") or {})
         outcome, contact_id, reason, value = _import_card(
             user, fields, uid, known, scope
@@ -244,13 +258,17 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
                 details.append(
                     {
                         "entry": index + 1,
+                        "line": line,
                         "name": fields["full_name"],
                         "reason": reason,
                         "value": _quoted(value),
                     }
                 )
-        elif uid:
-            uids[uid] = contact_id
+        else:
+            if outcome == "skipped" and len(skipped_names) < MAX_SKIPPED_NAMES:
+                skipped_names.append(fields["full_name"])
+            if uid:
+                uids[uid] = contact_id
 
         if total and index % 20 == 0:
             set_task_progress(
@@ -265,6 +283,9 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
         "total": total,
         "groups": _import_groups(user, groups, uids, scope),
         "error_details": details,
+        "skipped_names": skipped_names,
+        "ignored_columns": ignored_columns[:MAX_IGNORED_COLUMNS],
+        "ignored_column_count": len(ignored_columns),
     }
     set_task_progress(100, {"message": "Import complete", **result})
     return result
@@ -365,8 +386,12 @@ def _contacts_with_uids(user, uids, scope):
     }
 
 
-def _failure(error):
-    """Task result for a file that could not be imported at all."""
+def _failure(error, reason="unreadable"):
+    """Task result for a failed import.
+
+    The counts are placeholders. They do not show the contacts that the
+    task saved before the error.
+    """
     return {
         "status": "FAILURE",
         "result": {
@@ -375,7 +400,12 @@ def _failure(error):
             "errors": 1,
             "total": 0,
             "groups": 0,
-            "error_details": [{"entry": None, "name": "", "reason": "unreadable"}],
+            "error_details": [
+                {"entry": None, "line": None, "name": "", "reason": reason}
+            ],
+            "skipped_names": [],
+            "ignored_columns": [],
+            "ignored_column_count": 0,
         },
         "error": error,
     }
@@ -391,6 +421,7 @@ def import_contacts_task(user_id, file_format, file_key, scope=Scope.PERSONAL.va
     ``{status, result, error}`` shape ``TaskDetailView`` unpacks.
     """
     from core.models import User  # noqa: PLC0415
+    from core.services.csv_service import NoKnownColumnError  # noqa: PLC0415
 
     data = cache.get(file_key)
     cache.delete(file_key)
@@ -400,7 +431,53 @@ def import_contacts_task(user_id, file_format, file_key, scope=Scope.PERSONAL.va
     user = User.objects.get(pk=user_id)
     try:
         result = import_contacts(user, file_format, data, Scope(scope))
+    except NoKnownColumnError:
+        return _failure("The file has no known column.", "no_known_column")
     except Exception:  # pylint: disable=broad-exception-caught
         logger.exception("Import of a %s file failed", file_format)
         return _failure("The file could not be read.")
     return {"status": "SUCCESS", "result": result, "error": None}
+
+
+def queue_reconciliation(*, contact_id=None, user_id=None, addresses=None):
+    """Queue ``reconcile_correspondents_task`` after the commit.
+
+    A failure to queue it (the broker is down) is logged, and the write goes
+    on.
+    """
+
+    def queue():
+        reconcile_correspondents_task.send(
+            contact_id=str(contact_id) if contact_id else None,
+            user_id=str(user_id) if user_id else None,
+            addresses=list(addresses) if addresses is not None else None,
+        )
+
+    transaction.on_commit(queue, robust=True)
+
+
+@register_task(queue="default", store_results=False)
+def reconcile_correspondents_task(contact_id=None, user_id=None, addresses=None):
+    """Merge the correspondents that a write made redundant.
+
+    With *contact_id*, see ``correspondents.reconcile_contact``. Without it,
+    reconcile the correspondents of *user_id*: only those of *addresses*,
+    when given. The task loads the user when it runs. It skips a user who is
+    missing or inactive, or whose organization changed between that load
+    and the lock.
+    """
+    from django.core.exceptions import PermissionDenied  # noqa: PLC0415
+
+    from core.models import User  # noqa: PLC0415
+    from core.services import correspondents  # noqa: PLC0415
+
+    if contact_id is not None:
+        correspondents.reconcile_contact(contact_id, user_id)
+        return
+    user = User.objects.filter(pk=user_id).first()
+    if user is None:
+        return
+    try:
+        correspondents.reconcile(user, addresses)
+    except PermissionDenied:
+        return

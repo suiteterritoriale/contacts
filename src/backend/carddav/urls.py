@@ -12,7 +12,8 @@ host name and the client finds the service from there.
 from django.urls import re_path
 from django.views.decorators.csrf import csrf_exempt
 
-from carddav.views import CardDAVView, well_known
+from carddav.discovery import well_known
+from carddav.views import CardDAVView
 
 urlpatterns = [
     re_path(

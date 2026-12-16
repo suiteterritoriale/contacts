@@ -14,7 +14,7 @@ import { ConfigProvider } from "@/features/config/ConfigProvider";
 import { LeftPanelProvider } from "@/features/layouts/contexts/LeftPanelContext";
 import { APIError, errorToString } from "@/features/api/APIError";
 import { capitalizeRegion } from "@/features/i18n/utils";
-import { addToast, ToasterItem } from "@/features/ui/components/toaster/Toaster";
+import { addToast, Toaster, ToasterItem } from "@/features/ui/components/toaster/Toaster";
 
 const onError = (error: Error, query: unknown) => {
   if ((query as Query).meta?.noGlobalError) {
@@ -64,6 +64,7 @@ const RootShell = () => {
         <ConfigProvider>
           <LeftPanelProvider>
             <Outlet />
+            <Toaster />
           </LeftPanelProvider>
         </ConfigProvider>
       </CunninghamProvider>

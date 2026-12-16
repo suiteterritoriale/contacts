@@ -281,6 +281,18 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "book",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "organization",
+                                "personal"
+                            ]
+                        },
+                        "description": "Filter by address book. An overlay goes with the address book of the contact it overlays. The trash ignores this filter."
+                    },
+                    {
+                        "in": "query",
                         "name": "favorites",
                         "schema": {
                             "type": "boolean"
@@ -928,6 +940,161 @@
                 }
             }
         },
+        "/api/v1.0/correspondents/": {
+            "get": {
+                "operationId": "correspondents_list",
+                "description": "The user's correspondents: addresses they interacted with in other apps.\n\nThe web app shows them as \"Other contacts\".\n\nListed by rank, as the search ranks them. A delete removes the address\nand its score. A promotion adds it to the user's contacts, with its\nscore.",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "A page number within the paginated result set.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page_size",
+                        "required": false,
+                        "in": "query",
+                        "description": "Number of results to return per page.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Search name and email."
+                    }
+                ],
+                "tags": [
+                    "correspondents"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedCorrespondentList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1.0/correspondents/{id}/": {
+            "delete": {
+                "operationId": "correspondents_destroy",
+                "description": "The user's correspondents: addresses they interacted with in other apps.\n\nThe web app shows them as \"Other contacts\".\n\nListed by rank, as the search ranks them. A delete removes the address\nand its score. A promotion adds it to the user's contacts, with its\nscore.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "correspondents"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1.0/correspondents/{id}/promote/": {
+            "post": {
+                "operationId": "correspondents_promote_create",
+                "description": "Add this correspondent to the user's contacts, with its score.\n\n``201`` with the new contact, made from ``contact``. Only an\nadministrator can make it an organization contact.\n\n``200`` with a contact that the user already sees under the address.\nThe server does not apply ``contact`` to it. When the correspondent\nexists, its score goes to that contact. A retry finds the contact\nfor ``email`` in the current address book. It can be a different\ncontact.\n\n``404`` when the correspondent is gone and no contact has ``email``.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "correspondents"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PromoteCorrespondentRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Contact"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Contact"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1.0/groups/": {
             "get": {
                 "operationId": "groups_list",
@@ -1202,6 +1369,81 @@
                     },
                     "required": true
                 },
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1.0/groups/{id}/add-me/": {
+            "get": {
+                "operationId": "groups_add_me_retrieve",
+                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nGET only shows the card, or null. It changes nothing. POST adds the\ncard, and can create it. The card is the one the user set as their\nown card. Without one, it is the card the user sees under their own\nemail address, and it becomes their own card. Without such a card,\nPOST creates a personal card from the account. A shared group takes\nonly a card of the organization directory. When the own card is a\npersonal card, a shared group takes the directory card, and the own\ncard does not change.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AddMe"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "groups_add_me_create",
+                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nGET only shows the card, or null. It changes nothing. POST adds the\ncard, and can create it. The card is the one the user set as their\nown card. Without one, it is the card the user sees under their own\nemail address, and it becomes their own card. Without such a card,\nPOST creates a personal card from the account. A shared group takes\nonly a card of the organization directory. When the own card is a\npersonal card, a shared group takes the directory card, and the own\ncard does not change.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "groups"
+                ],
                 "security": [
                     {
                         "channelId": [],
@@ -1810,10 +2052,118 @@
                     }
                 }
             }
+        },
+        "/api/v1.0/users/me/card/": {
+            "get": {
+                "operationId": "users_me_card_retrieve",
+                "description": "Show (GET), set (PUT) or clear (DELETE) the own card of the user.\n\nGET gives the card as the user sees it: their overlay of the card,\nif they have one. Without an own card, GET gives 404. PUT takes the\nid of a contact that the user sees. The server stores the row that\nthe contact overlays, if it is an overlay.",
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Contact"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "put": {
+                "operationId": "users_me_card_update",
+                "description": "Show (GET), set (PUT) or clear (DELETE) the own card of the user.\n\nGET gives the card as the user sees it: their overlay of the card,\nif they have one. Without an own card, GET gives 404. PUT takes the\nid of a contact that the user sees. The server stores the row that\nthe contact overlays, if it is an overlay.",
+                "tags": [
+                    "users"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MeCardRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "users_me_card_destroy",
+                "description": "Show (GET), set (PUT) or clear (DELETE) the own card of the user.\n\nGET gives the card as the user sees it: their overlay of the card,\nif they have one. Without an own card, GET gives 404. PUT takes the\nid of a contact that the user sees. The server stores the row that\nthe contact overlays, if it is an overlay.",
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
         }
     },
     "components": {
         "schemas": {
+            "AddMe": {
+                "type": "object",
+                "description": "The card that the user adds to a group when they add themselves.\n\nThe contact is null when the user has no such card yet.",
+                "properties": {
+                    "contact": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ContactList"
+                            }
+                        ],
+                        "readOnly": true,
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "contact"
+                ]
+            },
+            "AddressBookEnum": {
+                "enum": [
+                    "personal",
+                    "organization"
+                ],
+                "type": "string",
+                "description": "* `personal` - personal\n* `organization` - organization"
+            },
             "Channel": {
                 "type": "object",
                 "description": "Read serializer for Channel model.",
@@ -2114,11 +2464,18 @@
                         "type": "string",
                         "nullable": true
                     },
+                    "FRONTEND_SILENT_LOGIN_ENABLED": {
+                        "type": "boolean"
+                    },
                     "FRONTEND_MESSAGES_COMPOSE_URL": {
                         "type": "string"
                     },
                     "TRASHBIN_CUTOFF_DAYS": {
                         "type": "integer"
+                    },
+                    "IMPORT_MAX_FILE_SIZE": {
+                        "type": "integer",
+                        "description": "Largest file that the import accepts, in bytes."
                     },
                     "FEATURE_CARDDAV": {
                         "type": "boolean"
@@ -2154,8 +2511,10 @@
                     "FRONTEND_LAGAUFRE_WIDGET_PATH",
                     "FRONTEND_MESSAGES_COMPOSE_URL",
                     "FRONTEND_MORE_LINK",
+                    "FRONTEND_SILENT_LOGIN_ENABLED",
                     "FRONTEND_TERMS_OF_SERVICE_URL",
                     "FRONTEND_THEME",
+                    "IMPORT_MAX_FILE_SIZE",
                     "LANGUAGES",
                     "LANGUAGE_CODE",
                     "TRASHBIN_CUTOFF_DAYS",
@@ -2251,10 +2610,24 @@
                         "description": "Whether the acting user starred this contact or the row it overlays.",
                         "readOnly": true
                     },
+                    "is_me": {
+                        "type": "boolean",
+                        "description": "Whether this contact, or the row it overlays, is the user's own card.\n\nA card in the trash, or an overlay of a card in the trash, is not.",
+                        "readOnly": true
+                    },
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
-                        "description": "In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards."
+                        "description": "The row belongs to the organization. An overlay belongs to its owner. Set at creation, by an administrator only; fixed afterwards."
+                    },
+                    "address_book": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AddressBookEnum"
+                            }
+                        ],
+                        "readOnly": true,
+                        "description": "The address book the contact shows in, in lists and filters. An overlay shows in the address book of the contact it overlays.\n\n* `personal` - personal\n* `organization` - organization"
                     },
                     "is_writable": {
                         "type": "boolean",
@@ -2319,6 +2692,7 @@
                     }
                 },
                 "required": [
+                    "address_book",
                     "created_at",
                     "deleted_at",
                     "display_name",
@@ -2326,6 +2700,7 @@
                     "group_ids",
                     "id",
                     "is_favorite",
+                    "is_me",
                     "is_writable",
                     "overlay_of",
                     "overridden_fields",
@@ -2557,10 +2932,24 @@
                         "description": "Whether the acting user starred this contact or the row it overlays.",
                         "readOnly": true
                     },
+                    "is_me": {
+                        "type": "boolean",
+                        "description": "Whether this contact, or the row it overlays, is the user's own card.\n\nA card in the trash, or an overlay of a card in the trash, is not.",
+                        "readOnly": true
+                    },
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
-                        "description": "In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards."
+                        "description": "The row belongs to the organization. An overlay belongs to its owner. Set at creation, by an administrator only; fixed afterwards."
+                    },
+                    "address_book": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AddressBookEnum"
+                            }
+                        ],
+                        "readOnly": true,
+                        "description": "The address book the contact shows in, in lists and filters. An overlay shows in the address book of the contact it overlays.\n\n* `personal` - personal\n* `organization` - organization"
                     },
                     "is_writable": {
                         "type": "boolean",
@@ -2596,6 +2985,7 @@
                     }
                 },
                 "required": [
+                    "address_book",
                     "company",
                     "department",
                     "display_name",
@@ -2606,6 +2996,7 @@
                     "group_ids",
                     "id",
                     "is_favorite",
+                    "is_me",
                     "is_writable",
                     "job_title",
                     "kind",
@@ -2691,7 +3082,7 @@
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
-                        "description": "In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards."
+                        "description": "The row belongs to the organization. An overlay belongs to its owner. Set at creation, by an administrator only; fixed afterwards."
                     },
                     "label_ids": {
                         "type": "array",
@@ -2702,6 +3093,31 @@
                         }
                     }
                 }
+            },
+            "Correspondent": {
+                "type": "object",
+                "description": "Serialize a correspondent: an address the user interacted with.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true,
+                        "description": "primary key for the record as UUID"
+                    },
+                    "name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "email": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "email",
+                    "id",
+                    "name"
+                ]
             },
             "FileUploadRequest": {
                 "type": "object",
@@ -2755,6 +3171,11 @@
                         "nullable": true,
                         "description": "1-based position; null for the whole file."
                     },
+                    "line": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "Line of a CSV file where the row starts, counted from 1, header included; null for a vCard file and for the whole file."
+                    },
                     "name": {
                         "type": "string"
                     },
@@ -2767,6 +3188,7 @@
                 },
                 "required": [
                     "entry",
+                    "line",
                     "name",
                     "reason"
                 ]
@@ -2796,14 +3218,35 @@
                         "items": {
                             "$ref": "#/components/schemas/ImportErrorDetail"
                         }
+                    },
+                    "skipped_names": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Full names of the skipped contacts, after parsing (at most 20)."
+                    },
+                    "ignored_columns": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Header names of the CSV columns that have data but are not read (at most 20)."
+                    },
+                    "ignored_column_count": {
+                        "type": "integer",
+                        "description": "Number of the CSV columns that have data but are not read."
                     }
                 },
                 "required": [
                     "error_details",
                     "errors",
                     "groups",
+                    "ignored_column_count",
+                    "ignored_columns",
                     "imported",
                     "skipped",
+                    "skipped_names",
                     "total"
                 ]
             },
@@ -2823,6 +3266,19 @@
                 ],
                 "type": "string",
                 "description": "* `en-us` - English\n* `fr-fr` - French\n* `nl-nl` - Dutch"
+            },
+            "MeCardRequest": {
+                "type": "object",
+                "description": "Payload that sets the own card of the user.",
+                "properties": {
+                    "contact_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "contact_id"
+                ]
             },
             "Organization": {
                 "type": "object",
@@ -2877,6 +3333,37 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/ContactList"
+                        }
+                    }
+                }
+            },
+            "PaginatedCorrespondentList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=4"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=2"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Correspondent"
                         }
                     }
                 }
@@ -3014,7 +3501,7 @@
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
-                        "description": "In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards."
+                        "description": "The row belongs to the organization. An overlay belongs to its owner. Set at creation, by an administrator only; fixed afterwards."
                     },
                     "label_ids": {
                         "type": "array",
@@ -3041,9 +3528,35 @@
                     }
                 }
             },
+            "PromoteCorrespondentRequest": {
+                "type": "object",
+                "description": "The body of a promotion of a correspondent.\n\nIt checks ``email`` and that ``contact`` is an object. The fields of\n``contact`` are checked only when the promotion creates a contact.",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "minLength": 1,
+                        "description": "The address of the correspondent, as listed. When the correspondent is gone, it finds the contact currently visible under that address.",
+                        "maxLength": 254
+                    },
+                    "contact": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ContactRequest"
+                            }
+                        ],
+                        "description": "The new contact."
+                    }
+                },
+                "required": [
+                    "contact",
+                    "email"
+                ]
+            },
             "ReasonEnum": {
                 "enum": [
                     "unreadable",
+                    "no_known_column",
                     "no_name",
                     "invalid_email",
                     "invalid_phone",
@@ -3053,7 +3566,7 @@
                     "failed"
                 ],
                 "type": "string",
-                "description": "* `unreadable` - unreadable\n* `no_name` - no_name\n* `invalid_email` - invalid_email\n* `invalid_phone` - invalid_phone\n* `invalid_url` - invalid_url\n* `value_too_long` - value_too_long\n* `too_many_values` - too_many_values\n* `failed` - failed"
+                "description": "* `unreadable` - unreadable\n* `no_known_column` - no_known_column\n* `no_name` - no_name\n* `invalid_email` - invalid_email\n* `invalid_phone` - invalid_phone\n* `invalid_url` - invalid_url\n* `value_too_long` - value_too_long\n* `too_many_values` - too_many_values\n* `failed` - failed"
             },
             "ScopeEnum": {
                 "enum": [

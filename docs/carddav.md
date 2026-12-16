@@ -124,7 +124,7 @@ client shares the router's address, and so one failure budget.
 | Scope           | Grants                                              |
 | --------------- | --------------------------------------------------- |
 | `carddav:read`  | PROPFIND, REPORT, GET, HEAD                          |
-| `carddav:write` | the above plus PUT and DELETE                        |
+| `carddav:write` | the above plus PUT, DELETE and PROPPATCH             |
 
 `OPTIONS` needs no credential.
 
@@ -144,10 +144,10 @@ Two collections per user, both under
 
 | Book        | Contents                                              | Writable |
 | ----------- | ----------------------------------------------------- | -------- |
-| `personal`  | the user's own contacts (`scope` personal, no `source`) | yes     |
+| `contacts`  | the user's own contacts (`scope` personal, no `source`) | yes     |
 | `directory` | the organization's (`scope` organization) and `source`-provisioned rows | no |
 
-Writability in `personal` is decided by `Contact.is_writable`, the same
+Writability in `contacts` is decided by `Contact.is_writable`, the same
 predicate the REST API uses. `directory` is read-only for everyone, even
 the administrators who edit the organization's rows in the web app.
 CardDAV adds a protocol, never a permission.
@@ -195,7 +195,7 @@ UID:<group UID>
 END:VCARD
 ```
 
-`personal` holds the user's own groups (writable), `directory` the
+`contacts` holds the user's own groups (writable), `directory` the
 organization's (read-only). A group card only lists the members that are
 cards of the same book: an org contact in a personal group is not listed
 (unless the user overlaid it), and a `PUT` of the group card cannot remove
@@ -239,7 +239,7 @@ API: it does not erase it. The one exception is an overlay (a local copy of
 a read-only contact): deleting it drops the local edits outright and the
 source card shows again, exactly as over REST.
 
-Overlays appear in the `personal` book (they are the user's rows) and the
+Overlays appear in the `contacts` book (they are the user's rows) and the
 read-only contact they cover is hidden. A `PUT` on an overlay follows the
 REST rule for the fields the client changed: equal to the source value,
 they stay inherited; different, they become local overrides. The overlay
@@ -267,7 +267,7 @@ as a vertical tab. The stored data keeps these characters.
 
 ## Supported methods
 
-`OPTIONS`, `PROPFIND`, `REPORT`, `GET`, `HEAD`, `PUT`, `DELETE`.
+`OPTIONS`, `PROPFIND`, `PROPPATCH`, `REPORT`, `GET`, `HEAD`, `PUT`, `DELETE`.
 
 Reports: `addressbook-multiget` (up to 1000 hrefs, answered with a fixed
 number of queries),
@@ -277,6 +277,15 @@ Preconditions: `If-Match` and `If-None-Match` take `*` or a list of ETags;
 a mismatch is `412`, and a matching `If-None-Match` on `GET`/`HEAD` is
 `304`. `PROPFIND` takes `Depth: 0` or `1`; `infinity` is refused with the
 `DAV:propfind-finite-depth` precondition. `<propname/>` is supported.
+
+The address book home has the Apple property `CS:me-card`: the href of the
+card that the user set as their own card ("This is me" in the web app).
+`PROPPATCH` on the home sets or removes it. Apple clients send it for "My
+Card" on a Mac. When the user has no own card, `PROPFIND` gives `404` for
+the property. A `me-card` that names no card the user sees, or a card in
+the trash, gets `409`. `PROPPATCH` changes no other property: each other
+property gets `403`. If a property fails, nothing changes. Each failed
+property keeps its own status. The properties that do not fail get `424`.
 
 Not implemented: `LOCK`/`UNLOCK` (clients fall back to ETag
 preconditions), `MKCOL` (address books derive from the data model, users
@@ -376,6 +385,8 @@ colleague's book does not invalidate this one's tokens. Schedule
 - **No `getcontentlength`**: clients that display card sizes show nothing.
 - **`PROPFIND Depth:1` and `addressbook-query` are unpaginated**: a very
   large address book is rendered in a single response.
+- **macOS Contacts shows only `contacts`**: it syncs one address book per
+  account, the first in alphabetical order.
 - **One address book per kind.** Users cannot create additional books:
   there is no model for "a book".
 - **No `CARDDAV:no-uid-conflict` check**: two cards of one book may carry

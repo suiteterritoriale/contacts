@@ -54,8 +54,8 @@ make test-front         # vitest
 ### Backend Structure (`src/backend/`)
 - `contacts/` - Django project configuration (settings, urls, wsgi)
 - `core/` - Main application code:
-  - `models.py` - Organization, User, Contact, ContactGroup, ContactLabel, Channel, Interaction
-  - `api/` - DRF viewsets/serializers (+ `viewsets_channels.py`, `viewsets_task.py`)
+  - `models.py` - Organization, User, Contact, ContactGroup, ContactLabel, Channel, Interaction, Correspondent ("other contacts" in the UI)
+  - `api/` - DRF viewsets/serializers (+ `viewsets_channels.py`, `viewsets_correspondents.py`, `viewsets_groups.py`, `viewsets_task.py`)
   - `authentication/` - OIDC backend + channel API-key authentication
   - `services/vcf_service.py`, `services/csv_service.py` - vCard / CSV parse+serialize
   - `services/search.py`, `external_api/` - ranked people/group search and
@@ -75,7 +75,7 @@ make test-front         # vitest
 - `src/routes/` - TanStack Router file routes: `/contacts/{-$contactId}`,
   `/groups/{-$groupId}`, `/trash/{-$contactId}` under the `_app` layout
   (generated `src/routes.gen.ts`, gitignored)
-- UI state lives in the URL (open item, `q`, `label`, `favorites`, `sort`);
+- UI state lives in the URL (open item, `q`, `label`, `favorites`, `book`, `sort`);
   search params are plain strings (see `features/app/searchParams.ts`)
 
 ### Development Services
@@ -93,6 +93,12 @@ make test-front         # vitest
 - Tests run in the hermetic `backend-test` compose service (only
   `backend.defaults`, never `backend.local`); use `bin/pytest`.
 - Channel API keys are hashed at rest; raw keys are returned exactly once.
+- Resolve an email to the user's effective card with `core.services.address_book.find`.
+  External interaction reports and "Add as contact" use
+  `user_transactions.serialize_for_user` before reads and writes. This per-user lock
+  does not cover ordinary contact writes; see the helper's docstring for lock order.
+- Type new Python functions and changed signatures (arguments and return value).
+  Do not type untouched code only for the types.
 - Ruff line length 88; pylint must stay at 10.0; frontend must pass
   `pnpm run format && pnpm run lint` (`lint` includes `ts:check`).
 - When you upgrade the backend Python or uv, keep the uv version of

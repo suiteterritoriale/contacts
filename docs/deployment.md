@@ -5,7 +5,7 @@
 The frontend production image (`frontend-production` stage of
 `src/frontend/Dockerfile`) runs Caddy with `src/frontend/caddy/Caddyfile`.
 It serves the built SPA and proxies the backend paths to Django: `/api/`,
-`/carddav/`, `/.well-known/carddav`, the admin URL, `/static/` and
+`/external_api/`, `/carddav/`, `/.well-known/carddav`, the admin URL, `/static/` and
 `/__heartbeat__/`. The Scalingo deployment runs the same Caddyfile in
 front of gunicorn (`bin/scalingo_postfrontend`, `bin/scalingo_run_web`).
 Caddy adds `X-Robots-Tag: noindex` to every response, because the whole
@@ -111,3 +111,18 @@ Contacts does not host the legal pages. A deployment sets their URLs.
 
 The legal links of the default file point to `#`. A production deployment
 must supply its own copy with the real URLs.
+
+## Silent login
+
+With silent login, a visitor who has a session at the identity provider
+logs in with no click. The identity provider must support `prompt=none`.
+
+| Variable | Default | Description |
+| -------- | ------- | ----------- |
+| `FRONTEND_SILENT_LOGIN_ENABLED` | `False` | Turns silent login on. |
+| `OIDC_OP_LOGOUT_ENDPOINT` | _(unset)_ | Logout endpoint of the identity provider. Silent login needs it. |
+| `OIDC_STORE_ID_TOKEN` | `True` | Keeps the ID token for logout. Silent login needs it. |
+
+Logout must end the session at the identity provider. If it does not,
+silent login logs the user in again at once. Thus, without the two OIDC
+settings, silent login stays off and the backend logs a warning at startup.

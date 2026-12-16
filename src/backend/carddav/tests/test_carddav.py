@@ -18,7 +18,7 @@ import pytest
 
 from core import factories, models
 from core.enums import ChannelScope
-from core.services import vcf_service
+from core.services import correspondents, vcf_service
 from core.services.vcf_service import parse_vcf
 
 from carddav import storage, views
@@ -29,7 +29,7 @@ from carddav.xml import CARD, CS, D
 pytestmark = pytest.mark.django_db
 
 ROOT = "/carddav/"
-PERSONAL = "/carddav/addressbooks/personal/"
+PERSONAL = "/carddav/addressbooks/contacts/"
 DIRECTORY = "/carddav/addressbooks/directory/"
 CARD_NS = CARD("x")[1:-2]
 
@@ -351,9 +351,13 @@ def test_home_lists_both_address_books(auth):
         Client(), "PROPFIND", "/carddav/addressbooks/", headers=auth, depth="1"
     )
     assert response.status_code == 207
-    found = hrefs(response)
-    assert PERSONAL in found
-    assert DIRECTORY in found
+    assert hrefs(response) == ["/carddav/addressbooks/", PERSONAL, DIRECTORY]
+
+
+def test_personal_book_sorts_first():
+    """macOS Contacts syncs only the book whose address sorts first."""
+    books = [storage.book_href("/carddav/", book) for book in storage.ADDRESS_BOOKS]
+    assert sorted(books, key=str.encode)[0] == PERSONAL
 
 
 def test_unknown_address_book_is_404(auth):
@@ -788,7 +792,9 @@ def test_a_new_card_format_version_changes_etags_and_forces_a_resync(
     url = f"{PERSONAL}{contact.id}.vcf"
     etag = get(auth, url)["ETag"]
     _first, token = sync(auth, PERSONAL)
-    monkeypatch.setattr(vcf_service, "CARD_FORMAT_VERSION", 2)
+    monkeypatch.setattr(
+        vcf_service, "CARD_FORMAT_VERSION", vcf_service.CARD_FORMAT_VERSION + 1
+    )
 
     assert get(auth, url)["ETag"] != etag
     response, _ = sync(auth, PERSONAL, token)
@@ -1721,3 +1727,39 @@ def test_well_known_redirects_to_the_service(method):
 def test_well_known_needs_no_credentials():
     """Discovery happens before the client has anywhere to send a key."""
     assert "WWW-Authenticate" not in dav(Client(), "PROPFIND", "/.well-known/carddav")
+
+
+def test_put_takes_the_correspondent_over(
+    auth, user, django_capture_on_commit_callbacks
+):
+    correspondent = correspondents.collect(user, "ada@example.org")
+    models.Interaction.record(user, correspondent=correspondent, weight=2.0)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        assert put(auth, f"{PERSONAL}{uuid.uuid4()}.vcf", VCARD).status_code == 201
+
+    assert not models.Correspondent.objects.exists()
+    interaction = models.Interaction.objects.get()
+    assert interaction.contact == models.Contact.objects.get(owner=user)
+    assert interaction.score == pytest.approx(2.0)
+
+
+def test_put_update_takes_the_correspondent_over(
+    auth, user, django_capture_on_commit_callbacks
+):
+    contact = factories.ContactFactory(owner=user, full_name="Old", emails=[])
+    correspondents.collect(user, "ada@example.org")
+
+    with django_capture_on_commit_callbacks(execute=True):
+        assert put(auth, f"{PERSONAL}{contact.id}.vcf", VCARD).status_code == 204
+
+    assert not models.Correspondent.objects.exists()
+
+
+def test_correspondents_are_not_served(auth, user):
+    correspondents.collect(user, "sam@example.org", name="Sam")
+
+    response = dav(Client(), "PROPFIND", PERSONAL, headers=auth, depth="1")
+
+    assert response.status_code == 207
+    assert "sam" not in response.content.decode().lower()

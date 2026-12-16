@@ -1,4 +1,4 @@
-"""Contacts and groups as JSContact cards (RFC 9553).
+"""Contacts, groups and correspondents as JSContact cards (RFC 9553).
 
 The external API speaks JSContact, the IETF's JSON format for contact data,
 so other apps read Contacts with the standard's vocabulary. Only what a
@@ -19,13 +19,15 @@ Conformance notes:
 from django.conf import settings
 
 from core.enums import Scope
+from core.models import ContactKind
 from core.services.exports import form_of_address_abbreviation
 
 VERSION = "1.0"
 
-INDIVIDUAL = "individual"
+INDIVIDUAL = ContactKind.INDIVIDUAL.value
+ORG = ContactKind.ORG.value
 GROUP = "group"
-KINDS = (INDIVIDUAL, GROUP)
+KINDS = (INDIVIDUAL, ORG, GROUP)
 
 UID_PREFIX = "urn:uuid:"
 
@@ -84,10 +86,19 @@ def _emails(items):
     return emails
 
 
+def card_kind(contact_kind):
+    """The card kind of a contact of kind *contact_kind*.
+
+    A structure is of kind ``org``. A contact of another kind, or of no
+    stated kind, is of kind ``individual``.
+    """
+    return ORG if contact_kind == ContactKind.ORG else INDIVIDUAL
+
+
 def contact_card(contact):
     """*contact* as a JSContact card (merged, for an overlay)."""
     value = contact.merged_value
-    card = _card(contact.pk, INDIVIDUAL)
+    card = _card(contact.pk, card_kind(value("kind")))
 
     name = {"full": contact.display_name}
     form_of_address = value("form_of_address")
@@ -124,8 +135,22 @@ def contact_card(contact):
 
     if form_of_address:
         card[vendor("formOfAddress")] = form_of_address
-    card[vendor("isOrg")] = contact.scope == Scope.ORGANIZATION
+    card[vendor("scope")] = contact.scope
     card[vendor("source")] = contact.source
+    return card
+
+
+def correspondent_card(correspondent):
+    """*correspondent* as a JSContact card of an individual.
+
+    ``isCollected`` tells it apart from a contact.
+    """
+    card = _card(correspondent.pk, INDIVIDUAL)
+    card["name"] = {"full": correspondent.display_name}
+    card["emails"] = {"e1": {"address": correspondent.value, "pref": 1}}
+    card[vendor("scope")] = Scope.PERSONAL.value
+    card[vendor("source")] = ""
+    card[vendor("isCollected")] = True
     return card
 
 
@@ -139,7 +164,7 @@ def group_card(group):
     card["name"] = {"full": group.name}
     if group.email:
         card["emails"] = {"e1": {"address": group.email, "pref": 1}}
-    card[vendor("isOrg")] = group.scope == Scope.ORGANIZATION
+    card[vendor("scope")] = group.scope
     card[vendor("source")] = group.source
     if hasattr(group, "members_count"):
         card[vendor("membersCount")] = group.members_count

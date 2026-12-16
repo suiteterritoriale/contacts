@@ -58,7 +58,14 @@ def counters(result):
     return {
         key: value
         for key, value in result.items()
-        if key not in ("error_details", "groups")
+        if key
+        not in (
+            "error_details",
+            "groups",
+            "skipped_names",
+            "ignored_columns",
+            "ignored_column_count",
+        )
     }
 
 
@@ -202,7 +209,13 @@ def test_import_rejects_a_card_with_a_value_that_the_api_refuses(line, reason, v
 
     assert counters(result) == {"imported": 0, "skipped": 0, "errors": 1, "total": 1}
     assert result["error_details"] == [
-        {"entry": 1, "name": "Jean Dupont", "reason": reason, "value": value}
+        {
+            "entry": 1,
+            "line": None,
+            "name": "Jean Dupont",
+            "reason": reason,
+            "value": value,
+        }
     ]
     assert not models.Contact.objects.filter(owner=user).exists()
 
@@ -484,21 +497,27 @@ def test_import_endpoint_rejects_large_file(settings):
         format="multipart",
     )
     assert response.status_code == 400
+    assert response.json()["errors"][0]["code"] == "file_too_large"
 
 
 @pytest.mark.parametrize(
-    ("endpoint", "name", "content", "error"),
+    ("endpoint", "name", "content", "code"),
     [
-        ("import-vcf", "contacts.vcf", b" \r\n", "empty"),
-        ("import-csv", "contacts.csv", b"", "empty"),
-        ("import-vcf", "photo.vcf", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR", "not a text"),
-        ("import-csv", "sheet.csv", b"PK\x03\x04\x14\0\x06\0", "not a text file"),
-        ("import-csv", "utf16.csv", "Email\na@example.org\n".encode("utf-16"), "text"),
-        ("import-vcf", "contacts.vcf", b"Email\na@example.org\n", "no vCard"),
-        ("import-vcf", "note.vcf", b"NOTE:BEGIN:VCARD\r\n", "no vCard"),
+        ("import-vcf", "contacts.vcf", b" \r\n", "empty_file"),
+        ("import-csv", "contacts.csv", b"", "empty_file"),
+        ("import-vcf", "photo.vcf", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR", "not_text"),
+        ("import-csv", "sheet.csv", b"PK\x03\x04\x14\0\x06\0", "not_text"),
+        (
+            "import-csv",
+            "utf16.csv",
+            "Email\na@example.org\n".encode("utf-16"),
+            "not_text",
+        ),
+        ("import-vcf", "contacts.vcf", b"Email\na@example.org\n", "no_vcard"),
+        ("import-vcf", "note.vcf", b"NOTE:BEGIN:VCARD\r\n", "no_vcard"),
     ],
 )
-def test_import_endpoint_rejects_a_file_of_another_type(endpoint, name, content, error):
+def test_import_endpoint_rejects_a_file_of_another_type(endpoint, name, content, code):
     user = factories.UserFactory()
     client = APIClient()
     client.force_login(user)
@@ -510,7 +529,7 @@ def test_import_endpoint_rejects_a_file_of_another_type(endpoint, name, content,
     )
 
     assert response.status_code == 400
-    assert error in response.json()["errors"][0]["detail"]
+    assert response.json()["errors"][0]["code"] == code
     assert not models.Contact.objects.filter(owner=user).exists()
 
 
@@ -697,7 +716,7 @@ def test_an_edited_column_wins_over_its_shadow_line():
 
 NAMES_VCF = (
     "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Hélène de La Tour\r\n"
-    "N:de La Tour;Hélène;Marie;Ms,Dr;III\r\nNICKNAME:Léna\r\n"
+    "N:de La Tour;Hélène;Marie;Ms Dr;III\r\nNICKNAME:Léna\r\n"
     "EMAIL:helene@example.org\r\nEND:VCARD\r\n"
 )
 
@@ -743,7 +762,7 @@ def test_name_columns_written_on_the_web_serialize_to_n_and_nickname():
         nickname="Léna",
     )
     output = serialize_contacts([contact])
-    assert "\r\nN:de La Tour;Hélène;Marie;Ms,Dr;III\r\n" in output
+    assert "\r\nN:de La Tour;Hélène;Marie;Ms Dr;III\r\n" in output
     assert "\r\nNICKNAME:Léna\r\n" in output
 
 

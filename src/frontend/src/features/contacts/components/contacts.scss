@@ -59,6 +59,14 @@ $radius: 4px;
     font-size: var(--c--globals--font--sizes--xs);
     color: $text-subtle;
   }
+
+  &__subheading {
+    margin: 0;
+    padding: var(--c--globals--spacings--xs) 0 var(--c--globals--spacings--4xs) 50px;
+    font-size: var(--c--globals--font--sizes--xs);
+    font-weight: 600;
+    color: $text-muted;
+  }
 }
 
 .sidebar-item {
@@ -82,6 +90,12 @@ $radius: 4px;
 
   &__link--toggle {
     padding-left: 0;
+  }
+
+  // Inside the toggle, the chevron is a flex child of the link: cancel the
+  // link gap so the icon lines up with the other rows.
+  &__link--toggle &__chevron {
+    margin-right: calc(-1 * var(--c--globals--spacings--xs));
   }
 
   &__chevron {
@@ -210,6 +224,12 @@ $radius: 4px;
     gap: var(--c--globals--spacings--3xs);
   }
 
+  // HelpMenu wraps its inline-flex button in a block div. The line box of
+  // that div is taller than the button and moves it up from the gear.
+  &__actions .c__dropdown-menu-trigger > div {
+    display: flex;
+  }
+
   &__suite {
     display: flex;
     align-items: center;
@@ -330,6 +350,11 @@ $radius: 4px;
 
 /* --- Contact list ------------------------------------------------------- */
 
+.other-contacts {
+  height: 100%;
+  overflow-y: auto;
+}
+
 .contact-list {
   &__notice {
     margin: 0 var(--c--globals--spacings--base) var(--c--globals--spacings--xs);
@@ -392,6 +417,20 @@ $radius: 4px;
   &__name {
     @include ellipsis;
     font-size: var(--c--globals--font--sizes--ml);
+  }
+
+  &__email {
+    @include ellipsis;
+    color: $text-muted;
+    font-size: var(--c--globals--font--sizes--sm);
+  }
+
+  &__directory {
+    flex-shrink: 0;
+    margin-left: auto;
+    color: $text-subtle;
+    display: flex;
+    opacity: 0.5;
   }
 
   &__actions {
@@ -528,6 +567,14 @@ $radius: 4px;
 
 .group-list__rows {
   padding: 0 var(--c--globals--spacings--xs) var(--c--globals--spacings--base);
+}
+
+.group-list__heading {
+  padding: var(--c--globals--spacings--sm) var(--c--globals--spacings--xs)
+    var(--c--globals--spacings--3xs);
+  font-size: var(--c--globals--font--sizes--sm);
+  font-weight: 600;
+  color: $text-muted;
 }
 
 .group-row {
@@ -886,11 +933,24 @@ $radius: 4px;
   }
 }
 
+// Marks the user's own card next to its name.
+.me-mark {
+  margin-left: var(--c--globals--spacings--3xs);
+  color: $text-muted;
+  font-weight: normal;
+}
+
+// The suggestions hang from the search field, as one dropdown.
+.member-search:has(+ .member-candidates) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 .member-candidates {
-  margin-top: var(--c--globals--spacings--xs);
   padding: var(--c--globals--spacings--3xs);
   border: 1px solid $border;
-  border-radius: $radius;
+  border-top: none;
+  border-radius: 0 0 $radius $radius;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 
   &__title {
@@ -1136,33 +1196,166 @@ $radius: 4px;
   }
 }
 
-.import-vcf-modal {
+.import-modal {
   display: flex;
   flex-direction: column;
   gap: var(--c--globals--spacings--sm);
+  // Short steps take this height too. The window changes its height less.
+  min-height: 280px;
 
   p {
     margin: 0;
   }
 
-  &__file-section {
+  &__hint {
+    font-size: var(--c--globals--font--sizes--sm);
+    color: $text-muted;
+  }
+
+  &__label {
+    font-weight: 600;
+  }
+
+  &__drop {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: var(--c--globals--spacings--sm);
+    justify-content: center;
+    gap: var(--c--globals--spacings--xs);
+    min-height: 140px;
+    padding: var(--c--globals--spacings--md);
+    border: 1px dashed var(--c--contextuals--border--semantic--neutral--tertiary);
+    border-radius: $radius;
+    background: $surface-muted;
+    text-align: center;
+
+    &--over {
+      border-style: solid;
+      border-color: $brand;
+      background: var(--c--contextuals--background--semantic--brand--tertiary);
+    }
+
+    &--chosen {
+      flex-direction: row;
+      border-style: solid;
+    }
   }
 
   &__filename {
-    font-size: var(--c--globals--font--sizes--sm);
-    color: $text-muted;
+    font-weight: 600;
     overflow-wrap: anywhere;
   }
 
-  &__errors {
+  &__scope {
+    display: flex;
+    flex-direction: column;
+    gap: var(--c--globals--spacings--xs);
+  }
+
+  &__disclosure {
+    font-size: var(--c--globals--font--sizes--sm);
+  }
+
+  &__help-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--c--globals--spacings--sm);
+    margin-top: var(--c--globals--spacings--xs);
+    padding: var(--c--globals--spacings--sm);
+    border-radius: $radius;
+    background: $surface-muted;
+
+    section {
+      display: flex;
+      flex-direction: column;
+      gap: var(--c--globals--spacings--2xs);
+    }
+
+    section + section {
+      padding-top: var(--c--globals--spacings--sm);
+      border-top: 1px solid $border;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: var(--c--globals--font--sizes--sm);
+      font-weight: 600;
+    }
+
+    ol,
     ul {
       display: flex;
       flex-direction: column;
       gap: var(--c--globals--spacings--3xs);
-      max-height: 220px;
+      margin: 0;
+      padding-left: var(--c--globals--spacings--md);
+    }
+
+    ul {
+      color: $text-muted;
+    }
+  }
+
+  &__known-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--c--globals--spacings--2xs);
+    margin-top: var(--c--globals--spacings--2xs);
+    color: $text-muted;
+  }
+
+  &__known {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--c--globals--spacings--3xs);
+
+    code {
+      padding: 0 var(--c--globals--spacings--3xs);
+      border: 1px solid $border;
+      border-radius: $radius;
+      background: $surface;
+      font-family: inherit;
+    }
+  }
+
+  &__progress {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--c--globals--spacings--sm);
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  &__result {
+    display: flex;
+    flex-direction: column;
+    gap: var(--c--globals--spacings--sm);
+  }
+
+  &__section {
+    h3,
+    summary {
+      margin: 0;
+      font-size: var(--c--globals--font--sizes--md);
+      font-weight: 600;
+    }
+
+    summary {
+      cursor: pointer;
+    }
+
+    p {
+      margin-top: var(--c--globals--spacings--2xs);
+    }
+
+    ul {
+      display: flex;
+      flex-direction: column;
+      gap: var(--c--globals--spacings--3xs);
+      max-height: 200px;
       margin: var(--c--globals--spacings--2xs) 0 0;
       padding: 0;
       overflow-y: auto;
@@ -1174,14 +1367,12 @@ $radius: 4px;
       display: flex;
       flex-wrap: wrap;
       gap: var(--c--globals--spacings--2xs);
-      color: $text-muted;
       overflow-wrap: anywhere;
     }
+  }
 
-    &__where {
-      font-weight: 600;
-      color: $text;
-    }
+  &__reason {
+    color: $text-muted;
   }
 }
 

@@ -29,6 +29,12 @@ export default defineConfig({
               useInfiniteQueryParam: "page",
             },
           },
+          correspondents_list: {
+            query: {
+              useInfinite: true,
+              useInfiniteQueryParam: "page",
+            },
+          },
         },
       },
     },

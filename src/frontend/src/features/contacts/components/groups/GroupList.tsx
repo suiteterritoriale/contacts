@@ -3,19 +3,21 @@
  * its member count. Opening one shows it in the detail pane.
  */
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
 import { Button, DropdownMenu, Spinner } from "@gouvfr-lasuite/ui-components";
 import { More, Plus, StarFilled } from "@gouvfr-lasuite/ui-components/icons";
 import clsx from "clsx";
 import { useGroups } from "../../hooks/useContactsQueries";
+import { useGroupSections } from "./useGroupSections";
 import { useContactsModals } from "../../modals";
 import { GroupIcon } from "./GroupIcon";
 
 export const GroupList = ({ selectedId }: { selectedId?: string }) => {
   const { t } = useTranslation();
   const { groups, isLoading } = useGroups();
+  const groupSections = useGroupSections(groups);
   const { openModal } = useContactsModals();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -68,38 +70,51 @@ export const GroupList = ({ selectedId }: { selectedId?: string }) => {
           </Button>
         </div>
       ) : (
-        <div role="list" className="group-list__rows">
-          {groups.map((group) => (
-            <div
-              key={group.id}
-              role="listitem"
-              className={clsx("group-row", { "group-row--selected": group.id === selectedId })}
-            >
-              <Link
-                to="/groups/{-$groupId}"
-                params={{ groupId: group.id }}
-                className="group-row__link"
-                aria-current={group.id === selectedId ? "true" : undefined}
-                data-testid={`group-row-${group.id}`}
-              >
-                <GroupIcon name={group.name} />
-                <span className="group-row__body">
-                  <span className="group-row__name">
-                    {group.name}
-                    {group.is_favorite && (
-                      <StarFilled
-                        size={14}
-                        className="group-row__star"
-                        aria-label={t("contacts.favorites.is")}
-                      />
-                    )}
-                  </span>
-                  <span className="group-row__count">
-                    {t("contacts.groups.memberCount", { count: group.members_count })}
-                  </span>
-                </span>
-              </Link>
-            </div>
+        <div className="group-list__rows">
+          {groupSections.map(({ title, items }) => (
+            <Fragment key={title}>
+              {groupSections.length > 1 && (
+                <div className="group-list__heading" aria-hidden="true">
+                  {title}
+                </div>
+              )}
+              <div role="list" aria-label={title}>
+                {items.map((group) => (
+                  <div
+                    key={group.id}
+                    role="listitem"
+                    className={clsx("group-row", {
+                      "group-row--selected": group.id === selectedId,
+                    })}
+                  >
+                    <Link
+                      to="/groups/{-$groupId}"
+                      params={{ groupId: group.id }}
+                      className="group-row__link"
+                      aria-current={group.id === selectedId ? "true" : undefined}
+                      data-testid={`group-row-${group.id}`}
+                    >
+                      <GroupIcon name={group.name} />
+                      <span className="group-row__body">
+                        <span className="group-row__name">
+                          {group.name}
+                          {group.is_favorite && (
+                            <StarFilled
+                              size={14}
+                              className="group-row__star"
+                              aria-label={t("contacts.favorites.is")}
+                            />
+                          )}
+                        </span>
+                        <span className="group-row__count">
+                          {t("contacts.groups.memberCount", { count: group.members_count })}
+                        </span>
+                      </span>
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </Fragment>
           ))}
         </div>
       )}

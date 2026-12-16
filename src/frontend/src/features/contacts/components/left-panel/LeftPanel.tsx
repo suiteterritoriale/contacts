@@ -1,13 +1,14 @@
 /**
  * Sidebar: "Nouveau" menu, then the address book, groups and favorites
- * trees, then the trash.
+ * trees and "Other contacts", then the trash.
  */
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRouterState } from "@tanstack/react-router";
 import { Button, DropdownMenu } from "@gouvfr-lasuite/ui-components";
 import {
+  History,
   Plus,
   Shared,
   Star,
@@ -26,6 +27,7 @@ import {
 import { useContactsModals } from "../../modals";
 import { ContactAvatar } from "../avatar/ContactAvatar";
 import { GroupIcon } from "../groups/GroupIcon";
+import { useGroupSections } from "../groups/useGroupSections";
 import { SidebarItem, SidebarTree } from "./SidebarItem";
 
 const NewMenu = () => {
@@ -73,6 +75,7 @@ export const LeftPanel = () => {
   const { groups } = useGroups();
   const { contacts: favoriteContacts } = useContactsList({ favorites: true });
   const favoriteGroups = groups.filter((group) => group.is_favorite);
+  const groupSections = useGroupSections(groups);
   const favoriteGroup = useFavoriteGroup();
   const unfavoriteGroup = useUnfavoriteGroup();
 
@@ -142,7 +145,12 @@ export const LeftPanel = () => {
           onToggle={() => setGroupsExpanded(!groupsExpanded)}
           onNavigate={onNavigate}
         >
-          {groups.map((group) => groupItem(group))}
+          {groupSections.map(({ title, items }) => (
+            <Fragment key={title}>
+              {groupSections.length > 1 && <p className="sidebar__subheading">{title}</p>}
+              {items.map((group) => groupItem(group))}
+            </Fragment>
+          ))}
         </SidebarTree>
         <SidebarTree
           icon={<Star />}
@@ -166,6 +174,13 @@ export const LeftPanel = () => {
             <p className="sidebar__empty">{t("contacts.favorites.empty")}</p>
           )}
         </SidebarTree>
+        <SidebarItem
+          icon={<History />}
+          label={t("contacts.nav.otherContacts")}
+          link={{ to: "/other-contacts" }}
+          active={isAt("/other-contacts")}
+          onNavigate={onNavigate}
+        />
       </nav>
 
       <nav className="sidebar__section" aria-label={t("contacts.nav.trash")}>

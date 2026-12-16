@@ -112,6 +112,29 @@ class Organization(BaseModel):
 class UserManager(auth_models.UserManager):
     """Custom manager for User model with additional methods."""
 
+    def lock_with_me_card(self, contact_ids):
+        """Lock the rows of the users whose own card is one of *contact_ids*.
+
+        Their rows change when the card moves or goes. Take this lock before
+        any lock on a contact or on the CardDAV journal, to keep the lock
+        order of ``core.services.user_transactions.serialize_for_user``. The
+        users are locked in primary key order, so two calls with sets that
+        overlap cannot deadlock.
+
+        Outside an atomic block, this method does nothing: each statement
+        commits alone and holds no lock to order. A caller that needs the
+        lock must open the transaction.
+        """
+        if not transaction.get_connection().in_atomic_block:
+            return
+        # The queryset is lazy: reading it takes the locks.
+        list(
+            self.select_for_update(no_key=True)
+            .filter(me_card_id__in=contact_ids)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+
     def get_user_by_sub_or_email(self, sub, email):
         """Fetch existing user by sub or email."""
         try:
@@ -208,6 +231,18 @@ class User(AbstractBaseUser, BaseModel, auth_models.PermissionsMixin):
         help_text="Claims from the OIDC token.",
     )
 
+    me_card = models.ForeignKey(
+        "Contact",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text=(
+            "The card of the user themselves. Always a canonical row: the "
+            "user sees their overlay of it, if they have one."
+        ),
+    )
+
     objects = UserManager()
 
     USERNAME_FIELD = "admin_email"
@@ -227,7 +262,7 @@ class User(AbstractBaseUser, BaseModel, auth_models.PermissionsMixin):
         return self.email or self.admin_email or str(self.id)
 
 
-def _normalize_email(value):
+def normalize_email(value):
     """Lowercase and strip an email address for indexing/matching."""
     return (value or "").strip().lower()
 
@@ -385,8 +420,33 @@ class ScopedQuerySet(models.QuerySet):
 class ContactQuerySet(ScopedQuerySet):
     """Contacts, detaching the overlays of the rows they delete."""
 
+    def effective(self, user):
+        """The cards *user* sees among these rows.
+
+        Trashed rows are left out. A row the user has overlaid gives way to
+        the overlay, even a trashed overlay: the user then sees neither.
+        """
+        return self.filter(deleted_at__isnull=True).exclude(overlays__owner=user)
+
+    def personal_book(self, user):
+        """The cards of *user*'s own address book, their overlays included."""
+        return self.filter(
+            organization_id=user.organization_id,
+            scope=Scope.PERSONAL.value,
+            owner=user,
+        ).effective(user)
+
+    def organization_book(self, user):
+        """The cards of *user*'s organization address book that they see."""
+        return self.filter(
+            organization_id=user.organization_id,
+            scope=Scope.ORGANIZATION.value,
+            owner__isnull=True,
+        ).effective(user)
+
     def delete(self):
         """Delete the rows, detaching their overlays first (see Contact.delete)."""
+        User.objects.lock_with_me_card(self.values("pk"))
         for contact in self.filter(overlays__isnull=False).distinct():
             contact.detach_overlays()
         return super().delete()
@@ -624,8 +684,20 @@ class Contact(BaseModel):
 
     @property
     def is_org_contact(self):
-        """Whether the contact is in its organization's shared address book."""
+        """Whether the row belongs to the organization.
+
+        An overlay belongs to its owner, also when it overlays an
+        organization contact. See ``address_book``.
+        """
         return self.scope == Scope.ORGANIZATION
+
+    @property
+    def address_book(self):
+        """The address book the contact shows in, in lists and filters.
+
+        An overlay shows in the address book of the contact it overlays.
+        """
+        return (self.overlay_of or self).scope
 
     def is_writable(self, user):
         """Whether *user* may edit this row (fields, trash, deletion).
@@ -651,6 +723,7 @@ class Contact(BaseModel):
         gone, the user keeps the card they were seeing as a personal one
         rather than losing it with the row.
         """
+        User.objects.lock_with_me_card([self.pk])
         self.detach_overlays()
         return super().delete(*args, **kwargs)
 
@@ -658,11 +731,12 @@ class Contact(BaseModel):
         """Copy this personal contact into its organization's address book.
 
         Everything is copied but the notes and the labels, which stay
-        private. The owner's groups, star and Interaction rows move to the
-        shared contact (they are stored on canonical rows). This row then
+        private. The owner's groups, star, own card and Interaction rows move
+        to the shared contact (they are stored on canonical rows). This row then
         shows the shared one: it is deleted, or kept as the owner's overlay
         when it holds notes or labels. Returns the shared contact.
         """
+        User.objects.lock_with_me_card([self.pk])
         shared = Contact(
             scope=Scope.ORGANIZATION,
             organization_id=self.organization_id,
@@ -687,6 +761,7 @@ class Contact(BaseModel):
         # would sit on an overlay, where search reads no rank. The shared
         # row is new, so no unique (user, contact) pair can clash.
         self.interactions.update(contact=shared)
+        User.objects.filter(me_card=self).update(me_card=shared)
 
         if not (self.notes or self.labels.exists()):
             self.delete()
@@ -707,7 +782,8 @@ class Contact(BaseModel):
 
         Each one takes the merged values it was showing, and what was
         stored on this canonical row for its owner: their personal groups'
-        memberships, their star and their Interaction row.
+        memberships, their star, their own card and their Interaction row.
+        Lock the users first, with ``User.objects.lock_with_me_card``.
         """
         memberships = list(
             self.memberships.filter(group__scope=Scope.PERSONAL).values_list(
@@ -736,6 +812,9 @@ class Contact(BaseModel):
             )
             if overlay.owner_id in starred:
                 overlay.favorited_by.add(overlay.owner_id)
+            User.objects.filter(pk=overlay.owner_id, me_card=self).update(
+                me_card=overlay
+            )
             # The overlay is now its owner's canonical row. It only holds an
             # Interaction of its own if one was written past record().
             if not overlay.interactions.exists():
@@ -810,7 +889,7 @@ class Contact(BaseModel):
         """Normalized list of this contact's email addresses (merged)."""
         emails = self.merged_value("emails") or []
         return [
-            _normalize_email(e.get("value"))
+            normalize_email(e.get("value"))
             for e in emails  # pylint: disable=not-an-iterable
             if isinstance(e, dict) and e.get("value")
         ]
@@ -1394,6 +1473,71 @@ class Channel(BaseModel):
         Channel.objects.filter(pk=self.pk).update(last_used_at=now)
 
 
+class CorrespondentKind(models.TextChoices):
+    """What a correspondent's value is."""
+
+    EMAIL = "email", "Email"
+
+
+class Correspondent(BaseModel):
+    """An address a user interacted with that is not in their contacts.
+
+    The "Other contacts" of the user: other Suite apps report interactions
+    with the address (``/external_api/v1.0/interactions/``), and the search
+    suggests it. It is private to the user and stays out of the address
+    book: no contact list, CardDAV, export, import match, group or label.
+    When a contact the user sees gets the address, a merge removes it. The
+    merge is best effort (see ``core.services.correspondents``).
+    """
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="correspondents"
+    )
+    kind = models.CharField(
+        max_length=16,
+        choices=CorrespondentKind.choices,
+        default=CorrespondentKind.EMAIL,
+    )
+    value = models.CharField(
+        max_length=254, help_text="Normalized: an email address is lowercase."
+    )
+    name = models.CharField(max_length=255, blank=True)
+    search_text = models.TextField(blank=True, default="", editable=False)
+    sort_key = models.CharField(max_length=255, blank=True, editable=False)
+
+    class Meta:
+        db_table = "contacts_correspondent"
+        verbose_name = "correspondent"
+        verbose_name_plural = "correspondents"
+        constraints = [
+            # Value first: also finds the correspondents of an address, any user.
+            models.UniqueConstraint(
+                fields=["value", "kind", "user"],
+                name="unique_correspondent_value_kind_user",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user_id} → {self.value}"
+
+    @property
+    def display_name(self):
+        """The name, or the value when there is no name."""
+        return self.name or self.value
+
+    def compute_search_fields(self):
+        """Return ``(search_text, sort_key)``, as ``Contact`` stores them."""
+        return (
+            build_search_text(self.name, self.value),
+            self.display_name.lower()[:255],
+        )
+
+    def clean(self):
+        """Normalize the value and refresh the search fields."""
+        self.value = normalize_email(self.value)
+        self.search_text, self.sort_key = self.compute_search_fields()
+
+
 class InteractionQuerySet(models.QuerySet):
     """Interactions, with their rank decayed to now."""
 
@@ -1416,7 +1560,7 @@ class InteractionQuerySet(models.QuerySet):
 
 
 class Interaction(BaseModel):
-    """How often, and how recently, a user interacted with a contact or group.
+    """How often, and how recently, a user interacted with a contact, group or correspondent.
 
     Feeds the ranking of the people and groups suggested to other Suite
     apps (``/external_api/v1.0/search/``). An interaction is a share, an
@@ -1448,6 +1592,13 @@ class Interaction(BaseModel):
         blank=True,
         related_name="interactions",
     )
+    correspondent = models.ForeignKey(
+        Correspondent,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="interactions",
+    )
     count = models.PositiveIntegerField(default=0, help_text="Lifetime picks.")
     score = models.FloatField(
         default=0, help_text="Picks decayed to last_interaction_at."
@@ -1464,8 +1615,21 @@ class Interaction(BaseModel):
             models.CheckConstraint(
                 name="interaction_one_target",
                 condition=(
-                    models.Q(contact__isnull=False, group__isnull=True)
-                    | models.Q(contact__isnull=True, group__isnull=False)
+                    models.Q(
+                        contact__isnull=False,
+                        group__isnull=True,
+                        correspondent__isnull=True,
+                    )
+                    | models.Q(
+                        contact__isnull=True,
+                        group__isnull=False,
+                        correspondent__isnull=True,
+                    )
+                    | models.Q(
+                        contact__isnull=True,
+                        group__isnull=True,
+                        correspondent__isnull=False,
+                    )
                 ),
             ),
             models.UniqueConstraint(
@@ -1478,13 +1642,19 @@ class Interaction(BaseModel):
                 condition=models.Q(group__isnull=False),
                 name="unique_interaction_user_group",
             ),
+            models.UniqueConstraint(
+                fields=["user", "correspondent"],
+                condition=models.Q(correspondent__isnull=False),
+                name="unique_interaction_user_correspondent",
+            ),
         ]
         indexes = [
             models.Index(fields=["user", "-last_interaction_at"]),
         ]
 
     def __str__(self):
-        return f"{self.user_id} → {self.contact_id or self.group_id} ({self.count})"
+        target = self.contact_id or self.group_id or self.correspondent_id
+        return f"{self.user_id} → {target} ({self.count})"
 
     @staticmethod
     def decayed(score, since, now):
@@ -1494,31 +1664,40 @@ class Interaction(BaseModel):
         return score * 0.5 ** (elapsed / half_life)
 
     @classmethod
-    def record(cls, user, *, contact=None, group=None, weight=1.0, now=None):  # pylint: disable=too-many-arguments
-        """Count one interaction of *user* with *contact* or *group*.
+    def record(cls, user, *, weight=1.0, now=None, **target):
+        """Count one interaction of *user* with *target*.
 
-        *weight* is what it adds to the score (see INTERACTION_KINDS). The
-        row is locked while it is bumped, so two interactions landing at
-        the same time both count.
+        *target* is one of ``contact``, ``group`` and ``correspondent``. *weight*
+        is what it adds to the score (see INTERACTION_KINDS).
         """
-        now = now or timezone.now()
+        cls.add(user, weight=weight, count=1, at=now or timezone.now(), **target)
+
+    @classmethod
+    def add(cls, user, *, weight, count, at, **target):
+        """Add *count* picks, worth *weight* at *at*, to the row of *target*.
+
+        *target* is one of ``contact``, ``group`` and ``correspondent``. A contact
+        overlay counts on the row it overlays. Both scores are decayed to
+        the later of the two dates, then summed: adding a whole other score
+        (a correspondent's, when it becomes a contact) gives the same rank as if
+        its picks had been made on this row. The row is locked while it is
+        bumped, so two interactions landing at the same time both count.
+        """
+        contact = target.get("contact")
         if contact is not None and contact.overlay_of_id:
-            contact = contact.overlay_of
+            target["contact"] = contact.overlay_of
         with transaction.atomic():
             interaction, _created = cls.objects.select_for_update().get_or_create(
-                user=user,
-                contact=contact,
-                group=group,
-                defaults={"last_interaction_at": now},
+                user=user, **target, defaults={"last_interaction_at": at}
             )
-            score = (
-                cls.decayed(interaction.score, interaction.last_interaction_at, now)
-                + weight
-            )
+            last = max(interaction.last_interaction_at, at)
+            score = cls.decayed(
+                interaction.score, interaction.last_interaction_at, last
+            ) + cls.decayed(weight, at, last)
             # A plain update: full_clean would re-validate every constraint.
             cls.objects.filter(pk=interaction.pk).update(
                 score=score,
-                count=models.F("count") + 1,
-                last_interaction_at=now,
-                updated_at=now,
+                count=models.F("count") + count,
+                last_interaction_at=last,
+                updated_at=timezone.now(),
             )

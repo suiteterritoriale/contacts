@@ -1,8 +1,7 @@
 /**
- * Avatar of a contact. A photo (data: URI or https URL) wins when set.
- * Else the avatar shows the initials on a color from the name; with no photo,
- * the xs size shows only the color. In the sm and lg sizes, an organization
- * gets a building badge in the corner.
+ * A contact's photo or initials. The background color comes from the
+ * name unless `brand` is set. The xs size hides the initials.
+ * Organizations get a building badge in the sm and lg sizes.
  */
 
 import clsx from "clsx";
@@ -29,7 +28,6 @@ export const initialsOf = (name: string, givenName?: string, familyName?: string
   const given = firstLetter(givenName);
   const family = firstLetter(familyName);
   if (given && family) return (given + family).toUpperCase();
-  // Letter-leading words only, so "(annuaire)" or "D." don't leak punctuation.
   const words = name
     .trim()
     .split(/\s+/)
@@ -56,7 +54,7 @@ interface ContactAvatarProps {
   familyName?: string;
   photo?: string;
   size?: AvatarSize;
-  /** Use the brand color instead of the per-name one (the open card). */
+  /** Keep the background color fixed while the user edits the name. */
   brand?: boolean;
   /** Add a building badge in the corner, in the sm and lg sizes only. */
   organization?: boolean;

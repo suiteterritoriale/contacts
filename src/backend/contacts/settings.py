@@ -1,6 +1,7 @@
 """Django settings for the contacts project, one django-configurations class
 per environment (DJANGO_CONFIGURATION)."""
 
+import logging
 import os
 import tomllib
 from socket import gethostbyname, gethostname
@@ -11,7 +12,11 @@ from configurations import Configuration, values
 from lasuite.configuration.values import SecretFileValue
 from sentry_sdk.integrations.django import DjangoIntegration
 
+from core.authentication.silent_login import get_silent_login_blockers
+
 # pylint: disable=too-many-lines
+
+logger = logging.getLogger(__name__)
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -479,6 +484,12 @@ class Base(Configuration):
     FRONTEND_LAGAUFRE_WIDGET_API_URL = values.Value(
         None, environ_name="FRONTEND_LAGAUFRE_WIDGET_API_URL", environ_prefix=None
     )
+    # Send anonymous visitors to the OIDC provider with prompt=none.
+    # A visitor with an SSO session then logs in without the landing page.
+    # This flag has no effect without OIDC_OP_LOGOUT_ENDPOINT and OIDC_STORE_ID_TOKEN.
+    FRONTEND_SILENT_LOGIN_ENABLED = values.BooleanValue(
+        default=False, environ_name="FRONTEND_SILENT_LOGIN_ENABLED", environ_prefix=None
+    )
 
     THEME_CUSTOMIZATION_FILE_PATH = values.Value(
         os.path.join(BASE_DIR, "contacts/configuration/theme/default.json"),
@@ -508,7 +519,7 @@ class Base(Configuration):
             "dramatiq.middleware.Retries",
             "dramatiq.middleware.CurrentMessage",
             "django_dramatiq.middleware.DbConnectionsMiddleware",
-            "django_dramatiq.middleware.AdminMiddleware",
+            "contacts.task_admin.TaskAdminMiddleware",
         ],
     }
     DRAMATIQ_RESULT_BACKEND = {
@@ -535,6 +546,9 @@ class Base(Configuration):
     OIDC_CREATE_USER = values.BooleanValue(
         default=True, environ_name="OIDC_CREATE_USER", environ_prefix=None
     )
+    # This view changes ?silent=true into an OIDC prompt=none request.
+    # The default mozilla-django-oidc view ignores the parameter.
+    OIDC_AUTHENTICATE_CLASS = "lasuite.oidc_login.views.OIDCAuthenticationRequestView"
     OIDC_CALLBACK_CLASS = "lasuite.oidc_login.views.OIDCAuthenticationCallbackView"
     OIDC_RP_SIGN_ALGO = values.Value(
         "RS256", environ_name="OIDC_RP_SIGN_ALGO", environ_prefix=None
@@ -669,6 +683,15 @@ class Base(Configuration):
     OIDC_RS_CLIENT_SECRET = SecretFileValue(
         None, environ_name="OIDC_RS_CLIENT_SECRET", environ_prefix=None
     )
+    # How Contacts sends its credentials to the introspection endpoint
+    # (RFC 6749, section 2.3.1; names from OpenID Connect Core, section 9):
+    # "client_secret_post" in the form body, or "client_secret_basic" in an
+    # Authorization: Basic header.
+    OIDC_RS_INTROSPECTION_AUTH_METHOD = values.Value(
+        "client_secret_post",
+        environ_name="OIDC_RS_INTROSPECTION_AUTH_METHOD",
+        environ_prefix=None,
+    )
     # Introspection claim naming the app the token was issued to.
     OIDC_RS_AUDIENCE_CLAIM = values.Value(
         "client_id", environ_name="OIDC_RS_AUDIENCE_CLAIM", environ_prefix=None
@@ -706,7 +729,7 @@ class Base(Configuration):
         60, environ_name="OIDC_RS_INTROSPECTION_CACHE_TIMEOUT", environ_prefix=None
     )
     # Domain prefix of the JSContact vendor properties /external_api/ cards
-    # carry ("numerique.gouv.fr:isOrg", RFC 9553 section 1.8). Part of the
+    # carry ("numerique.gouv.fr:scope", RFC 9553 section 1.8). Part of the
     # API contract: changing it renames properties the calling apps read.
     JSCONTACT_VENDOR_PREFIX = values.Value(
         "numerique.gouv.fr",
@@ -746,18 +769,26 @@ class Base(Configuration):
         30, environ_name="INTERACTION_HALF_LIFE_DAYS", environ_prefix=None
     )
     # What one interaction of each kind adds to the score: writing to
-    # someone says more than receiving mail from them.
+    # someone says more than receiving mail from them. A kind with
+    # "collects" adds an unknown address to the user's correspondents. An
+    # email received does not: anyone can send one.
     INTERACTION_KINDS = values.DictValue(
         default={
-            "share": {"weight": 1.0},
-            "email_sent": {"weight": 1.0},
-            "event_invite": {"weight": 1.0},
-            "mention": {"weight": 0.5},
+            "share": {"weight": 1.0, "collects": True},
+            "email_sent": {"weight": 1.0, "collects": True},
+            "event_invite": {"weight": 1.0, "collects": True},
+            "mention": {"weight": 0.5, "collects": True},
             "email_received": {"weight": 0.2},
             "added_as_contact": {"weight": 2.0},
         },
         environ_name="INTERACTION_KINDS",
         environ_prefix=None,
+    )
+    # Factor on the rank of a correspondent in the search: below 1, a saved
+    # contact with the same score comes first. The stored score stays whole.
+    # 0 or more.
+    CORRESPONDENTS_RANK_WEIGHT = values.FloatValue(
+        0.5, environ_name="CORRESPONDENTS_RANK_WEIGHT", environ_prefix=None
     )
     # An interaction with more people than this (a mass mailing, a share
     # with a whole team) weighs threshold / n per person.
@@ -835,6 +866,15 @@ class Base(Configuration):
             )
             sentry_sdk.set_tag("application", "backend")
 
+        if cls.OIDC_RS_INTROSPECTION_AUTH_METHOD not in (
+            "client_secret_post",
+            "client_secret_basic",
+        ):
+            raise ValueError(
+                "OIDC_RS_INTROSPECTION_AUTH_METHOD must be client_secret_post "
+                "or client_secret_basic."
+            )
+
         if (
             cls.OIDC_FALLBACK_TO_EMAIL_FOR_IDENTIFICATION
             and cls.OIDC_ALLOW_DUPLICATE_EMAILS
@@ -843,6 +883,19 @@ class Base(Configuration):
                 "Both OIDC_FALLBACK_TO_EMAIL_FOR_IDENTIFICATION and "
                 "OIDC_ALLOW_DUPLICATE_EMAILS cannot be set to True simultaneously. "
             )
+
+        if cls.CORRESPONDENTS_RANK_WEIGHT < 0:
+            raise ValueError("CORRESPONDENTS_RANK_WEIGHT must be 0 or more.")
+        if cls.FRONTEND_SILENT_LOGIN_ENABLED:
+            missing = get_silent_login_blockers(cls)
+            if missing:
+                logger.warning(
+                    "FRONTEND_SILENT_LOGIN_ENABLED is ignored because these "
+                    "settings are not set: %s. Without them, logout keeps the "
+                    "SSO session and silent login logs the user back in. Set "
+                    "them, or set FRONTEND_SILENT_LOGIN_ENABLED=False.",
+                    ", ".join(missing),
+                )
 
         # pylint: disable-next=no-member
         claims = cls.ENTITLEMENTS_BACKEND_PARAMETERS.get("oidc_claims") or []

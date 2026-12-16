@@ -4,13 +4,14 @@
  * rows offer restore and delete-forever instead.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button, DropdownMenu, Spinner } from "@gouvfr-lasuite/ui-components";
 import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
+  Book,
   Download,
   Filter,
   More,
@@ -19,20 +20,27 @@ import {
   Upload,
 } from "@gouvfr-lasuite/ui-components/icons";
 import clsx from "clsx";
+import type { ContactsListBook } from "@/features/api/gen/models";
 import { baseApiUrl } from "@/features/api/utils";
 import { useConfig } from "@/features/config/ConfigProvider";
 import { useContactsList, useLabels, useRestoreContact } from "../../hooks/useContactsQueries";
 import { useContactsModals } from "../../modals";
-import { filtersFromSearch, type ContactsSearch } from "../../navigation";
+import { filtersFromSearch, replaceListFilter, type ContactsSearch } from "../../navigation";
 import type { ContactListItem } from "../../types";
 import { isOrganization, sectionLetterOf, sortNameOf, splitAroundFamilyName } from "../../utils";
 import { ContactAvatar } from "../avatar/ContactAvatar";
 import { LabelBadge } from "../labels/LabelBadge";
+import { NextPageSentinel } from "./NextPageSentinel";
+
+const bookLabelKeys = {
+  personal: "contacts.list.bookPersonal",
+  organization: "contacts.list.bookOrganization",
+} as const satisfies Record<ContactsListBook, string>;
 
 const exportUrl = (format: "vcf" | "csv") =>
   new URL(`contacts/export-${format}/`, baseApiUrl("1.0")).href;
 
-const ListToolbar = ({ search }: { search: ContactsSearch }) => {
+export const ListToolbar = ({ search }: { search: ContactsSearch }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { openModal } = useContactsModals();
@@ -40,13 +48,19 @@ const ListToolbar = ({ search }: { search: ContactsSearch }) => {
   const [filterOpen, setFilterOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const sortDesc = search.sort === "desc";
-  const isFiltered = !!(search.label || search.favorites);
+  const isFiltered = !!(search.label || search.favorites || search.book);
 
   const setSearch = (patch: Partial<ContactsSearch>) =>
     void navigate({
       to: "/contacts/{-$contactId}",
       params: (prev) => prev,
       search: (prev) => ({ ...prev, ...patch }),
+    });
+  const setFilter = (filter?: Parameters<typeof replaceListFilter>[1]) =>
+    void navigate({
+      to: "/contacts/{-$contactId}",
+      params: (prev) => prev,
+      search: (prev) => replaceListFilter(prev, filter),
     });
 
   return (
@@ -58,18 +72,24 @@ const ListToolbar = ({ search }: { search: ContactsSearch }) => {
           {
             label: t("contacts.list.filterAll"),
             isChecked: !isFiltered,
-            callback: () => setSearch({ label: undefined, favorites: undefined }),
+            callback: () => setFilter(),
           },
           {
             label: t("contacts.nav.favorites"),
             isChecked: !!search.favorites,
-            callback: () => setSearch({ label: undefined, favorites: "1" }),
-            showSeparator: labels.length > 0,
+            callback: () => setFilter({ favorites: "1" }),
+            showSeparator: true,
           },
-          ...labels.map((label) => ({
+          ...labels.map((label, index) => ({
             label: label.name,
             isChecked: search.label === label.id,
-            callback: () => setSearch({ label: label.id, favorites: undefined }),
+            callback: () => setFilter({ label: label.id }),
+            showSeparator: index === labels.length - 1,
+          })),
+          ...(["personal", "organization"] as const).map((book) => ({
+            label: t(bookLabelKeys[book]),
+            isChecked: search.book === book,
+            callback: () => setFilter({ book }),
           })),
         ]}
       >
@@ -131,6 +151,7 @@ const ListToolbar = ({ search }: { search: ContactsSearch }) => {
 
 /** The name, with the family name the list is sorted on in bold. */
 const ContactRowName = ({ contact }: { contact: ContactListItem }) => {
+  const { t } = useTranslation();
   const parts = isOrganization(contact)
     ? null
     : splitAroundFamilyName(contact.display_name, contact.family_name);
@@ -145,6 +166,7 @@ const ContactRowName = ({ contact }: { contact: ContactListItem }) => {
       ) : (
         contact.display_name
       )}
+      {contact.is_me && <span className="me-mark">{t("contacts.me.mark")}</span>}
     </span>
   );
 };
@@ -161,22 +183,22 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
   const { openModal } = useContactsModals();
   const isTrash = mode === "trash";
   const filters = isTrash ? { trash: true } : filtersFromSearch(search);
-  const { contacts, count, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useContactsList(filters);
+  const list = useContactsList(filters);
+  const { contacts, count, isLoading } = list;
   const { labels } = useLabels();
   const restoreContact = useRestoreContact();
 
   const labelsById = useMemo(() => new Map(labels.map((label) => [label.id, label])), [labels]);
 
-  const title = isTrash
-    ? t("contacts.nav.trash")
-    : search.q
-      ? t("contacts.list.searchResults")
-      : search.favorites
-        ? t("contacts.nav.favorites")
-        : search.label
-          ? (labelsById.get(search.label)?.name ?? t("contacts.list.title"))
-          : t("contacts.list.title");
+  const getTitle = () => {
+    if (isTrash) return t("contacts.nav.trash");
+    if (search.q) return t("contacts.list.searchResults");
+    if (search.favorites) return t("contacts.nav.favorites");
+    if (search.label) return labelsById.get(search.label)?.name ?? t("contacts.list.title");
+    if (search.book) return t(bookLabelKeys[search.book]);
+    return t("contacts.list.title");
+  };
+  const title = getTitle();
 
   // The server sorts, so letter buckets follow the order across pages.
   const sections = useMemo(() => {
@@ -193,24 +215,11 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
     return [...buckets.entries()].map(([letter, items]) => ({ letter, items }));
   }, [contacts, isTrash, search.q]);
 
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel || !hasNextPage) return undefined;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting) && !isFetchingNextPage) {
-        void fetchNextPage();
-      }
-    });
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, contacts.length]);
-
   const emptyMessage = isTrash
     ? t("contacts.trash.empty")
     : search.q
       ? t("contacts.list.noResults")
-      : search.label || search.favorites
+      : search.label || search.favorites || search.book
         ? t("contacts.list.noMatch")
         : t("contacts.list.empty");
 
@@ -281,6 +290,16 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
                       {rowLabels.map((label) => (
                         <LabelBadge key={label.id} label={label} />
                       ))}
+                      {contact.address_book === "organization" && (
+                        <span
+                          className="contact-row__directory"
+                          role="img"
+                          title={t("contacts.list.fromDirectory")}
+                          aria-label={t("contacts.list.fromDirectory")}
+                        >
+                          <Book size={14} aria-hidden="true" />
+                        </span>
+                      )}
                     </Link>
                     {isTrash && (
                       <span className="contact-row__actions">
@@ -317,9 +336,7 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
               })}
             </div>
           ))}
-          <div ref={sentinelRef} className="contact-list__sentinel">
-            {isFetchingNextPage && <Spinner size="sm" />}
-          </div>
+          <NextPageSentinel {...list} />
         </div>
       )}
     </div>
