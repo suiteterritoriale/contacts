@@ -26,7 +26,7 @@ src/backend/carddav/
 ```
 
 The vCard payload itself is **not** implemented here: it goes through
-`core.services.vcf_service`, the same code path as `.vcf` import/export.
+`core.services.vcf`, the same code path as `.vcf` import/export.
 This layer only speaks the DAV envelope around it.
 
 ## Feature flag
@@ -254,7 +254,7 @@ content lines, so a card read, edited on a phone and written back keeps
 its property groups (`item1.`), parameters, ADR components, lists of
 values in one `N` component, `KEY`, `X-` properties, and later instances
 of one-column
-properties (a second `ORG`, `NOTE`...). See `core/services/vcf_service.py`
+properties (a second `ORG`, `NOTE`...). See `core/services/vcf/`
 for the mapping.
 
 The `ORG` of an organization holds only its name, because Apple Contacts

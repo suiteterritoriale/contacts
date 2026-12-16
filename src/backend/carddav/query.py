@@ -8,7 +8,7 @@ RFC 6352 names for it, so a client is never handed a superset.
 """
 
 from core.models import Contact
-from core.services.vcf_service import formatted_name, structured_name_text
+from core.services.vcf import formatted_name, structured_name_text
 
 from carddav.xml import CARD
 

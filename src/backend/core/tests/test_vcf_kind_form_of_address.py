@@ -5,7 +5,7 @@
 import pytest
 
 from core import factories, models
-from core.services.vcf_service import parse_one_card, parse_vcf, serialize_contacts
+from core.services.vcf import parse_one_card, parse_vcf, serialize_contacts
 
 pytestmark = pytest.mark.django_db
 

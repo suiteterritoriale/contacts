@@ -38,7 +38,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from core.api.serializers import ContactSerializer
 from core.models import Channel, Contact, ContactGroup, ContactLabel
-from core.services.vcf_service import (
+from core.services.vcf import (
     PENDING_MEMBERS,
     InvalidVCardError,
     OrgLines,

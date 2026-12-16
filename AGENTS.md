@@ -57,7 +57,7 @@ make test-front         # vitest
   - `models.py` - Organization, User, Contact, ContactGroup, ContactLabel, Channel, Interaction, Correspondent ("other contacts" in the UI)
   - `api/` - DRF viewsets/serializers (+ `viewsets_channels.py`, `viewsets_correspondents.py`, `viewsets_groups.py`, `viewsets_task.py`)
   - `authentication/` - OIDC backend + channel API-key authentication
-  - `services/vcf_service.py`, `services/csv_service.py` - vCard / CSV parse+serialize
+  - `services/vcf/`, `services/csv_service.py` - vCard / CSV parse+serialize
   - `services/search.py`, `external_api/` - ranked people/group search and
     the `/external_api/` endpoints for other Suite apps (resource server,
     `authentication/resource_server.py`; see docs/resource_server.md)

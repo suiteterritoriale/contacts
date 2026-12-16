@@ -21,7 +21,7 @@ Layout:
 - :mod:`carddav.urls`: ``/carddav/`` and ``/.well-known/carddav``
 - ``management``: the ``purge_carddav_changes`` command
 
-The vCard payload itself goes through ``core.services.vcf_service``, the
+The vCard payload itself goes through ``core.services.vcf``, the
 same code as ``.vcf`` import/export. This layer only speaks the DAV
 envelope around it.
 """

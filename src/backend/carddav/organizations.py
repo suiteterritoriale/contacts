@@ -16,7 +16,7 @@ X-LS-PARENT-* lines stay on the card as unmodeled lines.
 from typing import Any
 
 from core.models import ContactKind
-from core.services.vcf_service import PARENT_LINES, OrgLines
+from core.services.vcf import PARENT_LINES, OrgLines
 
 
 def read_update(fields: dict[str, Any], org: OrgLines, served: dict[str, Any]) -> None:
