@@ -770,7 +770,7 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
     def _parse_body(self, body, existing):
         """``(is_group, fields)`` of a PUT body, or the response refusing it."""
         try:
-            is_group, fields = parse_one_card(body)
+            is_group, fields = parse_one_card(body, storage.stored_kind(existing))
         except InvalidVCardError as exc:
             logger.info("CardDAV PUT refused an unreadable card: %s", exc)
             return _invalid_card()

@@ -229,6 +229,14 @@ def test_the_parent_lines_of_a_person_card_are_kept_as_they_are():
     assert card["company"] == "Brigny"
 
 
+def test_repeated_parent_lines_of_a_person_card_keep_their_order():
+    (card,), _errors = parse_vcf(_card("X-LS-PARENT-ORG:A", "X-LS-PARENT-ORG:B"))
+    assert card["vcard_extra"]["X-LS-PARENT-ORG"] == [
+        "X-LS-PARENT-ORG:A",
+        "X-LS-PARENT-ORG:B",
+    ]
+
+
 def test_a_person_card_reads_org_as_company_and_department():
     (card,), _errors = parse_vcf(_card("ORG:Brigny;Culture"))
     assert card["company"] == "Brigny"

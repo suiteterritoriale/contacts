@@ -499,12 +499,13 @@ def parse_vcf_file(data):
     return cards, groups, errors
 
 
-def parse_one_card(data):
+def parse_one_card(data: bytes | str, kind: str = "") -> tuple[bool, dict[str, Any]]:
     """Parse a body that must hold exactly one vCard (a CardDAV PUT).
 
     Returns ``(is_group, fields)``: group fields (see ``_parse_group``) for
     a group card, Contact kwargs otherwise. Raises
-    :class:`InvalidVCardError` for anything else.
+    :class:`InvalidVCardError` for anything else. A contact card without
+    a kind line gets *kind*.
     """
     components = list(_read_components(data))
     if len(components) != 1 or components[0][0] != "VCARD":
@@ -512,7 +513,7 @@ def parse_one_card(data):
     lines = components[0][1]
     is_group = _is_group(lines)
     try:
-        return is_group, (_parse_group(lines) if is_group else _parse_card(lines))
+        return is_group, (_parse_group(lines) if is_group else _parse_card(lines, kind))
     except Exception as exc:  # pylint: disable=broad-exception-caught
         raise InvalidVCardError(str(exc)) from exc
 
@@ -678,20 +679,23 @@ def _read_org(line: ContentLine, fields: dict[str, Any], full_name: str) -> str:
     return value.get("full_name", "")
 
 
-def _read_parent_lines(lines: dict[str, ContentLine], fields: dict[str, Any]) -> None:
+def _read_parent_lines(
+    lines: dict[str, list[ContentLine]], fields: dict[str, Any]
+) -> None:
     """Fill company and department from the parent lines of an organization.
 
-    Each parent line replaces the column that ORG gives. An empty line
-    clears its column. Without the line, the column keeps what ORG gives.
-    The lines of a person do not fill a column. They are kept as they are.
+    The first parent line of a name replaces the column that ORG gives.
+    An empty line clears its column. Without the line, the column keeps
+    what ORG gives. The lines of a person do not fill a column. They are
+    kept as they are, in their order.
     """
     if fields["kind"] != ContactKind.ORG:
-        for name, line in lines.items():
-            fields["vcard_extra"].setdefault(name, []).append(_raw(line))
+        for name, named in lines.items():
+            fields["vcard_extra"][name] = [_raw(line) for line in named]
         return
     for name, column in PARENT_LINES.items():
-        if line := lines.get(name):
-            fields[column] = _unescape(line.value).strip()
+        if named := lines.get(name):
+            fields[column] = _unescape(named[0].value).strip()
 
 
 def org_units(data: bytes | str) -> dict[str, list[str]]:
@@ -709,11 +713,12 @@ def org_units(data: bytes | str) -> dict[str, list[str]]:
     return units
 
 
-def _parse_card(lines):
+def _parse_card(lines: list[ContentLine], kind: str = "") -> dict[str, Any]:
     """Convert the content lines of one VCARD into contact fields and label names.
 
     ``label_names`` holds the CATEGORIES values. A card without a
-    CATEGORIES property has no ``label_names`` key.
+    CATEGORIES property has no ``label_names`` key. A card without a kind
+    line gets *kind*.
     """
     fields = {
         "full_name": "",
@@ -741,12 +746,12 @@ def _parse_card(lines):
     full_name = ""
     stated = {}
     org_line = None
-    parent_lines = {}
+    parent_lines: dict[str, list[ContentLine]] = {}
 
     for line in lines:
         name = line.name.upper()
-        if name in PARENT_LINES and name not in parent_lines:
-            parent_lines[name] = line
+        if name in PARENT_LINES:
+            parent_lines.setdefault(name, []).append(line)
             continue
         if _read_kind(name, line, stated) or _set_aside(name, line, fields, seen):
             continue
@@ -772,7 +777,7 @@ def _parse_card(lines):
         if used and name in _SHADOWED and _raw(line) != _encode(name, value):
             extra.setdefault(name, []).append(_raw(line))
 
-    fields["kind"] = stated.get("KIND") or stated.get("X-ABSHOWAS", "")
+    fields["kind"] = stated.get("KIND") or stated.get("X-ABSHOWAS") or kind
     org_name = _read_org(org_line, fields, full_name) if org_line else ""
     _read_parent_lines(parent_lines, fields)
     # An empty FN reads as what serialization would write in its place,

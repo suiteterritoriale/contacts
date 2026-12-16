@@ -1375,6 +1375,41 @@ def test_a_rename_without_the_parent_lines_keeps_the_company(
     assert contact.department == department
 
 
+@pytest.mark.parametrize(
+    "dropped",
+    [("KIND", "X-ABSHOWAS", "X-LS-"), ("KIND", "X-ABSHOWAS")],
+    ids=["no-parent-lines", "parent-lines-kept"],
+)
+def test_a_device_that_drops_the_kind_lines_keeps_the_organization(auth, user, dropped):
+    contact = _org_with_parent(user)
+    url = f"{PERSONAL}{contact.id}.vcf"
+    lines = get(auth, url).content.decode().split("\r\n")
+    body = "\r\n".join(line for line in lines if not line.upper().startswith(dropped))
+    body = body.replace("END:VCARD", "NOTE:open\r\nEND:VCARD")
+    assert put(auth, url, body).status_code == 204
+
+    contact.refresh_from_db()
+    assert contact.notes == "open"
+    assert contact.kind == "org"
+    assert contact.company == "City"
+    assert contact.department == "Culture"
+
+
+def test_kind_individual_turns_an_organization_into_a_person(auth, user):
+    contact = _org_with_parent(user)
+    url = f"{PERSONAL}{contact.id}.vcf"
+    lines = get(auth, url).content.decode().split("\r\n")
+    body = "\r\n".join(
+        "KIND:individual" if line.startswith("KIND:") else line
+        for line in lines
+        if not line.upper().startswith("X-ABSHOWAS")
+    )
+    assert put(auth, url, body).status_code == 204
+
+    contact.refresh_from_db()
+    assert contact.kind == "individual"
+
+
 def test_web_photo_is_served_inline(auth, user):
     contact = factories.ContactFactory(
         owner=user, photo="data:image/jpeg;base64,/9j/4AAQ"

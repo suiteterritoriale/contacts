@@ -83,6 +83,17 @@ def is_group(card):
     return isinstance(card, ContactGroup)
 
 
+def stored_kind(card: Contact | ContactGroup | None) -> str:
+    """The kind of the contact *card*, or "" for a group or no card.
+
+    Many clients drop the kind lines that they do not know. A PUT without
+    a kind line thus keeps the stored kind.
+    """
+    if card is None or is_group(card):
+        return ""
+    return card.merged_value("kind") or ""
+
+
 def pk_from_name(name):
     """The card id a ``<uuid>.vcf`` name stands for, or None.
 
