@@ -788,7 +788,9 @@ def test_a_new_card_format_version_changes_etags_and_forces_a_resync(
     url = f"{PERSONAL}{contact.id}.vcf"
     etag = get(auth, url)["ETag"]
     _first, token = sync(auth, PERSONAL)
-    monkeypatch.setattr(vcf_service, "CARD_FORMAT_VERSION", 2)
+    monkeypatch.setattr(
+        vcf_service, "CARD_FORMAT_VERSION", vcf_service.CARD_FORMAT_VERSION + 1
+    )
 
     assert get(auth, url)["ETag"] != etag
     response, _ = sync(auth, PERSONAL, token)

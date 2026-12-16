@@ -82,6 +82,72 @@ def test_the_honorific_of_n_gives_the_form_of_address(prefix, form_of_address):
     assert card["honorific_prefix"] == ""
 
 
+@pytest.mark.parametrize(
+    "prefix, form_of_address, honorific_prefix",
+    [
+        ("Ms Dr", "ms", "Dr"),
+        ("Ms,Dr", "ms", "Dr"),
+        ("Ms\\,Dr", "ms", "Dr"),
+        ("Ms\\, Dr", "ms", "Dr"),
+        ("Ms", "ms", ""),
+        ("Dr", "", "Dr"),
+        ("Mme Dr", "ms", "Dr"),
+        ("M. Dr", "mr", "Dr"),
+        ("Mevr. Dr", "ms", "Dr"),
+        ("Dhr. Prof. Dr", "mr", "Prof. Dr"),
+        ("De heer Dr", "mr", "Dr"),
+        ("Mrs. Dr", "ms", "Dr"),
+        ("Dr Ms", "", "Dr Ms"),
+        ("Dr,Ms", "ms", "Dr"),
+        ("Maître", "", "Maître"),
+        ("M.Dr", "", "M.Dr"),
+    ],
+)
+def test_the_start_of_the_n_prefix_gives_the_form_of_address(
+    prefix, form_of_address, honorific_prefix
+):
+    (card,), _errors = parse_vcf(_card(f"N:Lovelace;Ada;;{prefix};"))
+    assert card["form_of_address"] == form_of_address
+    assert card["honorific_prefix"] == honorific_prefix
+
+
+def test_an_alias_that_str_lower_does_not_find_stays_a_honorific_prefix():
+    """The regex matches "SİG." (dotted I), but its lower case is no alias."""
+    (card,), errors = parse_vcf(_card("N:Rossi;Mario;;SİG. Dr;"))
+    assert errors == 0
+    assert card["form_of_address"] == ""
+    assert card["honorific_prefix"] == "SİG. Dr"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "N:de La Tour;Hélène;Marie;Ms,Dr;",
+        "N:de La Tour;Hélène;Marie;Ms\\,Dr;",
+        "N:de La Tour;Hélène;Marie;Ms Dr;",
+    ],
+)
+def test_an_imported_n_prefix_is_exported_as_one_value(line):
+    (fields,), _errors = parse_vcf(_card(line))
+    user = factories.UserFactory()
+    contact = models.Contact.objects.create(
+        owner=user, organization=user.organization, **fields
+    )
+    output = serialize_contacts([contact])
+    assert "\r\nN:de La Tour;Hélène;Marie;Ms Dr;\r\n" in output
+
+
+def test_an_n_shadow_keeps_its_lists_and_writes_the_prefix_as_one_value():
+    (fields,), _errors = parse_vcf(_card("item1.N:Curie;Marie,Anne;;Ms,Dr;"))
+    assert fields["vcard_extra"]["N"]
+    user = factories.UserFactory()
+    contact = models.Contact.objects.create(
+        owner=user, organization=user.organization, **fields
+    )
+    output = serialize_contacts([contact])
+    assert "\r\nitem1.N:Curie;Marie,Anne;;Ms Dr;\r\n" in output
+
+
 @pytest.mark.parametrize("prefix", ["Fr.", "Sr."])
 def test_an_ambiguous_abbreviation_stays_a_honorific_prefix(prefix):
     """Fr. (Frau, Father) and Sr. (Señor, Sister) are not read."""
