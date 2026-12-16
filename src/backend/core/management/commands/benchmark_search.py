@@ -9,7 +9,7 @@ include HTTP or authentication.
 For each query, it shows the p50 and the p95 times. It also shows them for
 all the counted queries together. The ``kind=org`` queries are not counted:
 they show a known limit. The target is 50 ms (docs/resource_server.md,
-"Performance"). When the p95 of the counted queries is more than the target,
+"Performance"). When the p95 of the counted queries reaches the target,
 the command fails. The weekly CI run uses this failure.
 """
 
