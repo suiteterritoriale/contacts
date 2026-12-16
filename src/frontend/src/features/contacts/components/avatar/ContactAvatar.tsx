@@ -56,7 +56,10 @@ interface ContactAvatarProps {
   familyName?: string;
   photo?: string;
   size?: AvatarSize;
-  /** Use the brand color instead of the per-name one (the open card). */
+  /**
+   * Use the brand color instead of the per-name one. Use it where the name
+   * changes as the user types, so the color does not flash.
+   */
   brand?: boolean;
   /** Add a building badge in the corner, in the sm and lg sizes only. */
   organization?: boolean;

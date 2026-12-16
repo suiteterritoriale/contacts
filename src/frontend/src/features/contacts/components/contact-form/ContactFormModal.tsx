@@ -424,6 +424,7 @@ export const ContactFormModal = ({
             familyName={familyName}
             photo={photo}
             size="lg"
+            brand
             organization={isOrg}
           />
           <input
