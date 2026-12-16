@@ -6,6 +6,7 @@ import threading
 import time
 
 from django.db import DatabaseError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 
 import pytest
 
@@ -82,3 +83,23 @@ def test_setting_the_own_card_during_a_share_stores_the_shared_card():
     assert not errors
     user.refresh_from_db()
     assert user.me_card == shared[0]
+
+
+@pytest.mark.django_db
+def test_users_with_the_me_card_are_locked_in_primary_key_order():
+    """Two calls with sets that overlap take the locks in the same order."""
+    users = factories.UserFactory.create_batch(3)
+    organization = users[0].organization
+    models.User.objects.filter(pk__in=[u.pk for u in users]).update(
+        organization=organization
+    )
+    card = factories.ContactFactory(owner=None, organization=organization)
+    models.User.objects.filter(pk__in=[u.pk for u in users]).update(me_card=card)
+
+    with CaptureQueriesContext(connection) as queries:
+        models.User.objects.lock_with_me_card([card.pk])
+
+    (sql,) = [
+        q["sql"] for q in queries.captured_queries if "FOR NO KEY UPDATE" in q["sql"]
+    ]
+    assert " ORDER BY " in sql
