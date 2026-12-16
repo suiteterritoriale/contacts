@@ -1,9 +1,8 @@
-"""Updating the parent of an organization card from a CardDAV PUT.
+"""Keep the parent columns of an organization on a CardDAV update.
 
-The parent of an organization is on the X-LS-PARENT-* lines of its card
-(see ``core.services.vcf_service``). The parse of a single card cannot
-tell a line that the client cleared from a line that it dropped. Only a
-comparison with the card served before can.
+Clients can drop the X-LS-PARENT-* lines. Thus the update compares the
+ORG of the PUT with the ORG of the served card to find which parent
+columns changed. An empty parent line clears its column.
 """
 
 from typing import Any
@@ -15,12 +14,11 @@ from core.services.vcf_service import PARENT_LINES, org_units
 def keep_parent(
     fields: dict[str, Any], body: bytes, served: dict[str, Any], served_card: str
 ) -> None:
-    """Keep the served parent of an organization where the client did not change it.
+    """Set the parent columns of an organization in *fields*.
 
-    A parent line that the client sends sets its column, and an empty one
-    clears it. Many clients drop the lines that they do not know. Without
-    its line, a column takes the value that ORG gives (see ``_org_values``).
-    Else it keeps the served value.
+    A parent line in the PUT sets its column, also when it is empty.
+    Without the line, the column takes the value that a changed ORG gives,
+    if this value is not empty. Else the column keeps the served value.
     """
     if fields["kind"] != ContactKind.ORG:
         return
@@ -37,13 +35,10 @@ def keep_parent(
 def _org_values(
     fields: dict[str, Any], units: list[str], served_units: list[str]
 ) -> dict[str, str]:
-    """The parent columns that the ORG units of a PUT give.
+    """The parent columns that the ORG units of a PUT change.
 
-    The meaning of ORG depends on FN, but a client can change FN alone.
-    Thus ORG is read against the served ORG, which holds the name of the
-    organization. An unchanged ORG gives no column. An ORG that starts
-    with the served name gives the department only. Another ORG gives the
-    columns that the parse of the card reads.
+    A client can rename an organization in FN only. When the first ORG
+    unit is still the served name, only the department can change.
     """
     if units == served_units:
         return {}

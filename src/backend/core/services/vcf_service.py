@@ -307,7 +307,7 @@ def _decode(name: str, line: ContentLine, name_first: bool = False) -> Any:  # p
     if name == "N":
         return _decode_n(value)
     if name == "ORG":
-        return _decode_org(value, name_first)
+        return _decode_org(_org_components(value), name_first)
     if name == "PHOTO":
         return _decode_photo(line)
     if name == "ADR":
@@ -319,19 +319,25 @@ def _decode(name: str, line: ContentLine, name_first: bool = False) -> Any:  # p
     return {"type": _type_param(line, _DEFAULT_TYPE[name]), "value": text}
 
 
-def _decode_org(value: str, name_first: bool) -> dict[str, str]:
-    """The columns of an ORG value.
+def _org_components(value: str) -> list[str]:
+    """The decoded components of an ORG value. There is always one or more."""
+    return [_unescape(part).strip() for part in _split(value, ";")]
 
-    Without *name_first*, the first unit is the company, and the units
-    after it are the department. With *name_first*, the first unit is the
-    name of an organization. The units after it are units of that
-    organization (RFC 6350), so they are the department.
+
+def _decode_org(components: list[str], name_first: bool) -> dict[str, str]:
+    """The contact columns of the ORG *components*.
+
+    The first component is the name of the organization with
+    *name_first*. Else it is the company. We join the components after
+    it into one department, with a comma between them.
     """
-    units = [_unescape(part).strip() for part in _split(value, ";")]
-    item = {"full_name": units.pop(0), "company": ""} if name_first else {}
-    if not name_first:
-        item["company"] = units.pop(0) if units else ""
-    item["department"] = ", ".join(unit for unit in units if unit)
+    first, *units = components
+    item = {
+        "company": "" if name_first else first,
+        "department": ", ".join(unit for unit in units if unit),
+    }
+    if name_first:
+        item["full_name"] = first
     return item
 
 
@@ -356,10 +362,10 @@ def _encode(name, item):
             for index, part in enumerate(components)
         )
     if name == "ORG":
-        units = [item.get("full_name", item["company"]), item["department"]]
-        while units and not units[-1]:
-            units.pop()
-        return "ORG:" + ";".join(_escape(unit) for unit in units)
+        first = item.get("full_name", item["company"])
+        department = item["department"]
+        suffix = f";{_escape(department)}" if department else ""
+        return f"ORG:{_escape(first)}{suffix}"
     if name == "ADR":
         return f"ADR{_type_suffix(item['type'])}:;;{_escape(item['value'])};;;;"
     return f"{name}{_type_suffix(item['type'])}:{_escape(item['value'])}"
@@ -662,9 +668,9 @@ def _read_org(line: ContentLine, fields: dict[str, Any], full_name: str) -> str:
     is the FN, or when the card has no FN. Else, as for a person, ORG
     holds the company and the department only.
     """
-    first = _unescape(_split(line.value, ";")[0]).strip()
-    name_first = fields["kind"] == ContactKind.ORG and full_name in ("", first)
-    value = _decode("ORG", line, name_first)
+    components = _org_components(line.value)
+    name_first = fields["kind"] == ContactKind.ORG and full_name in ("", components[0])
+    value = _decode_org(components, name_first)
     fields["company"] = value["company"]
     fields["department"] = value["department"]
     if any(value.values()) and _raw(line) != _encode("ORG", value):
@@ -699,9 +705,7 @@ def org_units(data: bytes | str) -> dict[str, list[str]]:
         for line in lines:
             name = line.name.upper()
             if (name == "ORG" or name in PARENT_LINES) and name not in units:
-                units[name] = [
-                    _unescape(part).strip() for part in _split(line.value, ";")
-                ]
+                units[name] = _org_components(line.value)
     return units
 
 
@@ -827,8 +831,9 @@ def serialize_contact(contact):
     lines = ["VERSION:3.0"]
 
     def emit(name, item):
+        name_first = name == "ORG" and "full_name" in item
         for line in shadows[name]:
-            if _decode(name, line, "full_name" in item) == item:
+            if _decode(name, line, name_first) == item:
                 shadows[name].remove(line)
                 lines.append(_raw(line))
                 return
@@ -881,10 +886,9 @@ def _written_names(contact: Contact) -> set[str]:
 def _org_item(contact: Contact) -> dict[str, str] | None:
     """The ORG columns of *contact*, or None for no ORG line.
 
-    The ORG of an organization holds its name only, and its parent goes
-    on lines of their own. Apple devices show the first ORG unit as the
-    title of a company card. DAVx5 joins the ORG units into one, and
-    writes them all back as the FN.
+    The ORG of an organization holds only its name. Apple Contacts shows
+    this name as the title of the card. DAVx5 can make the FN again from
+    the ORG. The parent columns go on separate lines.
     """
     merged = contact.merged_value
     if merged("kind") == ContactKind.ORG:

@@ -257,9 +257,10 @@ of one-column
 properties (a second `ORG`, `NOTE`...). See `core/services/vcf_service.py`
 for the mapping.
 
-The `ORG` of an organization holds only its name. Its parent is on two
-lines of their own: `X-LS-PARENT-ORG` and `X-LS-PARENT-DEPARTMENT`. If a
-client does not send these lines back, the parent does not change.
+The `ORG` of an organization holds only its name. Two separate lines hold
+its parent: `X-LS-PARENT-ORG` and `X-LS-PARENT-DEPARTMENT`. If a client
+drops one of these lines, the server keeps its value. An empty line
+clears it.
 
 A card is served without the characters that XML 1.0 does not allow, such
 as a vertical tab. The stored data keeps these characters.

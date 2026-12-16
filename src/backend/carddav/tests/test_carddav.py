@@ -1351,48 +1351,25 @@ def test_a_device_that_drops_one_parent_line_keeps_its_column(auth, user):
     assert contact.department == "Culture"
 
 
-def test_a_rename_without_the_parent_lines_keeps_the_parent(auth, user):
-    """The meaning of ORG depends on FN: an unchanged ORG keeps its meaning."""
-    contact = _org_with_parent(user)
-    url = f"{PERSONAL}{contact.id}.vcf"
-    lines = get(auth, url).content.decode().split("\r\n")
-    body = "\r\n".join(line for line in lines if not line.startswith("X-LS-"))
-    body = body.replace("\r\nFN:Library\r\n", "\r\nFN:Books\r\n")
-    assert put(auth, url, body).status_code == 204
-
-    contact.refresh_from_db()
-    assert contact.full_name == "Books"
-    assert contact.company == "City"
-    assert contact.department == "Culture"
-
-
-def test_a_new_org_name_without_the_parent_lines_keeps_the_parent(auth, user):
-    contact = _org_with_parent(user)
-    url = f"{PERSONAL}{contact.id}.vcf"
-    lines = get(auth, url).content.decode().split("\r\n")
-    body = "\r\n".join(line for line in lines if not line.startswith("X-LS-"))
-    body = body.replace("FN:Library", "FN:Books").replace("ORG:Library", "ORG:Books")
-    assert put(auth, url, body).status_code == 204
-
-    contact.refresh_from_db()
-    assert contact.full_name == "Books"
-    assert contact.company == "City"
-    assert contact.department == "Culture"
-
-
 @pytest.mark.parametrize(
     ("org", "department"),
-    [("ORG:Library;", "Culture"), ("ORG:Library;Reading", "Reading")],
+    [
+        ("Library", "Culture"),
+        ("Books", "Culture"),
+        ("Library;", "Culture"),
+        ("Library;Reading", "Reading"),
+    ],
+    ids=["unchanged-org", "renamed-org", "trailing-empty-unit", "changed-department"],
 )
-def test_an_org_that_starts_with_the_served_name_keeps_the_company(
+def test_a_rename_without_the_parent_lines_keeps_the_company(
     auth, user, org, department
 ):
-    """The client renames the organization and drops the parent lines."""
+    """The meaning of ORG depends on FN, but the client changes FN."""
     contact = _org_with_parent(user)
     url = f"{PERSONAL}{contact.id}.vcf"
     lines = get(auth, url).content.decode().split("\r\n")
     body = "\r\n".join(line for line in lines if not line.startswith("X-LS-"))
-    body = body.replace("FN:Library", "FN:Books").replace("ORG:Library", org)
+    body = body.replace("FN:Library", "FN:Books").replace("ORG:Library", f"ORG:{org}")
     assert put(auth, url, body).status_code == 204
 
     contact.refresh_from_db()
