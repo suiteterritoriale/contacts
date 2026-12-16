@@ -303,6 +303,35 @@ def test_purge_deletes_in_batches(user, monkeypatch):
     assert storage.purged_seq(user, storage.PERSONAL) == newest
 
 
+def test_purge_goes_on_after_a_batch_that_another_purge_deleted(user, monkeypatch):
+    """Another purge deletes the first batch first. This purge does the rest."""
+    monkeypatch.setattr(purge_carddav_changes, "BATCH_SIZE", 2)
+    gone_ids = []
+    for _ in range(5):
+        gone = factories.ContactFactory(owner=user)
+        gone_ids.append(gone.pk)
+        gone.delete()
+    ContactChange.objects.filter(contact_id__in=gone_ids).update(
+        updated_at=timezone.now() - timedelta(days=400)
+    )
+    original = PurgeMark.objects.select_for_update
+    contested = []
+
+    def other_purge_first():
+        if not contested:
+            first = ContactChange.objects.order_by("seq").values("pk")[:2]
+            contested.extend(ContactChange.objects.filter(pk__in=first))
+            ContactChange.objects.filter(pk__in=[row.pk for row in contested]).delete()
+        return original()
+
+    monkeypatch.setattr(PurgeMark.objects, "select_for_update", other_purge_first)
+
+    call_command("purge_carddav_changes")
+
+    assert contested
+    assert not ContactChange.objects.filter(contact_id__in=gone_ids).exists()
+
+
 def test_purge_drops_card_names_with_their_tombstone(user):
     contact = factories.ContactFactory(owner=user)
     contact_id = contact.pk

@@ -29,17 +29,21 @@ BATCH_SIZE = 1000
 
 
 @transaction.atomic
-def purge_batch(cutoff: datetime) -> int:
+def purge_batch(cutoff: datetime) -> int | None:
     """Delete up to BATCH_SIZE tombstones older than *cutoff*.
 
     Record the purge mark of each book first, in the same transaction.
-    Return the number of deleted tombstones.
+    Return None when no old tombstone is left. Return 0 when another purge
+    deleted all the tombstones of the batch first. Other old tombstones can
+    then still be left.
     """
     tombstones = ContactChange.objects.filter(updated_at__lt=cutoff).exclude(
         Q(is_group=False, contact_id__in=Contact.objects.values("pk"))
         | Q(is_group=True, contact_id__in=ContactGroup.objects.values("pk"))
     )
     ids = list(tombstones.order_by("seq").values_list("pk", flat=True)[:BATCH_SIZE])
+    if not ids:
+        return None
     batch = tombstones.filter(pk__in=ids)
     marks = batch.values("organization_id", "owner_id", "from_source")
     for mark in marks.annotate(seq=Max("seq")).order_by():
@@ -65,7 +69,7 @@ class Command(BaseCommand):
         """Run the prune."""
         cutoff = timezone.now() - timedelta(days=int(settings.TRASHBIN_CUTOFF_DAYS))
         purged = 0
-        while deleted := purge_batch(cutoff):
+        while (deleted := purge_batch(cutoff)) is not None:
             purged += deleted
         # A card name is kept only while something may still report it.
         CardName.objects.exclude(contact_id__in=Contact.objects.values("pk")).exclude(
