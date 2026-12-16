@@ -39,15 +39,9 @@ QUERIES = {
     "phone digits": "0612",
     "group word": "service",
 }
-# Queries on one card kind: (text, kinds). Few contacts are structures, and
-# no structure name contains "jean".
+# Queries on the individual card kind: (text, kinds). The search removes the
+# structures from the results.
 KIND_QUERIES = {
-    "org: empty": ("", (jscontact.ORG,)),
-    "org: 1 letter": ("m", (jscontact.ORG,)),
-    "org: 2 letters": ("ma", (jscontact.ORG,)),
-    "org: common name": ("martin", (jscontact.ORG,)),
-    "org: no structure": ("jean", (jscontact.ORG,)),
-    "org: no match": ("zzzqqq", (jscontact.ORG,)),
     "individual: empty": ("", (jscontact.INDIVIDUAL,)),
     "individual: 2 let.": ("ma", (jscontact.INDIVIDUAL,)),
     "individual: name": ("martin", (jscontact.INDIVIDUAL,)),

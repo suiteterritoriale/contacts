@@ -612,27 +612,10 @@ class Contact(BaseModel):
         ]
         indexes = [
             models.Index(fields=["organization", "owner", "sort_key"]),
-            # Structures are rare. With this partial index, PostgreSQL can
-            # read the structures in sort order, without a scan of all the
-            # contacts.
-            models.Index(
-                fields=["organization", "owner", "sort_key"],
-                condition=models.Q(kind=ContactKind.ORG),
-                name="contacts_contact_org_sort",
-            ),
             GinIndex(
                 name="contacts_contact_search_trgm",
                 fields=["search_text"],
                 opclasses=["gin_trgm_ops"],
-            ),
-            # This partial index holds the trigrams of the structures, by
-            # organization. With it, a text search for structures does not
-            # read the trigrams of all the contacts.
-            GinIndex(
-                name="contacts_contact_org_trgm",
-                fields=["organization", "search_text"],
-                opclasses=["uuid_ops", "gin_trgm_ops"],
-                condition=models.Q(kind=ContactKind.ORG),
             ),
         ]
 

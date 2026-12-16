@@ -67,8 +67,7 @@ def _person(rng, index):
 def _structure(number, index):
     """The name and address of the structure *number*.
 
-    A structure name is a category and a family name. No category or family
-    name contains "jean", so the query "jean" finds no structure.
+    A structure name is a category and a family name.
     """
     word = STRUCTURES[number % len(STRUCTURES)]
     family = FAMILY[number // len(STRUCTURES) % len(FAMILY)]

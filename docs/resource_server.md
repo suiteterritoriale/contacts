@@ -445,9 +445,7 @@ How the search holds it:
   order above lets the search run as a few queries, each limited to the rows
   still missing, and stop as soon as the response is full. Personal and
   organization books are queried apart, so each walks the
-  `(organization, owner, sort_key)` index in order. Structures are rare, so
-  they have their own partial indexes for `kind=org` (they need the
-  `btree_gin` extension).
+  `(organization, owner, sort_key)` index in order.
 - **Rank computed in SQL**, only for the user's 1000 most recent picks of
   each kind (contacts, groups), and only the rows the response needs are
   loaded, with only the columns it shows.
