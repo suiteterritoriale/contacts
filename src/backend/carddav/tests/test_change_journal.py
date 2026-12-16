@@ -19,6 +19,7 @@ import pytest
 from core import factories, models
 
 from carddav import storage
+from carddav.management.commands import purge_carddav_changes
 from carddav.models import CardName, ContactChange, PurgeMark, SyncCounter
 from carddav.signals import _next_seq, record_change
 
@@ -281,6 +282,25 @@ def test_purge_keeps_the_highest_mark(user):
     )
     call_command("purge_carddav_changes")
     assert PurgeMark.objects.get(owner=user).seq > max(marks)
+
+
+def test_purge_deletes_in_batches(user, monkeypatch):
+    """The purge goes on until no old tombstone is left."""
+    monkeypatch.setattr(purge_carddav_changes, "BATCH_SIZE", 2)
+    gone_ids = []
+    for _ in range(5):
+        gone = factories.ContactFactory(owner=user)
+        gone_ids.append(gone.pk)
+        gone.delete()
+    ContactChange.objects.filter(contact_id__in=gone_ids).update(
+        updated_at=timezone.now() - timedelta(days=400)
+    )
+    newest = max(journal_seq(gone_id) for gone_id in gone_ids)
+
+    call_command("purge_carddav_changes")
+
+    assert not ContactChange.objects.filter(contact_id__in=gone_ids).exists()
+    assert storage.purged_seq(user, storage.PERSONAL) == newest
 
 
 def test_purge_drops_card_names_with_their_tombstone(user):
