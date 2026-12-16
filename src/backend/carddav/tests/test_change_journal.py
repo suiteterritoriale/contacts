@@ -17,7 +17,6 @@ from django.utils import timezone
 import pytest
 
 from core import factories, models
-from core.services.vcf_service import CARD_FORMAT_VERSION
 
 from carddav import storage
 from carddav.models import CardName, ContactChange, PurgeMark, SyncCounter
@@ -311,32 +310,29 @@ def test_token_round_trips(user):
     contact = factories.ContactFactory(owner=user)
     seq = journal_seq(contact.pk)
     token = storage.make_sync_token(user, seq)
-    version = CARD_FORMAT_VERSION
-    assert token == f"urn:contacts:sync:{version}.en:{user.organization_id}:{seq}"
+    assert token == f"urn:contacts:sync:1.en:{user.organization_id}:{seq}"
     assert storage.parse_sync_token(user, token) == seq
 
 
 @pytest.mark.parametrize(
     "tail",
     [
-        "{v}.en:{org}",
-        "{v}.en:{org}:",
-        "{v}.en:{org}:x",
-        "{v}.en:{org}:-1",
-        "{v}.en:{org}:1.5",
-        f"{{v}}.en:{{org}}:{2**70}",
-        "{v}.en:{org}:2",  # ahead of the organization's counter
+        "1.en:{org}",
+        "1.en:{org}:",
+        "1.en:{org}:x",
+        "1.en:{org}:-1",
+        "1.en:{org}:1.5",
+        f"1.en:{{org}}:{2**70}",
+        "1.en:{org}:2",  # ahead of the organization's counter
         "{org}:1",  # no card format
-        "{org}:{v}.en:1",  # the parts in another order
-        "{v}.fr:{org}:1",  # another language
+        "{org}:1.en:1",  # the parts in another order
+        "1.fr:{org}:1",  # another language
         "0.en:{org}:1",  # another version
     ],
 )
 def test_unusable_tokens_parse_to_nothing(user, tail):
     factories.ContactFactory(owner=user)  # counter at 1
-    token = "urn:contacts:sync:" + tail.format(
-        v=CARD_FORMAT_VERSION, org=user.organization_id
-    )
+    token = "urn:contacts:sync:" + tail.format(org=user.organization_id)
     assert storage.parse_sync_token(user, token) is None
 
 
