@@ -51,7 +51,7 @@ the web app's schema, so the frontend client doesn't list these endpoints.
 | `OIDC_RS_CREATE_USER` | `False` | create the user of an unknown `sub`, see [Who may call](#who-may-call) |
 | `OIDC_RS_INTROSPECTION_CACHE_TIMEOUT` | `60` | seconds an introspection is reused; `0` turns the cache off |
 | `OIDC_RS_BACKEND_CLASS` | `core.authentication.resource_server.ContactsResourceServerBackend` | |
-| `JSCONTACT_VENDOR_PREFIX` | `numerique.gouv.fr` | domain prefix of the cards' vendor properties (`numerique.gouv.fr:isOrg`); part of the contract, see [Cards](#cards-jscontact) |
+| `JSCONTACT_VENDOR_PREFIX` | `numerique.gouv.fr` | domain prefix of the cards' vendor properties (`numerique.gouv.fr:scope`); part of the contract, see [Cards](#cards-jscontact) |
 | `EXTERNAL_API` | all enabled | endpoints served, and the interaction kinds each app may report (see below) |
 | `INTERACTION_KINDS` | see [Interaction kinds](#interaction-kinds) | weight of each kind, and whether it collects addresses |
 | `INTERACTION_MASS_THRESHOLD` | `10` | past this many people, an interaction adds its kind's weight times `threshold / n` per person |
@@ -156,7 +156,7 @@ with nothing to say are left out.
   "organizations": {"o1": {"name": "Mairie de Brigny", "units": [{"name": "Conseil"}]}},
   "titles": {"t1": {"kind": "title", "name": "Conseiller municipal"}},
   "media": {"m1": {"kind": "photo", "uri": "https://cdn.example/felix.png"}},
-  "numerique.gouv.fr:isOrg": false,
+  "numerique.gouv.fr:scope": "personal",
   "numerique.gouv.fr:source": ""
 }
 ```
@@ -173,7 +173,7 @@ with nothing to say are left out.
 | company, department | `organizations.o1.name`, `.units[0].name` |
 | job title | `titles.t1` |
 | photo (https only; inline photos are left out) | `media.m1.uri` |
-| in the organization's book | `numerique.gouv.fr:isOrg` |
+| address book: the user's own or the organization's | `numerique.gouv.fr:scope`: `personal` / `organization`; a collected address is `personal` |
 | synced from | `numerique.gouv.fr:source` (`""` when not synced) |
 | collected from the interactions (not in the address book) | `numerique.gouv.fr:isCollected`: `true`; contacts and groups do not have it |
 | group members | `numerique.gouv.fr:membersCount`; `members` isn't listed (`GET /groups/{id}/members/` is) |
@@ -221,11 +221,11 @@ returned.
      "kind": "individual", "name": {"full": "Félix Marchand"},
      "emails": {"e1": {"address": "felix.marchand@brigny.example",
                        "contexts": {"work": true}, "pref": 1}},
-     "numerique.gouv.fr:isOrg": false, "numerique.gouv.fr:source": ""},
+     "numerique.gouv.fr:scope": "personal", "numerique.gouv.fr:source": ""},
     {"@type": "Card", "version": "1.0", "uid": "urn:uuid:5d0b…",
      "kind": "group", "name": {"full": "Marchés publics"},
      "emails": {"e1": {"address": "marches@brigny.example", "pref": 1}},
-     "numerique.gouv.fr:isOrg": true, "numerique.gouv.fr:source": "",
+     "numerique.gouv.fr:scope": "organization", "numerique.gouv.fr:source": "",
      "numerique.gouv.fr:membersCount": 6}
   ]
 }
@@ -383,7 +383,7 @@ Visible, non-trashed members as cards, alphabetical, paginated (`page`,
   "count": 8, "next": null, "previous": null,
   "group": {"@type": "Card", "version": "1.0", "uid": "urn:uuid:02e2…",
             "kind": "group", "name": {"full": "Conseil municipal"},
-            "numerique.gouv.fr:isOrg": false, "numerique.gouv.fr:source": "",
+            "numerique.gouv.fr:scope": "personal", "numerique.gouv.fr:source": "",
             "numerique.gouv.fr:membersCount": 8},
   "results": [
     {"@type": "Card", "version": "1.0", "uid": "urn:uuid:c269…",

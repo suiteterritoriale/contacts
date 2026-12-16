@@ -11,6 +11,7 @@ import uuid
 from drf_spectacular.utils import PolymorphicProxySerializer
 from rest_framework import serializers
 
+from core.enums import Scope
 from core.models import FormOfAddress
 from core.services import interactions, jscontact
 from core.services import search as search_service
@@ -152,8 +153,11 @@ class ContactCardSerializer(_CardSerializer):
                 required=False,
                 help_text="Absent when not stated.",
             ),
-            "isOrg": serializers.BooleanField(
-                help_text="In the organization's address book, not the user's own."
+            "scope": serializers.ChoiceField(
+                choices=[scope.value for scope in Scope],
+                help_text="personal: a contact of the user, or an address "
+                "collected from the user's interactions. organization: a "
+                "contact that the organization shares.",
             ),
             "isCollected": serializers.BooleanField(
                 required=False,
@@ -190,8 +194,10 @@ class GroupCardSerializer(_CardSerializer):
 
     def vendor_fields(self):
         return {
-            "isOrg": serializers.BooleanField(
-                help_text="Shared with the whole organization, not the user's own."
+            "scope": serializers.ChoiceField(
+                choices=[scope.value for scope in Scope],
+                help_text="personal: the user's own group. "
+                "organization: shared with the whole organization.",
             ),
             "source": serializers.CharField(allow_blank=True),
             "membersCount": serializers.IntegerField(
