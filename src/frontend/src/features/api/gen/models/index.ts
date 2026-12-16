@@ -5,6 +5,7 @@
  */
 
 export * from "./add_me";
+export * from "./address_book_enum";
 export * from "./channel_create_request";
 export * from "./channel_with_key";
 export * from "./channel";
@@ -19,6 +20,7 @@ export * from "./contact_list";
 export * from "./contact_request";
 export * from "./contact";
 export * from "./contacts_destroy_params";
+export * from "./contacts_list_book";
 export * from "./contacts_list_params";
 export * from "./contacts_list_sort";
 export * from "./correspondent";

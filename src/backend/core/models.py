@@ -677,8 +677,20 @@ class Contact(BaseModel):
 
     @property
     def is_org_contact(self):
-        """Whether the contact is in its organization's shared address book."""
+        """Whether the row belongs to the organization.
+
+        An overlay belongs to its owner, also when it overlays an
+        organization contact. See ``address_book``.
+        """
         return self.scope == Scope.ORGANIZATION
+
+    @property
+    def address_book(self):
+        """The address book the contact shows in, in lists and filters.
+
+        An overlay shows in the address book of the contact it overlays.
+        """
+        return (self.overlay_of or self).scope
 
     def is_writable(self, user):
         """Whether *user* may edit this row (fields, trash, deletion).

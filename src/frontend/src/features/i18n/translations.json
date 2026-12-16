@@ -126,7 +126,10 @@
           "filterAll": "All contacts",
           "sortAsc": "Sort A to Z",
           "sortDesc": "Sort Z to A",
-          "more": "More actions"
+          "more": "More actions",
+          "fromDirectory": "From the organization directory",
+          "bookPersonal": "My address book",
+          "bookOrganization": "Organization directory"
         },
         "export": {
           "vcf": "Export as vCard (.vcf)",
@@ -291,7 +294,9 @@
             "title": "Delete this group?",
             "confirm": "Delete",
             "message": "“{{name}}” will be deleted. Its contacts are kept."
-          }
+          },
+          "personal": "My groups",
+          "organization": "Organization groups"
         },
         "labels": {
           "title": "Labels",
@@ -627,7 +632,10 @@
           "filterAll": "Tous les contacts",
           "sortAsc": "Trier de A à Z",
           "sortDesc": "Trier de Z à A",
-          "more": "Plus d'actions"
+          "more": "Plus d'actions",
+          "fromDirectory": "Issu de l'annuaire de l'organisation",
+          "bookPersonal": "Mon carnet",
+          "bookOrganization": "Annuaire de l'organisation"
         },
         "export": {
           "vcf": "Exporter en vCard (.vcf)",
@@ -792,7 +800,9 @@
             "title": "Supprimer ce groupe ?",
             "confirm": "Supprimer",
             "message": "« {{name}} » sera supprimé. Ses contacts sont conservés."
-          }
+          },
+          "personal": "Mes groupes",
+          "organization": "Groupes de l'organisation"
         },
         "labels": {
           "title": "Libellés",
@@ -1128,7 +1138,10 @@
           "filterAll": "Alle contacten",
           "sortAsc": "Sorteren van A tot Z",
           "sortDesc": "Sorteren van Z tot A",
-          "more": "Meer acties"
+          "more": "Meer acties",
+          "fromDirectory": "Uit het adresboek van de organisatie",
+          "bookPersonal": "Mijn adresboek",
+          "bookOrganization": "Adresboek van de organisatie"
         },
         "export": {
           "vcf": "Exporteren als vCard (.vcf)",
@@ -1293,7 +1306,9 @@
             "title": "Deze groep verwijderen?",
             "confirm": "Verwijderen",
             "message": "“{{name}}” wordt verwijderd. De contacten blijven behouden."
-          }
+          },
+          "personal": "Mijn groepen",
+          "organization": "Groepen van de organisatie"
         },
         "labels": {
           "title": "Labels",

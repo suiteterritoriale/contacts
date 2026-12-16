@@ -75,7 +75,7 @@ make test-front         # vitest
 - `src/routes/` - TanStack Router file routes: `/contacts/{-$contactId}`,
   `/groups/{-$groupId}`, `/trash/{-$contactId}` under the `_app` layout
   (generated `src/routes.gen.ts`, gitignored)
-- UI state lives in the URL (open item, `q`, `label`, `favorites`, `sort`);
+- UI state lives in the URL (open item, `q`, `label`, `favorites`, `book`, `sort`);
   search params are plain strings (see `features/app/searchParams.ts`)
 
 ### Development Services

@@ -28,6 +28,62 @@ def test_a_card_has_the_required_properties():
     assert card["kind"] == "individual"
 
 
+@pytest.mark.parametrize(
+    ("kind", "card_kind"),
+    [("org", "org"), ("individual", "individual"), ("", "individual")],
+)
+def test_the_card_kind_is_the_contact_kind(kind, card_kind):
+    """A structure is of kind org; any other contact is of kind individual."""
+    card = jscontact.contact_card(_contact(full_name="Médiathèque", kind=kind))
+
+    assert card["kind"] == card_kind
+
+
+@pytest.mark.parametrize(
+    ("parent_kind", "overlay_kind", "overridden", "card_kind"),
+    [
+        ("org", "", [], "org"),
+        ("org", "individual", ["kind"], "individual"),
+        ("", "org", ["kind"], "org"),
+    ],
+)
+def test_an_overlay_card_has_the_kind_the_user_sees(
+    parent_kind, overlay_kind, overridden, card_kind
+):
+    """An overlay reads the kind of its parent, unless it overrides it."""
+    user = factories.UserFactory()
+    synced = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        scope=Scope.ORGANIZATION,
+        full_name="Médiathèque",
+        kind=parent_kind,
+        source="ldap",
+        external_id="1",
+    )
+    overlay = models.Contact(
+        owner=user,
+        organization=user.organization,
+        overlay_of=synced,
+        full_name="Médiathèque",
+        kind=overlay_kind,
+        overridden_fields=overridden,
+    )
+    overlay.save()
+
+    assert jscontact.contact_card(overlay)["kind"] == card_kind
+
+
+def test_a_correspondent_card_is_of_kind_individual():
+    """A collected address is of kind individual."""
+    user = factories.UserFactory()
+    correspondent = models.Correspondent.objects.create(
+        user=user, value="mediatheque@brigny.example"
+    )
+
+    assert jscontact.correspondent_card(correspondent)["kind"] == "individual"
+
+
 def test_the_name_has_its_full_form_and_its_parts():
     """name.full is the displayed name; the stored parts are components."""
     contact = _contact(
@@ -118,7 +174,7 @@ def test_empty_properties_and_inline_photos_are_left_out():
 
 
 def test_vendor_properties_say_whose_book_and_where_from():
-    """isOrg and source, with the configured prefix."""
+    """scope and source, with the configured prefix."""
     user = factories.UserFactory()
     shared = factories.ContactFactory(
         owner=None,
@@ -131,8 +187,15 @@ def test_vendor_properties_say_whose_book_and_where_from():
 
     card = jscontact.contact_card(shared)
 
-    assert card["numerique.gouv.fr:isOrg"] is True
+    assert card["numerique.gouv.fr:scope"] == "organization"
     assert card["numerique.gouv.fr:source"] == "ldap"
+
+
+def test_a_personal_contact_has_the_personal_scope():
+    """A contact in the user's own address book has the scope personal."""
+    card = jscontact.contact_card(_contact())
+
+    assert card["numerique.gouv.fr:scope"] == "personal"
 
 
 @override_settings(JSCONTACT_VENDOR_PREFIX="suite.example")
@@ -140,7 +203,7 @@ def test_the_vendor_prefix_comes_from_the_settings():
     """JSCONTACT_VENDOR_PREFIX names every vendor property."""
     card = jscontact.contact_card(_contact())
 
-    assert card["suite.example:isOrg"] is False
+    assert card["suite.example:scope"] == "personal"
     assert not [key for key in card if key.startswith("numerique.gouv.fr:")]
 
 
@@ -172,7 +235,7 @@ def test_an_overlay_shows_merged_under_its_own_uid():
     assert card["name"]["full"] == "Claire D."
     assert card["emails"]["e1"]["address"] == "claire@brigny.example"
     assert card["titles"]["t1"]["name"] == "Agent"
-    assert card["numerique.gouv.fr:isOrg"] is False
+    assert card["numerique.gouv.fr:scope"] == "personal"
 
 
 def test_a_group_card():
@@ -187,10 +250,22 @@ def test_a_group_card():
         "kind": "group",
         "name": {"full": "Team"},
         "emails": {"e1": {"address": "team@example.org", "pref": 1}},
-        "numerique.gouv.fr:isOrg": False,
+        "numerique.gouv.fr:scope": "personal",
         "numerique.gouv.fr:source": "",
         "numerique.gouv.fr:membersCount": 4,
     }
+
+
+def test_an_organization_group_has_the_organization_scope():
+    """A group shared with the organization has the scope organization."""
+    user = factories.UserFactory()
+    group = factories.ContactGroupFactory(
+        owner=None, organization=user.organization, scope=Scope.ORGANIZATION
+    )
+
+    card = jscontact.group_card(group)
+
+    assert card["numerique.gouv.fr:scope"] == "organization"
 
 
 @pytest.mark.parametrize(

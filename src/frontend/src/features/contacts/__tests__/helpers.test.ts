@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TFunction } from "i18next";
 import { colorOf, initialsOf } from "../components/avatar/ContactAvatar";
 import { deleteModalPrefix } from "../components/contact-detail/DeleteContactModal";
-import { filtersFromSearch, parseContactsSearch } from "../navigation";
+import { filtersFromSearch, parseContactsSearch, replaceListFilter } from "../navigation";
 import {
   addMeRow,
   honorificOf,
@@ -75,26 +75,37 @@ describe("name helpers", () => {
 describe("parseContactsSearch", () => {
   it("keeps known non-empty values only", () => {
     expect(
-      parseContactsSearch({ q: "jean", label: "l1", favorites: "1", sort: "desc", other: "x" }),
-    ).toEqual({ q: "jean", label: "l1", favorites: "1", sort: "desc" });
+      parseContactsSearch({
+        q: "jean",
+        label: "l1",
+        favorites: "1",
+        sort: "desc",
+        book: "organization",
+        other: "x",
+      }),
+    ).toEqual({ q: "jean", label: "l1", favorites: "1", sort: "desc", book: "organization" });
   });
 
   it("drops empty or unexpected values", () => {
-    expect(parseContactsSearch({ q: "", favorites: "true", sort: "asc", label: 3 })).toEqual({
+    expect(
+      parseContactsSearch({ q: "", favorites: "true", sort: "asc", label: 3, book: "all" }),
+    ).toEqual({
       q: undefined,
       label: undefined,
       favorites: undefined,
       sort: undefined,
+      book: undefined,
     });
   });
 });
 
 describe("filtersFromSearch", () => {
   it("maps URL flags to API filters", () => {
-    expect(filtersFromSearch({ q: "a", favorites: "1", sort: "desc" })).toEqual({
+    expect(filtersFromSearch({ q: "a", favorites: "1", sort: "desc", book: "personal" })).toEqual({
       q: "a",
       label: undefined,
       favorites: true,
+      book: "personal",
       sortDesc: true,
     });
     expect(filtersFromSearch({})).toEqual({
@@ -102,6 +113,33 @@ describe("filtersFromSearch", () => {
       label: undefined,
       favorites: false,
       sortDesc: false,
+    });
+  });
+});
+
+describe("replaceListFilter", () => {
+  const from = { q: "jean", sort: "desc", label: "l1", favorites: "1", book: "personal" } as const;
+
+  it("sets one filter and clears the others", () => {
+    expect(replaceListFilter(from, { book: "organization" })).toMatchObject({
+      label: undefined,
+      favorites: undefined,
+      book: "organization",
+    });
+    expect(replaceListFilter(from, { label: "l2" })).toMatchObject({
+      label: "l2",
+      favorites: undefined,
+      book: undefined,
+    });
+  });
+
+  it("clears every filter but keeps the search text and the sort", () => {
+    expect(replaceListFilter(from)).toEqual({
+      q: "jean",
+      sort: "desc",
+      label: undefined,
+      favorites: undefined,
+      book: undefined,
     });
   });
 });
