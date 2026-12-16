@@ -268,7 +268,7 @@ def _values(component):
     return [value for value in values if value]
 
 
-def _split_n_prefix(component):
+def _split_n_prefix(component: str) -> tuple[str, str, list[str]]:
     """Split an N prefix component.
 
     Gives the form of address alias as it is written, the form of address
@@ -336,7 +336,7 @@ def _decode(name, line):  # pylint: disable=too-many-return-statements
     return {"type": _type_param(line, _DEFAULT_TYPE[name]), "value": text}
 
 
-def _n_prefix(item):
+def _n_prefix(item: dict[str, str]) -> str:
     """The N prefix of a structured name, as one value.
 
     Apple Contacts shows a list of values with its commas.
@@ -351,7 +351,7 @@ def _n_prefix(item):
     )
 
 
-def _with_one_n_prefix(line):
+def _with_one_n_prefix(line: vobject.base.ContentLine) -> str:
     """The raw N *line* with its prefix values joined into one value.
 
     The form of address keeps its spelling.
