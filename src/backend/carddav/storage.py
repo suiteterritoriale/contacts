@@ -2,7 +2,7 @@
 
 Two collections are exposed per user:
 
-``personal``
+``contacts``
     The user's own contacts. Read/write. A card here maps 1:1 to a
     ``Contact`` row owned by the user.
 ``directory``
@@ -12,7 +12,7 @@ Two collections are exposed per user:
 
 Devices whose credential asks for groups (``Channel.settings["groups"]``)
 also get the groups of each book as group cards: the user's own groups in
-``personal``, the organization's in ``directory``. A group card only lists
+``contacts``, the organization's in ``directory``. A group card only lists
 the members that are cards of the same book.
 
 A card created by a client keeps the name the client chose (see
@@ -39,7 +39,9 @@ from core.services.vcf_service import (
 from carddav.models import CardName, ContactChange, PurgeMark, SyncCounter
 from carddav.xml import strip_non_xml_chars
 
-PERSONAL = "personal"
+# macOS Contacts syncs only one book per account: the first one in byte
+# order of the address. The personal book must sort before the directory.
+PERSONAL = "contacts"
 DIRECTORY = "directory"
 ADDRESS_BOOKS = (PERSONAL, DIRECTORY)
 
@@ -112,7 +114,7 @@ def visible_contacts(user):
 def _book_filter(user, book):
     """Which of the visible rows (contacts or groups) belong to *book*.
 
-    ``personal``: the user's own writable rows. ``directory``: the
+    ``contacts``: the user's own writable rows. ``directory``: the
     organization's, and the user's own rows provisioned by a source.
     """
     if book == PERSONAL:

@@ -29,7 +29,7 @@ from carddav.xml import CARD, CS, D
 pytestmark = pytest.mark.django_db
 
 ROOT = "/carddav/"
-PERSONAL = "/carddav/addressbooks/personal/"
+PERSONAL = "/carddav/addressbooks/contacts/"
 DIRECTORY = "/carddav/addressbooks/directory/"
 CARD_NS = CARD("x")[1:-2]
 
@@ -351,9 +351,13 @@ def test_home_lists_both_address_books(auth):
         Client(), "PROPFIND", "/carddav/addressbooks/", headers=auth, depth="1"
     )
     assert response.status_code == 207
-    found = hrefs(response)
-    assert PERSONAL in found
-    assert DIRECTORY in found
+    assert hrefs(response) == ["/carddav/addressbooks/", PERSONAL, DIRECTORY]
+
+
+def test_personal_book_sorts_first():
+    """macOS Contacts syncs only the book whose address sorts first."""
+    books = [storage.book_href("/carddav/", book) for book in storage.ADDRESS_BOOKS]
+    assert sorted(books, key=str.encode)[0] == PERSONAL
 
 
 def test_unknown_address_book_is_404(auth):

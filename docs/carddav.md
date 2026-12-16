@@ -144,10 +144,10 @@ Two collections per user, both under
 
 | Book        | Contents                                              | Writable |
 | ----------- | ----------------------------------------------------- | -------- |
-| `personal`  | the user's own contacts (`scope` personal, no `source`) | yes     |
+| `contacts`  | the user's own contacts (`scope` personal, no `source`) | yes     |
 | `directory` | the organization's (`scope` organization) and `source`-provisioned rows | no |
 
-Writability in `personal` is decided by `Contact.is_writable`, the same
+Writability in `contacts` is decided by `Contact.is_writable`, the same
 predicate the REST API uses. `directory` is read-only for everyone, even
 the administrators who edit the organization's rows in the web app.
 CardDAV adds a protocol, never a permission.
@@ -195,7 +195,7 @@ UID:<group UID>
 END:VCARD
 ```
 
-`personal` holds the user's own groups (writable), `directory` the
+`contacts` holds the user's own groups (writable), `directory` the
 organization's (read-only). A group card only lists the members that are
 cards of the same book: an org contact in a personal group is not listed
 (unless the user overlaid it), and a `PUT` of the group card cannot remove
@@ -239,7 +239,7 @@ API: it does not erase it. The one exception is an overlay (a local copy of
 a read-only contact): deleting it drops the local edits outright and the
 source card shows again, exactly as over REST.
 
-Overlays appear in the `personal` book (they are the user's rows) and the
+Overlays appear in the `contacts` book (they are the user's rows) and the
 read-only contact they cover is hidden. A `PUT` on an overlay follows the
 REST rule for the fields the client changed: equal to the source value,
 they stay inherited; different, they become local overrides. The overlay
@@ -380,6 +380,8 @@ colleague's book does not invalidate this one's tokens. Schedule
 - **No `getcontentlength`**: clients that display card sizes show nothing.
 - **`PROPFIND Depth:1` and `addressbook-query` are unpaginated**: a very
   large address book is rendered in a single response.
+- **macOS Contacts shows only `contacts`**: it syncs one address book per
+  account, the first in alphabetical order.
 - **One address book per kind.** Users cannot create additional books:
   there is no model for "a book".
 - **No `CARDDAV:no-uid-conflict` check**: two cards of one book may carry

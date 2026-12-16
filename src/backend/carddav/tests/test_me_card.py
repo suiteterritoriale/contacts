@@ -23,7 +23,7 @@ from carddav.xml import CS, D
 pytestmark = pytest.mark.django_db
 
 HOME = "/carddav/addressbooks/"
-PERSONAL = "/carddav/addressbooks/personal/"
+PERSONAL = "/carddav/addressbooks/contacts/"
 DIRECTORY = "/carddav/addressbooks/directory/"
 
 PROPFIND_ME_CARD = (
