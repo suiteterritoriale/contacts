@@ -257,12 +257,6 @@ of one-column
 properties (a second `ORG`, `NOTE`...). See `core/services/vcf_service.py`
 for the mapping.
 
-The `N` prefix is one value: the form of address, a space, then the
-title (`Ms Dr`). Apple Contacts shows a list of values with its commas.
-On a write, a form of address at the start of the prefix gives the form
-of address. The rest of the prefix is the title. Thus `Ms Dr`, `Ms,Dr`
-and `Ms\,Dr` give the same contact.
-
 A card is served without the characters that XML 1.0 does not allow, such
 as a vertical tab. The stored data keeps these characters.
 
