@@ -339,7 +339,7 @@ def _decode(name, line):  # pylint: disable=too-many-return-statements
 def _n_prefix(item: dict[str, str]) -> str:
     """The N prefix of a structured name, as one value.
 
-    Apple Contacts shows a list of values with its commas.
+    Some clients show a list of values with its commas.
     """
     return " ".join(
         part
