@@ -1,6 +1,7 @@
 """Tests for the periodic task schedule."""
 
 import time
+from collections.abc import Iterator
 from datetime import datetime, timedelta
 from typing import Any, NoReturn
 from unittest import mock
@@ -18,7 +19,7 @@ import core.tasks
 import carddav.tasks
 from contacts import scheduler
 
-# pylint: disable=protected-access,no-member
+# pylint: disable=protected-access,no-member,redefined-outer-name
 
 
 class StalledLock:
@@ -44,12 +45,12 @@ class StalledLock:
         ("purge_dramatiq_tasks_task", "0 4 * * *"),
     ],
 )
-def test_purges_run_daily(name: str, crontab: str) -> None:
-    """The scheduler sends each purge once a day."""
-    jobs = {job.name: job for job in registry.get_jobs()}
+def test_purge_schedule(name: str, crontab: str) -> None:
+    """Each purge has the expected daily cron schedule, in UTC."""
+    trigger = {job.name: job for job in registry.get_jobs()}[name].trigger
 
-    expected = CronTrigger.from_crontab(crontab, timezone=jobs[name].trigger.timezone)
-    assert str(jobs[name].trigger) == str(expected)
+    assert str(trigger.timezone) == "UTC"
+    assert str(trigger) == str(CronTrigger.from_crontab(crontab))
 
 
 @pytest.mark.parametrize(
@@ -60,40 +61,45 @@ def test_purges_run_daily(name: str, crontab: str) -> None:
         (core.tasks.purge_dramatiq_tasks_task, "purge_dramatiq_tasks"),
     ],
 )
-def test_purge_task_runs_its_command(task: Any, command: str) -> None:
-    """Each purge task runs the management command of the same name."""
+def test_purge_task_calls_its_command(task: Any, command: str) -> None:
+    """Each purge task calls its management command."""
     with mock.patch(f"{task.fn.__module__}.call_command") as call_command:
         task.fn()
 
     call_command.assert_called_once_with(command)
 
 
-def test_a_late_run_still_starts() -> None:
-    """A job that starts some minutes late still runs."""
+@pytest.fixture
+def paused_scheduler() -> Iterator[BackgroundScheduler]:
+    """A paused scheduler with the cron jobs."""
     sched = scheduler._build_scheduler()
     try:
-        assert sched.get_jobs()
-        for job in sched.get_jobs():
-            assert job.misfire_grace_time == scheduler.MISFIRE_GRACE_TIME
+        yield sched
     finally:
         sched.shutdown(wait=False)
 
 
-def test_resume_skips_a_run_of_the_past() -> None:
+def test_misfire_grace_time(paused_scheduler: BackgroundScheduler) -> None:
+    """Each job can start up to 5 minutes late."""
+    jobs = paused_scheduler.get_jobs()
+
+    assert jobs
+    assert all(job.misfire_grace_time == 300 for job in jobs)
+
+
+def test_resume_skips_a_run_of_the_past(
+    paused_scheduler: BackgroundScheduler,
+) -> None:
     """A new holder of the lock does not send a run that is already late."""
-    sched = scheduler._build_scheduler()
-    try:
-        now = datetime.now(sched.timezone)
-        for job in sched.get_jobs():
-            job.modify(next_run_time=now - timedelta(milliseconds=500))
+    now = datetime.now(paused_scheduler.timezone)
+    for job in paused_scheduler.get_jobs():
+        job.modify(next_run_time=now - timedelta(milliseconds=500))
 
-        scheduler._resume(sched)
+    scheduler._resume(paused_scheduler)
 
-        assert sched.get_jobs()
-        for job in sched.get_jobs():
-            assert job.next_run_time > now
-    finally:
-        sched.shutdown(wait=False)
+    assert paused_scheduler.get_jobs()
+    for job in paused_scheduler.get_jobs():
+        assert job.next_run_time > now
 
 
 def test_no_task_is_sent_after_the_lease_expires() -> None:
@@ -104,7 +110,7 @@ def test_no_task_is_sent_after_the_lease_expires() -> None:
     """
     ttl = 0.3
     sent = []
-    lease = scheduler.Lease()
+    lease = scheduler.Lease(ttl)
     sched = BackgroundScheduler()
     sched.add_job(
         scheduler._when_held(lambda: sent.append(time.monotonic()), lease),
@@ -113,8 +119,8 @@ def test_no_task_is_sent_after_the_lease_expires() -> None:
     sched.start(paused=True)
     try:
         since = time.monotonic()
-        lease.confirm(since, ttl)
-        scheduler._hold(StalledLock(stall=1.0), sched, lease, refresh=0.1, ttl=ttl)
+        lease.confirm(since)
+        scheduler._hold(StalledLock(stall=1.0), sched, lease, refresh=0.1)
         stopped = time.monotonic()
     finally:
         sched.shutdown(wait=False)
@@ -124,8 +130,8 @@ def test_no_task_is_sent_after_the_lease_expires() -> None:
     assert max(sent) < since + ttl
 
 
-def test_lock_client_has_bounded_timeouts() -> None:
-    """A Redis call of the lock cannot hang longer than REDIS_TIMEOUT."""
+def test_lock_client_sets_socket_timeouts() -> None:
+    """The Redis client of the lock sets its connection and socket timeouts."""
     lock = scheduler._make_lock("redis://redis:6379/0", ttl=10)
 
     options = lock.redis.connection_pool.connection_kwargs
@@ -133,8 +139,8 @@ def test_lock_client_has_bounded_timeouts() -> None:
     assert options["socket_connect_timeout"] == scheduler.REDIS_TIMEOUT
 
 
-def test_renewal_ends_before_the_lock_expires() -> None:
-    """A renewal that times out ends before the lock expires in Redis."""
+def test_refresh_interval_leaves_room_for_socket_timeout() -> None:
+    """The refresh interval and one socket timeout are less than the lock TTL."""
     conf = get_settings()
 
     assert conf.LOCK_REFRESH_INTERVAL + scheduler.REDIS_TIMEOUT < conf.LOCK_TIMEOUT

@@ -169,11 +169,18 @@ a command by hand, for example `python manage.py purge_trashed_contacts`.
 `purge_dramatiq_tasks` deletes the task history of the Django admin that is
 older than `--days` days (default 30).
 
-Each worker runs a scheduler process (`contacts/scheduler.py`). A Redis
-lock lets only one of them send the tasks. When this worker stops, another
-worker takes the lock. The lock is the `contacts:dramatiq-scheduler` key of
-the broker Redis, or of `DRAMATIQ_CRONTAB_REDIS_URL` when it is set. Start a worker with
-`python worker.py --no-scheduler` to keep it out of the scheduling.
+By default, each worker starts a scheduler process
+(`contacts/scheduler.py`). The schedulers try to get the
+`contacts:dramatiq-scheduler` Redis lock. The holder sends the periodic
+tasks and renews the lock every 5 seconds.
+
+When a scheduler gets the lock, it skips the runs of the past: the previous
+holder possibly sent them. While it holds the lock, a task can start up to
+5 minutes late.
+
+The lock uses the broker Redis by default. Set `DRAMATIQ_CRONTAB_REDIS_URL`
+to use another Redis. Start a worker with `python worker.py --no-scheduler`
+to keep it out of the scheduling.
 
 `reconcile_correspondents` merges the correspondents ("Other contacts" in
 the UI) into the contacts that now have their address.

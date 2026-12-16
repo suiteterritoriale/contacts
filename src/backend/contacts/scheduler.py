@@ -15,6 +15,7 @@ import functools
 import logging
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import datetime
 from typing import Any, NoReturn
 
@@ -37,25 +38,28 @@ LOCK_NAME = "contacts:dramatiq-scheduler"
 # than this, and the next run of a daily job is one day later.
 MISFIRE_GRACE_TIME = 5 * 60
 
-# Maximum time in seconds of one Redis call. A renewal starts at most
-# LOCK_REFRESH_INTERVAL + REDIS_TIMEOUT seconds after the previous one, which
-# must stay below LOCK_TIMEOUT.
+# Limit in seconds of each Redis connection and socket wait. A renewal can
+# still take longer than the lock TTL. Thus the scheduler also checks a local
+# lease before it sends a task.
 REDIS_TIMEOUT = 2
 
 
 class Lease:
-    """Time until which this worker surely holds the scheduler lock.
+    """Local time limit to send tasks, after the worker gets or renews the lock.
 
-    The lease starts when the worker sends the lock request, before Redis sets
-    the TTL. Thus the lease ends before the lock expires in Redis.
+    The lease starts when the worker sends the Redis request, not when Redis
+    answers. Thus the wait for the answer counts against the lease. The lease
+    does not prove that this worker holds the lock: Redis can lose the lock
+    before its TTL ends, for example after a restart.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, ttl: float) -> None:
+        self.ttl = ttl
         self._deadline = 0.0
 
-    def confirm(self, since: float, ttl: float) -> None:
+    def confirm(self, since: float) -> None:
         """Extend the lease to ``ttl`` seconds after the ``since`` monotonic time."""
-        self._deadline = since + ttl
+        self._deadline = since + self.ttl
 
     def end(self) -> None:
         """End the lease."""
@@ -68,8 +72,9 @@ class Lease:
 
 
 def _when_held(func: Callable[..., Any], lease: Lease) -> Callable[..., Any]:
-    """Wrap ``func`` so that it runs only while ``lease`` is held.
+    """Wrap ``func`` so that it skips a run when ``lease`` has ended.
 
+    The check occurs before the run. The lease can end while ``func`` runs.
     A Redis call can hang until the lock expires. Another worker then takes the
     lock, but the scheduler thread of this worker continues to run the jobs.
     """
@@ -102,7 +107,6 @@ def _build_scheduler(lease: Lease | None = None) -> BackgroundScheduler:
             id=job.id,
             name=job.name,
             misfire_grace_time=MISFIRE_GRACE_TIME,
-            replace_existing=True,
         )
     sched.start(paused=True)
     return sched
@@ -129,9 +133,7 @@ def _resume(sched: BackgroundScheduler) -> None:
     sched.resume()
 
 
-def _hold(  # pylint: disable=too-many-arguments,too-many-positional-arguments
-    lock: Lock, sched: BackgroundScheduler, lease: Lease, refresh: float, ttl: float
-) -> None:
+def _hold(lock: Lock, sched: BackgroundScheduler, lease: Lease, refresh: float) -> None:
     """Run the scheduler and renew the lock, until this worker loses the lock."""
     logger.info("This worker holds the scheduler lock.")
     try:
@@ -139,8 +141,8 @@ def _hold(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         while True:
             time.sleep(refresh)
             since = time.monotonic()
-            lock.extend(ttl, replace_ttl=True)
-            lease.confirm(since, ttl)
+            lock.extend(lease.ttl, replace_ttl=True)
+            lease.confirm(since)
     except LockError:
         # extend() raises LockError when the lock has another owner, for
         # example after its TTL expired during a Redis outage.
@@ -152,14 +154,15 @@ def _hold(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     finally:
         lease.end()
         sched.pause()
-        try:
+        with suppress(RedisError):
             lock.release()
-        except RedisError:
-            pass
 
 
 def _run_without_lock(refresh: float) -> NoReturn:
-    """Run the scheduler with no lock."""
+    """Run the scheduler with no lock.
+
+    This occurs when no Redis URL is set. Then each worker sends the tasks.
+    """
     logger.warning(
         "No Redis URL for the scheduler lock. Run one worker only, "
         "or the periodic tasks run more than once."
@@ -186,7 +189,7 @@ def run_scheduler() -> NoReturn:
     if not conf.REDIS_URL:  # pylint: disable=no-member
         _run_without_lock(refresh)
 
-    lease = Lease()
+    lease = Lease(ttl)
     lock = _make_lock(conf.REDIS_URL, ttl)  # pylint: disable=no-member
     sched = _build_scheduler(lease)
     logger.info("Scheduler ready with %d job(s).", len(sched.get_jobs()))
@@ -202,7 +205,7 @@ def run_scheduler() -> NoReturn:
             if not acquired:
                 time.sleep(refresh)
                 continue
-            lease.confirm(since, ttl)
-            _hold(lock, sched, lease, refresh, ttl)
+            lease.confirm(since)
+            _hold(lock, sched, lease, refresh)
     finally:
         sched.shutdown(wait=False)

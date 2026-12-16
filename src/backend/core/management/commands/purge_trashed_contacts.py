@@ -1,7 +1,7 @@
 """Management command purging the contacts corbeille.
 
 Permanently deletes contacts that have been in the trash for more than
-``TRASHBIN_CUTOFF_DAYS`` days. The worker runs it each day.
+``TRASHBIN_CUTOFF_DAYS`` days.
 """
 
 from datetime import datetime, timedelta
@@ -14,11 +14,12 @@ from django.utils import timezone
 
 from core.models import Contact, User
 
-# Most contacts that one transaction deletes. Each batch commits alone. A
-# purge that stops keeps the batches it committed, and the next run goes on.
+# Each batch commits alone. A purge that stops keeps the batches it
+# committed, and the next run goes on.
 BATCH_SIZE = 500
 
 
+@transaction.atomic
 def purge_batch(cutoff: datetime) -> int | None:
     """Delete up to BATCH_SIZE contacts trashed before *cutoff*.
 
@@ -28,20 +29,19 @@ def purge_batch(cutoff: datetime) -> int | None:
     that a user restored.
     """
     expired = Contact.objects.filter(deleted_at__lt=cutoff)
-    with transaction.atomic():
-        ids = list(expired.order_by("pk").values_list("pk", flat=True)[:BATCH_SIZE])
-        if not ids:
-            return None
-        # Users before contacts, the lock order of the permanent delete.
-        User.objects.lock_with_me_card(ids)
-        locked = list(
-            expired.filter(pk__in=ids)
-            .select_for_update()
-            .order_by("pk")
-            .values_list("pk", flat=True)
-        )
-        Contact.objects.filter(pk__in=locked).delete()
-        return len(locked)
+    ids = list(expired.order_by("pk").values_list("pk", flat=True)[:BATCH_SIZE])
+    if not ids:
+        return None
+    # Users before contacts, the lock order of the permanent delete.
+    User.objects.lock_with_me_card(ids)
+    locked = list(
+        expired.filter(pk__in=ids)
+        .select_for_update()
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    Contact.objects.filter(pk__in=locked).delete()
+    return len(locked)
 
 
 class Command(BaseCommand):

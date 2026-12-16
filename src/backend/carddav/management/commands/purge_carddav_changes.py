@@ -1,6 +1,6 @@
 """Management command trimming the CardDAV change journal.
 
-The journal holds one row per contact, so it does not grow on its own,
+The journal holds one row per contact or group, so it does not grow on its own,
 except for the tombstones left behind by hard-deleted cards, which have to
 outlive the contact long enough to be reported as removed.
 
@@ -8,7 +8,7 @@ Tombstones older than ``TRASHBIN_CUTOFF_DAYS`` are dropped. The highest
 number dropped from each book is recorded as a purge mark, and any sync
 token below the mark of its book is refused from then on (RFC 6578
 ``valid-sync-token``), so its client resyncs rather than missing the
-removal. The worker runs it each day, after ``purge_trashed_contacts``.
+removal.
 """
 
 from datetime import datetime, timedelta
@@ -24,37 +24,36 @@ from core.models import Contact, ContactGroup
 
 from carddav.models import CardName, ContactChange, PurgeMark
 
-# Most tombstones that one transaction deletes. Each batch commits alone, with
-# the purge marks of its rows.
+# Each batch commits alone, with the purge marks of its rows.
 BATCH_SIZE = 1000
 
 
+@transaction.atomic
 def purge_batch(cutoff: datetime) -> int:
     """Delete up to BATCH_SIZE tombstones older than *cutoff*.
 
     Record the purge mark of each book first, in the same transaction.
     Return the number of deleted tombstones.
     """
-    with transaction.atomic():
-        tombstones = ContactChange.objects.filter(updated_at__lt=cutoff).exclude(
-            Q(is_group=False, contact_id__in=Contact.objects.values("pk"))
-            | Q(is_group=True, contact_id__in=ContactGroup.objects.values("pk"))
+    tombstones = ContactChange.objects.filter(updated_at__lt=cutoff).exclude(
+        Q(is_group=False, contact_id__in=Contact.objects.values("pk"))
+        | Q(is_group=True, contact_id__in=ContactGroup.objects.values("pk"))
+    )
+    ids = list(tombstones.order_by("seq").values_list("pk", flat=True)[:BATCH_SIZE])
+    batch = tombstones.filter(pk__in=ids)
+    marks = batch.values("organization_id", "owner_id", "from_source")
+    for mark in marks.annotate(seq=Max("seq")).order_by():
+        current, _ = PurgeMark.objects.select_for_update().get_or_create(
+            organization_id=mark["organization_id"],
+            owner_id=mark["owner_id"],
+            from_source=mark["from_source"],
+            defaults={"seq": mark["seq"]},
         )
-        ids = list(tombstones.order_by("seq").values_list("pk", flat=True)[:BATCH_SIZE])
-        batch = tombstones.filter(pk__in=ids)
-        marks = batch.values("organization_id", "owner_id", "from_source")
-        for mark in marks.annotate(seq=Max("seq")).order_by():
-            current, _ = PurgeMark.objects.select_for_update().get_or_create(
-                organization_id=mark["organization_id"],
-                owner_id=mark["owner_id"],
-                from_source=mark["from_source"],
-                defaults={"seq": mark["seq"]},
-            )
-            if current.seq < mark["seq"]:
-                current.seq = mark["seq"]
-                current.save(update_fields=["seq"])
-        deleted, _ = batch.delete()
-        return deleted
+        if current.seq < mark["seq"]:
+            current.seq = mark["seq"]
+            current.save(update_fields=["seq"])
+    deleted, _ = batch.delete()
+    return deleted
 
 
 class Command(BaseCommand):
