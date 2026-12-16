@@ -5,6 +5,7 @@ clients (DAVx5, Apple Contacts, Thunderbird, Evolution) exercise:
 
     OPTIONS   capability advertisement
     PROPFIND  root, principal, address book home, collections, cards
+    PROPPATCH ``me-card`` on the address book home (see ``carddav.me_card``)
     REPORT    addressbook-multiget, addressbook-query, sync-collection
     GET/HEAD/PUT/DELETE  on cards
 
@@ -26,7 +27,7 @@ from xml.etree import ElementTree as ET
 from django.conf import settings
 from django.core.exceptions import RequestDataTooBig
 from django.db import IntegrityError, transaction
-from django.http import Http404, HttpResponse, HttpResponsePermanentRedirect
+from django.http import Http404, HttpResponse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
@@ -40,7 +41,7 @@ from core.services.vcf_service import (
     parse_one_card,
 )
 
-from carddav import groups, storage
+from carddav import groups, me_card, storage
 from carddav.auth import AuthError, ForbiddenError, authenticate, check_scope
 from carddav.models import CardName
 from carddav.query import UnsupportedFilterError, compile_filter
@@ -67,6 +68,7 @@ logger = logging.getLogger(__name__)
 ALLOWED_METHODS = (
     "OPTIONS",
     "PROPFIND",
+    "PROPPATCH",
     "REPORT",
     "GET",
     "PUT",
@@ -128,20 +130,6 @@ def _etag_matches(header, etag, *, weak=False):
         if candidate in ("*", etag):
             return True
     return False
-
-
-def well_known(request):
-    """RFC 6764 bootstrap: redirect ``/.well-known/carddav`` to the service.
-
-    Answers every method, not just GET: clients discover by sending the
-    request they actually want (usually PROPFIND) to the well-known path
-    and following the redirect. It needs no credentials: clients bootstrap
-    before they have anywhere to send them, and the response is a fixed
-    path that discloses nothing.
-    """
-    if not settings.FEATURE_CARDDAV:
-        raise Http404()
-    return HttpResponsePermanentRedirect("/carddav/")
 
 
 @method_decorator(csrf_exempt, name="dispatch")
@@ -476,6 +464,13 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
         if not found:
             return HttpResponse(status=404)
         return _multistatus_response(response)
+
+    def proppatch(self, request, *args, **kwargs):
+        """Set or remove ``me-card`` on the address book home."""
+        check_scope(self.channel, write=True)
+        root = parse_request(request.body)
+        on_home = self._segments() == ["addressbooks"]
+        return _multistatus_response(me_card.proppatch(self, root, on_home=on_home))
 
     def _describe_principals(self, response, segments, tags):
         """The root, the principals collection or the user's principal."""
@@ -996,4 +991,5 @@ PROP_BUILDERS = {
     D("sync-token"): CardDAVView.prop_token,
     D("supported-report-set"): CardDAVView.prop_supported_report_set,
     D("current-user-privilege-set"): CardDAVView.prop_privilege_set,
+    me_card.ME_CARD: me_card.prop_me_card,
 }
