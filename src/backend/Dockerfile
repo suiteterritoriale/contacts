@@ -1,7 +1,7 @@
 # Django contacts
 
 # ---- base image to inherit from ----
-FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS base
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS base
 
 # Upgrade system packages to install security updates. Python verifies TLS
 # certificates against the system CA store.
@@ -31,7 +31,7 @@ ENV UV_PROJECT_ENVIRONMENT=/venv
 
 # uv knows the Python versions released before it. Upgrade it together with
 # .python-version. Keep it the same as the Makefile's UV_IMAGE.
-COPY --from=ghcr.io/astral-sh/uv:0.13.8@sha256:5cc1805e2426484abca4ad46ea783bab281fdb225fd82d8ce6d66a81254bac85 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.16@sha256:492bbd8e3e2c99944a4c1d7b27710e89394d969552b744997797029223094c09 /uv /uvx /bin/
 
 RUN --mount=type=bind,source=.python-version,target=.python-version \
     uv python install
@@ -180,7 +180,7 @@ HEALTHCHECK --interval=30s --timeout=2s --start-period=30s \
 # it does not use the entrypoint.
 # To debug, use "make shell-back-distroless". It adds the busybox shell of the
 # debug-nonroot image to this image and starts the shell.
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:cb87acc574abe719b6e5c547384defa2f7b1f24af9605d3f618cf852495d8be2 AS backend-distroless
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS backend-distroless
 
 ARG CONTACTS_STATIC_ROOT=/data/static
 
