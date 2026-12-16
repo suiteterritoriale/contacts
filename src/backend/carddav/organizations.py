@@ -8,7 +8,9 @@ change its parent. A missing line keeps its value. An empty line clears
 it. The first value that is not empty among FN, the first ORG component
 and the stored name gives the name.
 
-A change of kind follows the import rules.
+A change of kind follows the import rules. Thus, when an organization
+becomes a person, ORG gives its company and department. The
+X-LS-PARENT-* lines stay on the card as unmodeled lines.
 """
 
 from typing import Any
