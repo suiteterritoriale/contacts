@@ -4,8 +4,7 @@ Two collections are exposed per user:
 
 ``contacts``
     The user's own contacts. Read/write. A card here maps 1:1 to a
-    ``Contact`` row owned by the user. ``personal`` is an older address
-    of the same book.
+    ``Contact`` row owned by the user.
 ``directory``
     The organization-wide rows (``owner`` NULL) plus anything provisioned
     from an external ``source``. Read-only, because ``Contact.is_writable``
@@ -46,10 +45,6 @@ PERSONAL = "contacts"
 DIRECTORY = "directory"
 ADDRESS_BOOKS = (PERSONAL, DIRECTORY)
 
-# Older addresses of a book. They work like the book but the home does not
-# list them, so devices set up with them keep their sync.
-BOOK_ALIASES = {"personal": PERSONAL}
-
 DISPLAY_NAMES = {
     PERSONAL: "My contacts",
     DIRECTORY: "Organization directory",
@@ -68,13 +63,6 @@ def max_resource_size():
     return min(
         settings.CONTACTS_VCF_MAX_FILE_SIZE, settings.DATA_UPLOAD_MAX_MEMORY_SIZE
     )
-
-
-def resolve_book(segment):
-    """The book that the path segment *segment* names, or None."""
-    if segment in ADDRESS_BOOKS:
-        return segment
-    return BOOK_ALIASES.get(segment)
 
 
 def book_href(base, book):

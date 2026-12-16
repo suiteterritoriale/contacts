@@ -30,7 +30,6 @@ pytestmark = pytest.mark.django_db
 
 ROOT = "/carddav/"
 PERSONAL = "/carddav/addressbooks/contacts/"
-OLD_PERSONAL = "/carddav/addressbooks/personal/"
 DIRECTORY = "/carddav/addressbooks/directory/"
 CARD_NS = CARD("x")[1:-2]
 
@@ -359,30 +358,6 @@ def test_personal_book_sorts_first():
     """macOS Contacts syncs only the book whose address sorts first."""
     books = [storage.book_href("/carddav/", book) for book in storage.ADDRESS_BOOKS]
     assert sorted(books, key=str.encode)[0] == PERSONAL
-
-
-def test_old_personal_address_lists_the_personal_book(auth, user):
-    contact = factories.ContactFactory(owner=user, full_name="Ada Lovelace")
-    response = dav(Client(), "PROPFIND", OLD_PERSONAL, headers=auth, depth="1")
-    assert response.status_code == 207
-    assert hrefs(response) == [OLD_PERSONAL, f"{OLD_PERSONAL}{contact.id}.vcf"]
-
-
-def test_old_personal_address_syncs_the_personal_book(auth, user):
-    _first, token = sync(auth, OLD_PERSONAL)
-    contact = factories.ContactFactory(owner=user, full_name="Ada Lovelace")
-    response, _ = sync(auth, OLD_PERSONAL, token)
-    assert response.status_code == 207
-    assert hrefs(response) == [f"{OLD_PERSONAL}{contact.id}.vcf"]
-
-
-def test_old_personal_address_accepts_writes(auth, user):
-    url = f"{OLD_PERSONAL}ada.vcf"
-    assert put(auth, url, VCARD).status_code == 201
-    contact = models.Contact.objects.get(owner=user)
-    assert contact.full_name == "Ada Lovelace"
-    assert get(auth, url).status_code == 200
-    assert get(auth, f"{PERSONAL}ada.vcf").status_code == 200
 
 
 def test_unknown_address_book_is_404(auth):
