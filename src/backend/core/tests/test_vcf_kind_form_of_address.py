@@ -295,6 +295,22 @@ def test_the_parent_lines_of_a_person_card_are_kept_as_they_are():
     assert card["company"] == "Brigny"
 
 
+def test_a_parent_line_is_unescaped_and_unfolded():
+    (card,), _errors = parse_vcf(
+        _card(
+            "KIND:org",
+            "X-LS-PARENT-ORG:Mairie\\, Brigny\\; Loire \\\\ Nord",
+            "X-LS-PARENT-DEPARTMENT:Direction de la culture, du patrimoine\r\n  et des"
+            " bibliothèques",
+        )
+    )
+    assert card["company"] == "Mairie, Brigny; Loire \\ Nord"
+    assert card["department"] == (
+        "Direction de la culture, du patrimoine et des bibliothèques"
+    )
+    assert card["vcard_extra"] == {}
+
+
 def test_repeated_parent_lines_of_a_person_card_keep_their_order():
     (card,), _errors = parse_vcf(_card("X-LS-PARENT-ORG:A", "X-LS-PARENT-ORG:B"))
     assert card["vcard_extra"]["X-LS-PARENT-ORG"] == [

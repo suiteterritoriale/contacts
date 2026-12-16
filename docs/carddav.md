@@ -257,10 +257,22 @@ of one-column
 properties (a second `ORG`, `NOTE`...). See `core/services/vcf_service.py`
 for the mapping.
 
-The `ORG` of an organization holds only its name. Two separate lines hold
-its parent: `X-LS-PARENT-ORG` and `X-LS-PARENT-DEPARTMENT`. If a client
-drops one of these lines, the server keeps its value, unless a changed
-`ORG` gives a new value. An empty line clears the value.
+The `ORG` of an organization holds only its name, because Apple Contacts
+shows the first `ORG` component as the title of a company card. Two
+separate lines hold its parent: `X-LS-PARENT-ORG` and
+`X-LS-PARENT-DEPARTMENT`.
+
+A `PUT` over an organization changes the parent only through these lines.
+If a client drops a line, the value stays. An empty line clears the value.
+`ORG` does not change the parent. A new first `ORG` component renames the
+organization if `FN` does not change. A card without a kind line keeps the
+stored kind.
+
+A `.vcf` import or a new card has no served card to compare with. When the
+first `ORG` component is the `FN`, or the card has no `FN`, this component
+is the name of the organization. The next components become its
+department. Else `ORG` gives the company and the department, as for a
+person.
 
 A card is served without the characters that XML 1.0 does not allow, such
 as a vertical tab. The stored data keeps these characters.

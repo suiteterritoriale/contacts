@@ -1249,183 +1249,204 @@ def test_put_changes_only_what_the_client_changed(auth, user):
     assert contact.photo == "data:image/png;base64,iVBORw0KGgo="
 
 
-def test_a_device_edit_keeps_the_parent_of_an_organization(auth, user):
-    """The device sends the parent lines back as they are."""
-    contact = factories.ContactFactory(
-        owner=user,
-        kind="org",
-        full_name="Médiathèque de Brigny",
-        company="Mairie de Brigny",
-        department="Direction culture",
-    )
-    url = f"{PERSONAL}{contact.id}.vcf"
-    body = get(auth, url).content.decode()
-    assert "\r\nORG:Médiathèque de Brigny\r\n" in body
-    assert "\r\nX-LS-PARENT-ORG:Mairie de Brigny\r\n" in body
-    assert "\r\nX-LS-PARENT-DEPARTMENT:Direction culture\r\n" in body
-    # DAVx5 sends the card back without N, and with FN made from ORG.
-    body = body.replace("N:;;;;\r\n", "").replace("END:VCARD", "NOTE:open\r\nEND:VCARD")
-    assert put(auth, url, body).status_code == 204
-
-    contact.refresh_from_db()
-    assert contact.notes == "open"
-    assert contact.full_name == "Médiathèque de Brigny"
-    assert contact.company == "Mairie de Brigny"
-    assert contact.department == "Direction culture"
+def _org_with_parent(user, **kwargs):
+    values = {
+        "kind": "org",
+        "full_name": "Library",
+        "company": "City",
+        "department": "Culture",
+    }
+    return factories.ContactFactory(owner=user, **{**values, **kwargs})
 
 
-def test_a_device_that_drops_the_parent_lines_keeps_the_parent(auth, user):
-    contact = factories.ContactFactory(
-        owner=user,
-        kind="org",
-        full_name="Médiathèque de Brigny",
-        company="Mairie de Brigny",
-        department="Direction culture",
-    )
-    url = f"{PERSONAL}{contact.id}.vcf"
+def _edit(auth, url, drop=(), replace=(), add=()):
+    """PUT back the card at *url* with lines dropped, replaced and added.
+
+    *drop* holds the upper-case prefixes of the lines to drop.
+    """
     lines = get(auth, url).content.decode().split("\r\n")
-    body = "\r\n".join(line for line in lines if not line.startswith("X-LS-"))
-    body = body.replace("END:VCARD", "NOTE:open\r\nEND:VCARD")
-    assert put(auth, url, body).status_code == 204
-
-    contact.refresh_from_db()
-    assert contact.notes == "open"
-    assert contact.company == "Mairie de Brigny"
-    assert contact.department == "Direction culture"
-
-
-def test_an_empty_parent_line_clears_the_parent(auth, user):
-    contact = factories.ContactFactory(
-        owner=user,
-        kind="org",
-        full_name="Médiathèque de Brigny",
-        company="Mairie de Brigny",
-        department="Direction culture",
-    )
-    url = f"{PERSONAL}{contact.id}.vcf"
-    body = get(auth, url).content.decode()
+    body = "\r\n".join(line for line in lines if not line.upper().startswith(drop))
+    for old, new in replace:
+        assert f"\r\n{old}\r\n" in body, old
+        body = body.replace(f"\r\n{old}\r\n", f"\r\n{new}\r\n")
     body = body.replace(
-        "X-LS-PARENT-DEPARTMENT:Direction culture", "X-LS-PARENT-DEPARTMENT:"
+        "END:VCARD", "".join(f"{line}\r\n" for line in add) + "END:VCARD"
     )
-    assert put(auth, url, body).status_code == 204
-
-    contact.refresh_from_db()
-    assert contact.company == "Mairie de Brigny"
-    assert contact.department == ""
-
-
-def _org_with_parent(user):
-    return factories.ContactFactory(
-        owner=user,
-        kind="org",
-        full_name="Library",
-        company="City",
-        department="Culture",
-    )
-
-
-def test_a_department_added_in_org_applies_to_an_organization_without_parent(
-    auth, user
-):
-    contact = factories.ContactFactory(owner=user, kind="org", full_name="Library")
-    url = f"{PERSONAL}{contact.id}.vcf"
-    body = get(auth, url).content.decode()
-    body = body.replace("\r\nORG:Library\r\n", "\r\nORG:Library;Reading\r\n")
-    assert put(auth, url, body).status_code == 204
-
-    contact.refresh_from_db()
-    assert contact.company == ""
-    assert contact.department == "Reading"
-
-
-def test_a_device_that_drops_one_parent_line_keeps_its_column(auth, user):
-    contact = _org_with_parent(user)
-    url = f"{PERSONAL}{contact.id}.vcf"
-    lines = get(auth, url).content.decode().split("\r\n")
-    body = "\r\n".join(
-        line for line in lines if not line.startswith("X-LS-PARENT-DEPARTMENT")
-    )
-    body = body.replace("END:VCARD", "NOTE:open\r\nEND:VCARD")
-    assert put(auth, url, body).status_code == 204
-
-    contact.refresh_from_db()
-    assert contact.notes == "open"
-    assert contact.company == "City"
-    assert contact.department == "Culture"
+    return put(auth, url, body)
 
 
 @pytest.mark.parametrize(
-    ("org", "department"),
+    ("company", "lines"),
     [
-        ("Library", "Culture"),
-        ("Books", "Culture"),
-        ("Library;", "Culture"),
-        ("Library;Reading", "Reading"),
+        ("City", ["X-LS-PARENT-ORG:City", "X-LS-PARENT-DEPARTMENT:Culture"]),
+        ("", ["X-LS-PARENT-DEPARTMENT:Culture"]),
     ],
-    ids=["unchanged-org", "renamed-org", "trailing-empty-unit", "changed-department"],
 )
-def test_a_rename_without_the_parent_lines_keeps_the_company(
-    auth, user, org, department
-):
-    """The meaning of ORG depends on FN, but the client changes FN."""
-    contact = _org_with_parent(user)
-    url = f"{PERSONAL}{contact.id}.vcf"
-    lines = get(auth, url).content.decode().split("\r\n")
-    body = "\r\n".join(line for line in lines if not line.startswith("X-LS-"))
-    body = body.replace("FN:Library", "FN:Books").replace("ORG:Library", f"ORG:{org}")
-    assert put(auth, url, body).status_code == 204
+def test_an_organization_card_holds_its_name_in_org(auth, user, company, lines):
+    contact = _org_with_parent(user, company=company)
+    body = get(auth, f"{PERSONAL}{contact.id}.vcf").content.decode()
+    assert "\r\nKIND:org\r\nX-ABShowAs:COMPANY\r\n" in body
+    assert "\r\nORG:Library\r\n" in body
+    assert [line for line in body.split("\r\n") if line.startswith("X-LS-")] == lines
 
-    contact.refresh_from_db()
-    assert contact.full_name == "Books"
-    assert contact.company == "City"
-    assert contact.department == department
+
+LS = "X-LS-"
+PARENT_ORG = "X-LS-PARENT-ORG"
+PARENT_DEPARTMENT = "X-LS-PARENT-DEPARTMENT"
+KIND_LINES = ("KIND", "X-ABSHOWAS")
 
 
 @pytest.mark.parametrize(
-    "dropped",
-    [("KIND", "X-ABSHOWAS", "X-LS-"), ("KIND", "X-ABSHOWAS")],
-    ids=["no-parent-lines", "parent-lines-kept"],
+    ("drop", "replace", "expected"),
+    [
+        ((), (), ("Library", "City", "Culture")),
+        ((PARENT_ORG,), (), ("Library", "City", "Culture")),
+        ((PARENT_DEPARTMENT,), (), ("Library", "City", "Culture")),
+        ((LS,), (), ("Library", "City", "Culture")),
+        (("KIND",), (), ("Library", "City", "Culture")),
+        (("X-ABSHOWAS",), (), ("Library", "City", "Culture")),
+        (KIND_LINES, (), ("Library", "City", "Culture")),
+        ((*KIND_LINES, LS), (), ("Library", "City", "Culture")),
+        (
+            (),
+            [("X-LS-PARENT-ORG:City", "X-LS-PARENT-ORG:Region")],
+            ("Library", "Region", "Culture"),
+        ),
+        (
+            (PARENT_ORG,),
+            [("X-LS-PARENT-DEPARTMENT:Culture", "X-LS-PARENT-DEPARTMENT:")],
+            ("Library", "City", ""),
+        ),
+        ((LS,), [("FN:Library", "FN:Books")], ("Books", "City", "Culture")),
+        ((LS,), [("ORG:Library", "ORG:Books")], ("Books", "City", "Culture")),
+        (
+            (LS,),
+            [("FN:Library", "FN:Books"), ("ORG:Library", "ORG:Books")],
+            ("Books", "City", "Culture"),
+        ),
+        (
+            (LS,),
+            [("FN:Library", "FN:Books"), ("ORG:Library", "ORG:Shelves")],
+            ("Books", "City", "Culture"),
+        ),
+        (
+            (LS,),
+            [("FN:Library", "FN:Books"), ("ORG:Library", "ORG:Library;")],
+            ("Books", "City", "Culture"),
+        ),
+        (
+            (LS,),
+            [("ORG:Library", "ORG:Library;Reading")],
+            ("Library", "City", "Culture"),
+        ),
+        (
+            (LS,),
+            [("FN:Library", "FN:Books"), ("ORG:Library", "ORG:Library;Reading")],
+            ("Books", "City", "Culture"),
+        ),
+        ((LS, "ORG"), (), ("Library", "City", "Culture")),
+        ((LS, "FN"), (), ("Library", "City", "Culture")),
+    ],
+    ids=[
+        "note-only",
+        "no-parent-org",
+        "no-parent-department",
+        "no-parent-lines",
+        "no-kind",
+        "no-x-abshowas",
+        "no-kind-lines",
+        "no-nonstandard-lines",
+        "new-parent-org",
+        "empty-parent-department",
+        "rename-in-fn",
+        "rename-in-org",
+        "rename-in-fn-and-org",
+        "rename-in-fn-and-org-differently",
+        "trailing-empty-unit",
+        "more-org-units",
+        "rename-with-more-org-units",
+        "no-org",
+        "no-fn",
+    ],
 )
-def test_a_device_that_drops_the_kind_lines_keeps_the_organization(auth, user, dropped):
+def test_a_device_edit_of_an_organization(auth, user, drop, replace, expected):
+    """X-LS-PARENT-* lines change the parent. ORG and FN never change it."""
     contact = _org_with_parent(user)
     url = f"{PERSONAL}{contact.id}.vcf"
-    lines = get(auth, url).content.decode().split("\r\n")
-    body = "\r\n".join(line for line in lines if not line.upper().startswith(dropped))
-    body = body.replace("END:VCARD", "NOTE:open\r\nEND:VCARD")
-    assert put(auth, url, body).status_code == 204
+    assert _edit(auth, url, drop, replace, add=["NOTE:open"]).status_code == 204
 
     contact.refresh_from_db()
     assert contact.notes == "open"
     assert contact.kind == "org"
-    assert contact.company == "City"
-    assert contact.department == "Culture"
+    assert (contact.full_name, contact.company, contact.department) == expected
 
 
-def test_an_unknown_kind_replaces_the_stored_kind(auth, user):
-    contact = factories.ContactFactory(owner=user, kind="individual")
+def test_a_parent_line_gives_a_parent_to_an_organization_without_one(auth, user):
+    contact = factories.ContactFactory(owner=user, kind="org", full_name="Library")
     url = f"{PERSONAL}{contact.id}.vcf"
-    body = get(auth, url).content.decode()
-    body = body.replace("KIND:individual", "KIND:location")
-    assert put(auth, url, body).status_code == 204
+    response = _edit(auth, url, add=["X-LS-PARENT-DEPARTMENT:Reading"])
+    assert response.status_code == 204
 
     contact.refresh_from_db()
-    assert contact.kind == ""
-    assert "\r\nKIND:location\r\n" in get(auth, url).content.decode()
+    assert (contact.company, contact.department) == ("", "Reading")
 
 
-def test_kind_individual_turns_an_organization_into_a_person(auth, user):
-    contact = _org_with_parent(user)
+@pytest.mark.parametrize(
+    ("kind", "replace", "expected"),
+    [
+        ("org", [("KIND:org", "KIND:individual")], ("individual", "Library", "")),
+        ("individual", [("KIND:individual", "KIND:org")], ("org", "City", "Culture")),
+        ("individual", [("KIND:individual", "KIND:location")], ("", "City", "Culture")),
+    ],
+    ids=["org-to-individual", "individual-to-org", "unknown-kind"],
+)
+def test_a_kind_line_changes_the_kind(auth, user, kind, replace, expected):
+    """A kind line that we do not model clears the kind, and stays as sent."""
+    contact = _org_with_parent(user, kind=kind)
     url = f"{PERSONAL}{contact.id}.vcf"
-    lines = get(auth, url).content.decode().split("\r\n")
-    body = "\r\n".join(
-        "KIND:individual" if line.startswith("KIND:") else line
-        for line in lines
-        if not line.upper().startswith("X-ABSHOWAS")
+    assert _edit(auth, url, ("X-ABSHOWAS", "X-LS-"), replace).status_code == 204
+
+    contact.refresh_from_db()
+    assert (contact.kind, contact.company, contact.department) == expected
+    if expected[0] == "":
+        assert "\r\nKIND:location\r\n" in get(auth, url).content.decode()
+
+
+def test_an_unchanged_organization_put_is_a_no_op(auth, user):
+    contact = _org_with_parent(
+        user,
+        full_name="Médiathèque, Brigny; \\ annexe",
+        company="Mairie de Brigny; Saint-Étienne, Loire",
+        department="Direction de la culture, du patrimoine et des bibliothèques",
     )
-    assert put(auth, url, body).status_code == 204
+    before = row(contact)
+    seq = ContactChange.objects.get(contact_id=contact.pk).seq
+    url = f"{PERSONAL}{contact.id}.vcf"
+    served = get(auth, url)
+    body = served.content.decode()
+    assert "\r\nORG:Médiathèque\\, Brigny\\; \\\\ annexe\r\n" in body
+    assert "\r\nX-LS-PARENT-ORG:Mairie de Brigny\\; Saint-Étienne\\, Loire\r\n" in body
+    assert any(line.startswith(" ") for line in body.split("\r\n"))
 
-    contact.refresh_from_db()
-    assert contact.kind == "individual"
+    response = put(auth, url, served.content, HTTP_IF_MATCH=served["ETag"])
+    assert response.status_code == 204
+    assert row(contact) == before
+    assert ContactChange.objects.get(contact_id=contact.pk).seq == seq
+    assert get(auth, url)["ETag"] == served["ETag"]
+
+
+def test_a_device_edit_of_an_organization_overlay_keeps_inheritance(auth, user):
+    _parent, overlay = _overlay_of(
+        user, kind="org", full_name="Library", company="City", department="Culture"
+    )
+    url = f"{PERSONAL}{overlay.id}.vcf"
+    assert _edit(auth, url, (LS,), add=["NOTE:open"]).status_code == 204
+
+    overlay.refresh_from_db()
+    assert sorted(overlay.overridden_fields) == ["full_name", "notes"]
+    assert overlay.full_name == "Renamed Locally"
+    assert overlay.merged_value("company") == "City"
+    assert overlay.merged_value("department") == "Culture"
 
 
 def test_web_photo_is_served_inline(auth, user):
