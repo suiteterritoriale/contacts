@@ -171,8 +171,8 @@ older than `--days` days (default 30).
 
 Each worker runs a scheduler process (`contacts/scheduler.py`). A Redis
 lock lets only one of them send the tasks. When this worker stops, another
-worker takes the lock. The lock uses the broker Redis, or
-`DRAMATIQ_CRONTAB_REDIS_URL` when it is set. Start a worker with
+worker takes the lock. The lock is the `contacts:dramatiq-scheduler` key of
+the broker Redis, or of `DRAMATIQ_CRONTAB_REDIS_URL` when it is set. Start a worker with
 `python worker.py --no-scheduler` to keep it out of the scheduling.
 
 `reconcile_correspondents` merges the correspondents ("Other contacts" in

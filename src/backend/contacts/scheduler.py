@@ -29,7 +29,9 @@ from redis.lock import Lock
 
 logger = logging.getLogger(__name__)
 
-LOCK_NAME = "dramatiq-scheduler"
+# The prefix keeps this lock apart from the lock of another Suite app that uses
+# the same Redis.
+LOCK_NAME = "contacts:dramatiq-scheduler"
 
 # Maximum time in seconds of one Redis call. A renewal starts at most
 # LOCK_REFRESH_INTERVAL + REDIS_TIMEOUT seconds after the previous one, which
