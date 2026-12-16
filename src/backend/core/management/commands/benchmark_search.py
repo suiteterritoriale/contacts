@@ -39,8 +39,8 @@ QUERIES = {
     "phone digits": "0612",
     "group word": "service",
 }
-# Queries on the individual card kind: (text, kinds). The search removes the
-# structures from the results.
+# Queries with kind=individual: (text, kinds). With this kind, the search
+# adds a kind filter to its SQL queries. These queries time the filter.
 KIND_QUERIES = {
     "individual: empty": ("", (jscontact.INDIVIDUAL,)),
     "individual: 2 let.": ("ma", (jscontact.INDIVIDUAL,)),
