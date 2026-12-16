@@ -281,6 +281,18 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "book",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "organization",
+                                "personal"
+                            ]
+                        },
+                        "description": "Filter by address book. An overlay goes with the address book of the contact it overlays. The trash ignores this filter."
+                    },
+                    {
+                        "in": "query",
                         "name": "favorites",
                         "schema": {
                             "type": "boolean"
@@ -2144,6 +2156,14 @@
                     "contact"
                 ]
             },
+            "AddressBookEnum": {
+                "enum": [
+                    "personal",
+                    "organization"
+                ],
+                "type": "string",
+                "description": "* `personal` - personal\n* `organization` - organization"
+            },
             "Channel": {
                 "type": "object",
                 "description": "Read serializer for Channel model.",
@@ -2598,7 +2618,16 @@
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
-                        "description": "In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards."
+                        "description": "The row belongs to the organization. An overlay belongs to its owner. Set at creation, by an administrator only; fixed afterwards."
+                    },
+                    "address_book": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AddressBookEnum"
+                            }
+                        ],
+                        "readOnly": true,
+                        "description": "The address book the contact shows in, in lists and filters. An overlay shows in the address book of the contact it overlays.\n\n* `personal` - personal\n* `organization` - organization"
                     },
                     "is_writable": {
                         "type": "boolean",
@@ -2663,6 +2692,7 @@
                     }
                 },
                 "required": [
+                    "address_book",
                     "created_at",
                     "deleted_at",
                     "display_name",
@@ -2910,7 +2940,16 @@
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
-                        "description": "In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards."
+                        "description": "The row belongs to the organization. An overlay belongs to its owner. Set at creation, by an administrator only; fixed afterwards."
+                    },
+                    "address_book": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AddressBookEnum"
+                            }
+                        ],
+                        "readOnly": true,
+                        "description": "The address book the contact shows in, in lists and filters. An overlay shows in the address book of the contact it overlays.\n\n* `personal` - personal\n* `organization` - organization"
                     },
                     "is_writable": {
                         "type": "boolean",
@@ -2946,6 +2985,7 @@
                     }
                 },
                 "required": [
+                    "address_book",
                     "company",
                     "department",
                     "display_name",
@@ -3042,7 +3082,7 @@
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
-                        "description": "In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards."
+                        "description": "The row belongs to the organization. An overlay belongs to its owner. Set at creation, by an administrator only; fixed afterwards."
                     },
                     "label_ids": {
                         "type": "array",
@@ -3461,7 +3501,7 @@
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
-                        "description": "In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards."
+                        "description": "The row belongs to the organization. An overlay belongs to its owner. Set at creation, by an administrator only; fixed afterwards."
                     },
                     "label_ids": {
                         "type": "array",

@@ -228,7 +228,7 @@ def test_the_search_returns_a_correspondent_with_the_flag(api, user):
         "kind": "individual",
         "name": {"full": "Sam Stranger"},
         "emails": {"e1": {"address": "sam.stranger@example.org", "pref": 1}},
-        "numerique.gouv.fr:isOrg": False,
+        "numerique.gouv.fr:scope": "personal",
         "numerique.gouv.fr:source": "",
         "numerique.gouv.fr:isCollected": True,
     }
@@ -346,6 +346,14 @@ def test_the_group_kind_leaves_correspondents_out(api, user):
     assert _results(api.get(SEARCH, {"kind": "group"})) == []
 
 
+@pytest.mark.parametrize(("kind", "found"), [("individual", True), ("org", False)])
+def test_correspondents_are_individuals(api, user, kind, found):
+    """A search for individuals finds correspondents, one for structures not."""
+    _correspondent(user, "sam@example.org")
+
+    assert bool(_results(api.get(SEARCH, {"kind": kind}))) is found
+
+
 def test_another_users_correspondents_are_not_found(api, user):
     """The search never returns another user's correspondents."""
     _correspondent(
@@ -392,7 +400,7 @@ def test_add_as_contact_takes_the_correspondent_over(api, user):
     # The correspondent's score plus the "added_as_contact" boost.
     assert interaction.score == pytest.approx(5.0)
     assert interaction.count == 2
-    assert vendor(response.json(), "isOrg") is False
+    assert vendor(response.json(), "scope") == "personal"
 
 
 @pytest.mark.django_db(transaction=True)

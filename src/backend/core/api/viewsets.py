@@ -328,6 +328,16 @@ def visible_contacts(user):
             OpenApiParameter("favorites", bool, description="Only favorites."),
             OpenApiParameter("group", str, description="Filter by group id."),
             OpenApiParameter("label", str, description="Filter by label id."),
+            OpenApiParameter(
+                "book",
+                str,
+                enum=["personal", "organization"],
+                description=(
+                    "Filter by address book. An overlay goes with the "
+                    "address book of the contact it overlays. The trash "
+                    "ignores this filter."
+                ),
+            ),
             OpenApiParameter("trash", bool, description="List the corbeille instead."),
             OpenApiParameter(
                 "sort",
@@ -424,6 +434,15 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
                 "Label not found.",
             )
             queryset = queryset.filter(labels=label)
+        # An overlay goes with the contact it overlays (``address_book``).
+        book = params.get("book")
+        from_organization = Q(scope=Scope.ORGANIZATION) | Q(
+            overlay_of__scope=Scope.ORGANIZATION
+        )
+        if book == Scope.ORGANIZATION:
+            queryset = queryset.filter(from_organization)
+        elif book == Scope.PERSONAL:
+            queryset = queryset.exclude(from_organization)
 
         # Sorting server-side: the client cannot reverse the list itself
         # without holding every page, which is not an option on a real
