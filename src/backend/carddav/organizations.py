@@ -1,22 +1,14 @@
-"""Reading an organization card of a CardDAV PUT against the served card.
+"""Apply the CardDAV update rules to an organization card.
 
-A standalone card is read as ``core.services.vcf_service`` reads an
-import. An update of an organization follows other rules, because many
-clients drop the lines that they do not know:
+Clients can drop the lines that they do not know. A card without a kind
+line keeps the stored kind.
 
-- The X-LS-PARENT-* lines are the only way to change the parent. A
-  missing line keeps its column, and an empty line clears it. ORG never
-  changes the parent, because its meaning depends on FN.
-- FN gives the name. When the card has no FN, the first ORG component
-  gives it. The name thus depends only on the card, and a repeated PUT
-  gives the same result.
-- A card without a kind line keeps the stored kind.
+When a contact stays an organization, only the X-LS-PARENT-* lines
+change its parent. A missing line keeps its value. An empty line clears
+it. The first value that is not empty among FN, the first ORG component
+and the stored name gives the name.
 
-These rules apply only when the stored kind and the kind of the PUT are
-both organization. A PUT that changes the kind is read as an import:
-the next PUT of the same card then reads it with the same rules. When an
-organization becomes a person, its ORG gives the company, and the
-X-LS-PARENT-* lines stay on the card as they are.
+A change of kind follows the import rules.
 """
 
 from typing import Any

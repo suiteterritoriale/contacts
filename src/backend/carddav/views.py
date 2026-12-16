@@ -19,15 +19,18 @@ Group cards (for devices set up with groups) are written as the user's
 own groups, with the members their UIDs name.
 """
 
+# pylint: disable=too-many-lines
+
 import logging
 import uuid
+from typing import Any
 from urllib.parse import quote, unquote, urlsplit
 from xml.etree import ElementTree as ET
 
 from django.conf import settings
 from django.core.exceptions import RequestDataTooBig
 from django.db import IntegrityError, transaction
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
@@ -38,6 +41,7 @@ from core.models import Channel, Contact, ContactGroup, ContactLabel
 from core.services.vcf_service import (
     PENDING_MEMBERS,
     InvalidVCardError,
+    OrgLines,
     parse_one_card,
 )
 
@@ -753,7 +757,15 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
             response["ETag"] = storage.etag_for(card)
         return response
 
-    def _write(self, request, name, existing, is_group, fields, org):  # noqa: PLR0913  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    def _write(  # noqa: PLR0913  # pylint: disable=too-many-arguments,too-many-positional-arguments
+        self,
+        request: HttpRequest,
+        name: str,
+        existing: Contact | ContactGroup | None,
+        is_group: bool,
+        fields: dict[str, Any],
+        org: OrgLines | None,
+    ) -> Contact | ContactGroup | HttpResponse:
         """Create or update the card; the card, or the response refusing it."""
         if existing is None:
             create = self._create_group if is_group else self._create
@@ -825,7 +837,13 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
         groups.claim_pending_members(self.user, contact)
         return contact
 
-    def _update(self, request, existing, fields, org):
+    def _update(
+        self,
+        request: HttpRequest,
+        existing: Contact,
+        fields: dict[str, Any],
+        org: OrgLines,
+    ) -> Contact | HttpResponse:
         """Apply only what the client changed against the card it was served.
 
         Comparing with the parsed rendering of the row, not with the row,

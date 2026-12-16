@@ -691,43 +691,40 @@ def _set_aside(name, line, fields, seen):
 
 
 def _read_kind(name, line, stated):
-    """Read a KIND or X-ABShowAs line with a value we model.
+    """Record the kind that a kind line gives. Return True if the line is used.
 
-    Return False for another line, or for a value we do not model: the
-    line is then kept as it is. Only the first line of each property
-    counts. KIND and X-ADDRESSBOOKSERVER-KIND are the same property. Their
-    value wins over X-ABShowAs, also a value that we do not model: it then
-    gives no kind.
+    An empty kind in *stated* means that the property has no value that we
+    model. A KIND wins over X-ABShowAs, also when we do not model its
+    value. Only the first KIND counts, and the first X-ABShowAs:COMPANY.
+    The lines that we do not use stay in ``vcard_extra``.
     """
     if name in _KIND_NAMES:
-        name = "KIND"
-    if name not in ("KIND", "X-ABSHOWAS") or name in stated:
+        if "KIND" in stated:
+            return False
+        value = _unescape(line.value).strip().lower()
+        stated["KIND"] = value if value in _KINDS else ""
+        return bool(stated["KIND"])
+    if name != "X-ABSHOWAS" or stated.get(name):
         return False
-    value = _unescape(line.value).strip().lower()
-    if name == "KIND":
-        stated[name] = value if value in _KINDS else ""
-        return bool(stated[name])
-    if name == "X-ABSHOWAS" and value == "company":
-        stated[name] = ContactKind.ORG.value
-        return True
-    return False
+    if _unescape(line.value).strip().lower() != "company":
+        stated.setdefault(name, "")
+        return False
+    stated[name] = ContactKind.ORG.value
+    return True
 
 
 @dataclass(frozen=True)
 class OrgLines:
-    """The lines of a contact card that tell what organization it is, as sent.
-
-    None means that the card has no such line. An empty value means that
-    the line is empty.
-    """
+    """The organization lines of a card, before the import or update rules."""
 
     kind: str | None
-    """The modeled kind. "" when the kind lines have no value that we model."""
+    """The kind. None if the card has no kind line, "" if we do not model it."""
     fn: str | None
+    """The FN, or None if the card has no FN."""
     org: list[str] | None
-    """The decoded ORG components."""
+    """The decoded ORG components, or None if the card has no ORG."""
     parents: dict[str, str]
-    """The value of the first parent line of each column, by column."""
+    """The value of the first parent line of each column. No key, no line."""
 
 
 def _read_org(fields: dict[str, Any], org: OrgLines, line: ContentLine | None) -> str:
@@ -759,12 +756,11 @@ def _read_org(fields: dict[str, Any], org: OrgLines, line: ContentLine | None) -
 
 
 def _parse_card(lines: list[ContentLine]) -> tuple[dict[str, Any], OrgLines]:
-    """Convert the content lines of one VCARD into contact fields and label names.
+    """Parse one VCARD into standalone fields and its organization lines.
 
-    ``label_names`` holds the CATEGORIES values. A card without a
-    CATEGORIES property has no ``label_names`` key. The fields are those
-    of a standalone card. The ``OrgLines`` let a CardDAV update read the
-    card again against the card it replaces.
+    ``label_names`` holds the CATEGORIES values. A card without
+    CATEGORIES has no ``label_names`` key. ``OrgLines`` tells which lines
+    the card has, for the update rules of CardDAV.
     """
     fields = {
         "full_name": "",
@@ -791,13 +787,11 @@ def _parse_card(lines: list[ContentLine]) -> tuple[dict[str, Any], OrgLines]:
     seen = set()
     full_name = None
     stated = {}
-    kind_line = False
     org_line = None
     parents = {}
 
     for line in lines:
         name = line.name.upper()
-        kind_line = kind_line or name in _KIND_LINES
         if name in PARENT_LINES:
             parents.setdefault(PARENT_LINES[name], _unescape(line.value).strip())
         if _read_kind(name, line, stated) or _set_aside(name, line, fields, seen):
@@ -825,8 +819,7 @@ def _parse_card(lines: list[ContentLine]) -> tuple[dict[str, Any], OrgLines]:
             extra.setdefault(name, []).append(_raw(line))
 
     org = OrgLines(
-        kind=stated.get("KIND", stated.get("X-ABSHOWAS"))
-        or ("" if kind_line else None),
+        kind=stated.get("KIND", stated.get("X-ABSHOWAS")),
         fn=full_name,
         org=_org_components(org_line.value) if org_line else None,
         parents=parents,
@@ -896,7 +889,8 @@ def serialize_contact(contact):
                 return
         lines.append(_encode(name, item))
 
-    emit("FN", formatted_name(contact))
+    full_name = formatted_name(contact)
+    emit("FN", full_name)
     emit("N", structured_name(contact))
     lines += _kind_lines(merged("kind"))
     if nickname := merged("nickname"):
@@ -906,7 +900,7 @@ def serialize_contact(contact):
             if isinstance(entry, dict) and entry.get("value"):
                 item = {"type": entry.get("type") or "", "value": entry["value"]}
                 emit(name, item)
-    if org := _org_item(contact):
+    if org := _org_item(contact, full_name):
         emit("ORG", org)
     lines += _parent_lines(contact)
     if job_title := merged("job_title"):
@@ -925,26 +919,27 @@ def serialize_contact(contact):
     skipped = {"CATEGORIES"} if contact.owner_id else set()
     # A raw kind line could disagree with the kind column.
     if merged("kind"):
-        skipped |= {"KIND", "X-ADDRESSBOOKSERVER-KIND", "X-ABSHOWAS"}
+        skipped |= _KIND_LINES
     if merged("kind") == ContactKind.ORG:
-        skipped |= set(PARENT_LINES)
+        skipped.update(PARENT_LINES)
     lines += _unmodeled_lines(extra, skipped)
 
     body = "".join(_fold(line) for line in lines)
     return f"BEGIN:VCARD\r\n{body}END:VCARD\r\n"
 
 
-def _org_item(contact: Contact) -> dict[str, str] | None:
+def _org_item(contact: Contact, full_name: str) -> dict[str, str] | None:
     """The ORG columns of *contact*, or None for no ORG line.
 
-    The ORG of an organization holds only its name. Apple Contacts shows
+    The ORG of an organization holds only its name, *full_name*. Apple Contacts shows
     this name as the title of the card. DAVx5 can make a new FN from the
     ORG. The parent columns go on separate lines.
     """
     merged = contact.merged_value
     if merged("kind") == ContactKind.ORG:
-        name = formatted_name(contact)
-        return {"full_name": name, "company": "", "department": ""} if name else None
+        if not full_name:
+            return None
+        return {"full_name": full_name, "company": "", "department": ""}
     item = {
         "company": merged("company") or "",
         "department": merged("department") or "",

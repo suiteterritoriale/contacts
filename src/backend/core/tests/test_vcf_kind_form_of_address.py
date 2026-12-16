@@ -5,7 +5,7 @@
 import pytest
 
 from core import factories, models
-from core.services.vcf_service import parse_vcf, serialize_contacts
+from core.services.vcf_service import parse_one_card, parse_vcf, serialize_contacts
 
 pytestmark = pytest.mark.django_db
 
@@ -45,6 +45,38 @@ def test_an_unmodeled_kind_stays_a_raw_line():
     (card,), _errors = parse_vcf(_card("KIND:location"))
     assert card["kind"] == ""
     assert card["vcard_extra"] == {"KIND": ["KIND:location"]}
+
+
+@pytest.mark.parametrize(
+    ("lines", "kind", "kept"),
+    [
+        ((), None, {}),
+        (("X-ABShowAs:PERSON",), "", {"X-ABSHOWAS": ["X-ABSHOWAS:PERSON"]}),
+        (
+            ("X-ABShowAs:PERSON", "X-ABShowAs:COMPANY"),
+            "org",
+            {"X-ABSHOWAS": ["X-ABSHOWAS:PERSON"]},
+        ),
+        (
+            ("X-ABShowAs:COMPANY", "X-ABShowAs:PERSON"),
+            "org",
+            {"X-ABSHOWAS": ["X-ABSHOWAS:PERSON"]},
+        ),
+        (
+            ("X-ABShowAs:COMPANY", "X-ABShowAs:COMPANY"),
+            "org",
+            {"X-ABSHOWAS": ["X-ABSHOWAS:COMPANY"]},
+        ),
+        (("KIND:location", "X-ABShowAs:COMPANY"), "", {"KIND": ["KIND:location"]}),
+        (("X-ABShowAs:COMPANY", "KIND:individual"), "individual", {}),
+        (("KIND:location", "KIND:org"), "", {"KIND": ["KIND:location", "KIND:org"]}),
+    ],
+)
+def test_the_first_kind_line_wins_over_x_abshowas(lines, kind, kept):
+    _is_group, fields, org = parse_one_card(_card(*lines))
+    assert org.kind == kind
+    assert fields["kind"] == (kind or "")
+    assert fields["vcard_extra"] == kept
 
 
 def test_an_org_card_writes_kind_and_apple_show_as():

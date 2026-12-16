@@ -273,7 +273,9 @@ A `.vcf` import, a new card or a change of kind uses the import rules.
 When the first `ORG` component is the `FN`, or the card has no `FN`, this
 component is the name of the organization. The next components become its
 department. Else `ORG` gives the company and the department, as for a
-person.
+person. Thus, when an organization becomes a person, its `ORG` gives the
+company and the department. The `X-LS-PARENT-*` lines stay on the card as
+unmodeled properties.
 
 A card is served without the characters that XML 1.0 does not allow, such
 as a vertical tab. The stored data keeps these characters.

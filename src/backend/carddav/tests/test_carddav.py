@@ -1259,8 +1259,8 @@ def _org_with_parent(user, **kwargs):
     return factories.ContactFactory(owner=user, **{**values, **kwargs})
 
 
-def _edit(auth, url, drop=(), replace=(), add=()):
-    """PUT back the card at *url* with lines dropped, replaced and added.
+def _edited_card(auth, url, drop=(), replace=(), add=()):
+    """The card at *url* with lines dropped, replaced and added.
 
     *drop* holds the upper-case prefixes of the lines to drop.
     """
@@ -1272,7 +1272,12 @@ def _edit(auth, url, drop=(), replace=(), add=()):
     body = body.replace(
         "END:VCARD", "".join(f"{line}\r\n" for line in add) + "END:VCARD"
     )
-    return put(auth, url, body)
+    return body
+
+
+def _edit(auth, url, drop=(), replace=(), add=()):
+    """PUT back the card at *url* with lines dropped, replaced and added."""
+    return put(auth, url, _edited_card(auth, url, drop, replace, add))
 
 
 @pytest.mark.parametrize(
@@ -1382,26 +1387,25 @@ def test_a_device_edit_of_an_organization(auth, user, drop, replace, expected):
 
 
 @pytest.mark.parametrize(
-    "replace",
+    ("drop", "replace", "expected"),
     [
-        [("FN:Library", "FN:Books")],
-        [("ORG:Library", "ORG:Books")],
-        [("FN:Library", "FN:Books"), ("ORG:Library", "ORG:Shelves")],
+        ((), [("FN:Library", "FN:Books")], "Books"),
+        ((), [("ORG:Library", "ORG:Books")], "Library"),
+        ((), [("FN:Library", "FN:Books"), ("ORG:Library", "ORG:Shelves")], "Books"),
+        (("FN",), [("ORG:Library", "ORG:Books")], "Books"),
     ],
-    ids=["fn", "org", "fn-and-org"],
+    ids=["fn", "org", "fn-and-org", "org-without-fn"],
 )
-def test_a_repeated_put_of_an_organization_gives_the_same_name(auth, user, replace):
+def test_a_repeated_put_of_an_organization_gives_the_same_name(
+    auth, user, drop, replace, expected
+):
     contact = _org_with_parent(user)
     url = f"{PERSONAL}{contact.id}.vcf"
-    body = get(auth, url).content.decode()
-    for old, new in replace:
-        body = body.replace(f"\r\n{old}\r\n", f"\r\n{new}\r\n")
-    names = []
-    for _ in range(3):
+    body = _edited_card(auth, url, drop, replace)
+    for _ in range(2):
         assert put(auth, url, body).status_code == 204
         contact.refresh_from_db()
-        names.append(contact.full_name)
-    assert len(set(names)) == 1
+        assert contact.full_name == expected
 
 
 def test_a_parent_line_gives_a_parent_to_an_organization_without_one(auth, user):
@@ -1431,9 +1435,7 @@ def test_a_kind_line_changes_the_kind(auth, user, kind, replace, expected):
     """
     contact = _org_with_parent(user, kind=kind)
     url = f"{PERSONAL}{contact.id}.vcf"
-    body = get(auth, url).content.decode()
-    for old, new in replace:
-        body = body.replace(f"\r\n{old}\r\n", f"\r\n{new}\r\n")
+    body = _edited_card(auth, url, replace=replace)
     for _ in range(2):
         assert put(auth, url, body).status_code == 204
         contact.refresh_from_db()
