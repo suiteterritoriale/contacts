@@ -8,7 +8,7 @@ import type { ContactsListSort } from "./contacts_list_sort";
 
 export type ContactsListParams = {
   /**
-   * Only one address book. A local copy of an organization contact goes with the organization.
+   * Filter by address book. An overlay goes with the address book of the contact it overlays. The trash ignores this filter.
    */
   book?: ContactsListBook;
   /**

@@ -186,16 +186,17 @@ class ContactSerializer(serializers.ModelSerializer):
     is_org_contact = serializers.BooleanField(
         default=False,
         help_text=(
-            "In the organization's shared address book. Set at creation, by "
-            "an administrator only; fixed afterwards."
+            "The row belongs to the organization. An overlay belongs to its "
+            "owner. Set at creation, by an administrator only; fixed "
+            "afterwards."
         ),
     )
     address_book = serializers.ChoiceField(
         choices=[(scope.value, scope.value) for scope in Scope],
         read_only=True,
         help_text=(
-            "The address book the contact shows in. An overlay shows in the "
-            "address book of the contact it overlays."
+            "The address book the contact shows in, in lists and filters. An "
+            "overlay shows in the address book of the contact it overlays."
         ),
     )
     is_writable = serializers.SerializerMethodField(read_only=True)

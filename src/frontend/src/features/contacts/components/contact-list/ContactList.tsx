@@ -20,26 +20,27 @@ import {
   Upload,
 } from "@gouvfr-lasuite/ui-components/icons";
 import clsx from "clsx";
+import type { ContactsListBook } from "@/features/api/gen/models";
 import { baseApiUrl } from "@/features/api/utils";
 import { useConfig } from "@/features/config/ConfigProvider";
 import { useContactsList, useLabels, useRestoreContact } from "../../hooks/useContactsQueries";
 import { useContactsModals } from "../../modals";
-import {
-  filtersFromSearch,
-  listFilterChoices,
-  type ContactsSearch,
-  type ListFilterChoice,
-} from "../../navigation";
+import { filtersFromSearch, replaceListFilter, type ContactsSearch } from "../../navigation";
 import type { ContactListItem } from "../../types";
 import { isOrganization, sectionLetterOf, sortNameOf, splitAroundFamilyName } from "../../utils";
 import { ContactAvatar } from "../avatar/ContactAvatar";
 import { LabelBadge } from "../labels/LabelBadge";
 import { NextPageSentinel } from "./NextPageSentinel";
 
+const bookLabelKeys = {
+  personal: "contacts.list.bookPersonal",
+  organization: "contacts.list.bookOrganization",
+} as const satisfies Record<ContactsListBook, string>;
+
 const exportUrl = (format: "vcf" | "csv") =>
   new URL(`contacts/export-${format}/`, baseApiUrl("1.0")).href;
 
-const ListToolbar = ({ search }: { search: ContactsSearch }) => {
+export const ListToolbar = ({ search }: { search: ContactsSearch }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { openModal } = useContactsModals();
@@ -48,15 +49,6 @@ const ListToolbar = ({ search }: { search: ContactsSearch }) => {
   const [moreOpen, setMoreOpen] = useState(false);
   const sortDesc = search.sort === "desc";
   const isFiltered = !!(search.label || search.favorites || search.book);
-  const labelsById = new Map(labels.map((label) => [label.id, label]));
-  const choiceLabel = ({ kind, value }: ListFilterChoice) => {
-    if (kind === "all") return t("contacts.list.filterAll");
-    if (kind === "favorites") return t("contacts.nav.favorites");
-    if (kind === "label") return labelsById.get(value ?? "")?.name ?? "";
-    return t(
-      value === "organization" ? "contacts.list.bookOrganization" : "contacts.list.bookPersonal",
-    );
-  };
 
   const setSearch = (patch: Partial<ContactsSearch>) =>
     void navigate({
@@ -64,24 +56,42 @@ const ListToolbar = ({ search }: { search: ContactsSearch }) => {
       params: (prev) => prev,
       search: (prev) => ({ ...prev, ...patch }),
     });
+  const setFilter = (filter?: Parameters<typeof replaceListFilter>[1]) =>
+    void navigate({
+      to: "/contacts/{-$contactId}",
+      params: (prev) => prev,
+      search: (prev) => replaceListFilter(prev, filter),
+    });
 
   return (
     <div className="list-toolbar">
       <DropdownMenu
         isOpen={filterOpen}
         onOpenChange={setFilterOpen}
-        options={listFilterChoices(
-          search,
-          labels.map((label) => label.id),
-        ).map((choice) => ({
-          label: choiceLabel(choice),
-          isChecked: choice.checked,
-          callback: () => setSearch(choice.patch),
-          // Lines after favorites and after the last label.
-          showSeparator:
-            choice.kind === "favorites" ||
-            (choice.kind === "label" && choice.value === labels.at(-1)?.id),
-        }))}
+        options={[
+          {
+            label: t("contacts.list.filterAll"),
+            isChecked: !isFiltered,
+            callback: () => setFilter(),
+          },
+          {
+            label: t("contacts.nav.favorites"),
+            isChecked: !!search.favorites,
+            callback: () => setFilter({ favorites: "1" }),
+            showSeparator: true,
+          },
+          ...labels.map((label, index) => ({
+            label: label.name,
+            isChecked: search.label === label.id,
+            callback: () => setFilter({ label: label.id }),
+            showSeparator: index === labels.length - 1,
+          })),
+          ...(["personal", "organization"] as const).map((book) => ({
+            label: t(bookLabelKeys[book]),
+            isChecked: search.book === book,
+            callback: () => setFilter({ book }),
+          })),
+        ]}
       >
         <Button
           size="small"
@@ -178,21 +188,15 @@ export const ContactList = ({ mode, search, selectedId }: ContactListProps) => {
 
   const labelsById = useMemo(() => new Map(labels.map((label) => [label.id, label])), [labels]);
 
-  const title = isTrash
-    ? t("contacts.nav.trash")
-    : search.q
-      ? t("contacts.list.searchResults")
-      : search.favorites
-        ? t("contacts.nav.favorites")
-        : search.label
-          ? (labelsById.get(search.label)?.name ?? t("contacts.list.title"))
-          : search.book
-            ? t(
-                search.book === "organization"
-                  ? "contacts.list.bookOrganization"
-                  : "contacts.list.bookPersonal",
-              )
-            : t("contacts.list.title");
+  const getTitle = () => {
+    if (isTrash) return t("contacts.nav.trash");
+    if (search.q) return t("contacts.list.searchResults");
+    if (search.favorites) return t("contacts.nav.favorites");
+    if (search.label) return labelsById.get(search.label)?.name ?? t("contacts.list.title");
+    if (search.book) return t(bookLabelKeys[search.book]);
+    return t("contacts.list.title");
+  };
+  const title = getTitle();
 
   // The server sorts, so letter buckets follow the order across pages.
   const sections = useMemo(() => {
