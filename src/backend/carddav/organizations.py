@@ -6,7 +6,9 @@ clients drop the lines that they do not know:
 
 - The X-LS-PARENT-* lines are the only way to change the parent. A
   missing line keeps its column, and an empty line clears it. ORG never
-  changes the parent, because its meaning depends on FN.
+  changes the parent, because its meaning depends on FN. This is also
+  true when the PUT turns the organization into a person: the served
+  ORG held its name, not its parent.
 - ORG is the name that Apple Contacts shows. Thus a new first ORG
   component renames the organization, unless FN changes too. Then FN
   wins.
@@ -27,12 +29,13 @@ def read_update(fields: dict[str, Any], org: OrgLines, served: dict[str, Any]) -
     """
     if org.kind is None:
         fields["kind"] = served["kind"]
-    if fields["kind"] != ContactKind.ORG or served["kind"] != ContactKind.ORG:
+    if served["kind"] != ContactKind.ORG:
         return
     for name, column in PARENT_LINES.items():
         fields[column] = org.parents.get(column, served[column])
         fields["vcard_extra"].pop(name, None)
-    fields["full_name"] = _name(org, served["full_name"])
+    if fields["kind"] == ContactKind.ORG:
+        fields["full_name"] = _name(org, served["full_name"])
 
 
 def _name(org: OrgLines, served_name: str) -> str:

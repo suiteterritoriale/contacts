@@ -1394,7 +1394,7 @@ def test_a_parent_line_gives_a_parent_to_an_organization_without_one(auth, user)
 @pytest.mark.parametrize(
     ("kind", "replace", "expected"),
     [
-        ("org", [("KIND:org", "KIND:individual")], ("individual", "Library", "")),
+        ("org", [("KIND:org", "KIND:individual")], ("individual", "City", "Culture")),
         ("individual", [("KIND:individual", "KIND:org")], ("org", "City", "Culture")),
         ("individual", [("KIND:individual", "KIND:location")], ("", "City", "Culture")),
     ],
