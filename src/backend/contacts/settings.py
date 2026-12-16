@@ -519,7 +519,7 @@ class Base(Configuration):
             "dramatiq.middleware.Retries",
             "dramatiq.middleware.CurrentMessage",
             "django_dramatiq.middleware.DbConnectionsMiddleware",
-            "django_dramatiq.middleware.AdminMiddleware",
+            "contacts.task_admin.TaskAdminMiddleware",
         ],
     }
     DRAMATIQ_RESULT_BACKEND = {

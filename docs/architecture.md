@@ -156,15 +156,19 @@ The REST paths on this page are relative to `/api/v1.0/`.
 
 ## Scheduled jobs
 
-Two management commands have to run daily. Nothing in the app schedules
+Three management commands have to run daily. Nothing in the app schedules
 them.
 
 ```
 python manage.py purge_trashed_contacts
 python manage.py purge_carddav_changes
+python manage.py purge_dramatiq_tasks
 ```
 
-- **Scalingo**: `cron.json` at the repository root declares both.
+`purge_dramatiq_tasks` deletes the task history of the Django admin that is
+older than `--days` days (default 30).
+
+- **Scalingo**: `cron.json` at the repository root declares all three.
 - **Kubernetes**: one `CronJob` per command, using the backend image and
   the same environment as the backend `Deployment`:
 
@@ -190,7 +194,8 @@ python manage.py purge_carddav_changes
                       name: contacts-backend  # same env as the backend
   ```
 
-  and the same with `purge_carddav_changes` (e.g. at `30 3 * * *`).
+  and the same with `purge_carddav_changes` (e.g. at `30 3 * * *`) and
+  `purge_dramatiq_tasks` (e.g. at `0 4 * * *`).
 
 `reconcile_correspondents` merges the correspondents ("Other contacts" in
 the UI) into the contacts that now have their address.

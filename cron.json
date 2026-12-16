@@ -5,6 +5,9 @@
     },
     {
       "command": "30 3 * * * python manage.py purge_carddav_changes"
+    },
+    {
+      "command": "0 4 * * * python manage.py purge_dramatiq_tasks"
     }
   ]
 }
