@@ -164,7 +164,7 @@ with nothing to say are left out.
 | Contacts | Card |
 | --- | --- |
 | id | `uid`: `urn:uuid:<id>`; an overlay has its own |
-| contact / group | `kind`: `individual` / `group` |
+| person (kind `individual` or not stated) / structure (kind `org`) / group | `kind`: `individual` / `org` / `group`; a collected address is `individual` |
 | displayed name | `name.full` |
 | prefix, given, middle, family name, suffix | `name.components`: `title`, `given`, `given2`, `surname`, `credential` |
 | nickname | `nicknames.k1.name` |
@@ -193,7 +193,7 @@ with nothing to say are left out.
 | Param | Default | |
 | --- | --- | --- |
 | `q` | `""` | empty: the user's most picked contacts and groups |
-| `kind` | `individual,group` | card kinds to return |
+| `kind` | `individual,org,group` | card kinds to return: `individual` (persons, and collected addresses, whose kind is not known), `org` (structures), `group` (groups) |
 | `limit` | `10` | 1 to 50 |
 
 Each word of `q` must match, accents and case ignored. A word matches the
@@ -222,6 +222,10 @@ returned.
      "emails": {"e1": {"address": "felix.marchand@brigny.example",
                        "contexts": {"work": true}, "pref": 1}},
      "numerique.gouv.fr:scope": "personal", "numerique.gouv.fr:source": ""},
+    {"@type": "Card", "version": "1.0", "uid": "urn:uuid:a41f…",
+     "kind": "org", "name": {"full": "Médiathèque de Brigny"},
+     "emails": {"e1": {"address": "mediatheque@brigny.example", "pref": 1}},
+     "numerique.gouv.fr:scope": "organization", "numerique.gouv.fr:source": ""},
     {"@type": "Card", "version": "1.0", "uid": "urn:uuid:5d0b…",
      "kind": "group", "name": {"full": "Marchés publics"},
      "emails": {"e1": {"address": "marches@brigny.example", "pref": 1}},
@@ -463,7 +467,8 @@ docker compose exec backend-dev python manage.py seed_benchmark --clear
 organizations only; options scale it down), then `benchmark_search` calls
 the search function directly (no HTTP, no auth) for common and rare queries
 and reports p50 / p95 per query. It exits with an error when the overall
-p95 reaches `--target-ms` (50 by default).
+p95 reaches `--target-ms` (50 by default). The `kind=org` queries show a
+known limit (no index serves them), so the overall p95 does not count them.
 
 The `Search benchmark` workflow (`.github/workflows/benchmark.yml`) does the
 same at full size every Monday on `main`, about 30 minutes, mostly seeding.

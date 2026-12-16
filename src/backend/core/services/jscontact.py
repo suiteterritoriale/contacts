@@ -19,13 +19,15 @@ Conformance notes:
 from django.conf import settings
 
 from core.enums import Scope
+from core.models import ContactKind
 from core.services.exports import form_of_address_abbreviation
 
 VERSION = "1.0"
 
-INDIVIDUAL = "individual"
+INDIVIDUAL = ContactKind.INDIVIDUAL.value
+ORG = ContactKind.ORG.value
 GROUP = "group"
-KINDS = (INDIVIDUAL, GROUP)
+KINDS = (INDIVIDUAL, ORG, GROUP)
 
 UID_PREFIX = "urn:uuid:"
 
@@ -84,10 +86,19 @@ def _emails(items):
     return emails
 
 
+def card_kind(contact_kind):
+    """The card kind of a contact of kind *contact_kind*.
+
+    A structure is of kind ``org``. A contact of another kind, or of no
+    stated kind, is of kind ``individual``.
+    """
+    return ORG if contact_kind == ContactKind.ORG else INDIVIDUAL
+
+
 def contact_card(contact):
     """*contact* as a JSContact card (merged, for an overlay)."""
     value = contact.merged_value
-    card = _card(contact.pk, INDIVIDUAL)
+    card = _card(contact.pk, card_kind(value("kind")))
 
     name = {"full": contact.display_name}
     form_of_address = value("form_of_address")

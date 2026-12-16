@@ -6,7 +6,7 @@ import pytest
 
 from core import factories, models
 from core.enums import Scope
-from core.services import address_book, search
+from core.services import address_book, jscontact, search
 
 pytestmark = pytest.mark.django_db
 
@@ -56,7 +56,8 @@ def _overlay(user, parent, emails=None, **fields):
 
 def _searched(user, text):
     """The ids of the contacts the search finds for *text*."""
-    return {row.pk for _kind, row in search.search(user, text, kinds=(search.CONTACT,))}
+    kinds = (jscontact.INDIVIDUAL, jscontact.ORG)
+    return {row.pk for _kind, row in search.search(user, text, kinds=kinds)}
 
 
 SCOPES = [Scope.PERSONAL, Scope.ORGANIZATION]

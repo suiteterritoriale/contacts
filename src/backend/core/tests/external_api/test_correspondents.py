@@ -346,6 +346,14 @@ def test_the_group_kind_leaves_correspondents_out(api, user):
     assert _results(api.get(SEARCH, {"kind": "group"})) == []
 
 
+@pytest.mark.parametrize(("kind", "found"), [("individual", True), ("org", False)])
+def test_correspondents_are_individuals(api, user, kind, found):
+    """A search for individuals finds correspondents, one for structures not."""
+    _correspondent(user, "sam@example.org")
+
+    assert bool(_results(api.get(SEARCH, {"kind": kind}))) is found
+
+
 def test_another_users_correspondents_are_not_found(api, user):
     """The search never returns another user's correspondents."""
     _correspondent(
