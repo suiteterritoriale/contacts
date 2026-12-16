@@ -505,7 +505,8 @@ def parse_one_card(data: bytes | str, kind: str = "") -> tuple[bool, dict[str, A
     Returns ``(is_group, fields)``: group fields (see ``_parse_group``) for
     a group card, Contact kwargs otherwise. Raises
     :class:`InvalidVCardError` for anything else. A contact card without
-    a kind line gets *kind*.
+    a kind line gets *kind*. A kind line with a value that we do not
+    model is kept as it is.
     """
     components = list(_read_components(data))
     if len(components) != 1 or components[0][0] != "VCARD":
@@ -527,6 +528,7 @@ def parse_one_card(data: bytes | str, kind: str = "") -> tuple[bool, dict[str, A
 # are read too.
 
 _KIND_NAMES = frozenset({"KIND", "X-ADDRESSBOOKSERVER-KIND"})
+_KIND_LINES = _KIND_NAMES | {"X-ABSHOWAS"}
 _MEMBER_NAMES = frozenset({"MEMBER", "X-ADDRESSBOOKSERVER-MEMBER"})
 # Where a group keeps the member lines that name no known card yet.
 PENDING_MEMBERS = "X-ADDRESSBOOKSERVER-MEMBER"
@@ -777,7 +779,9 @@ def _parse_card(lines: list[ContentLine], kind: str = "") -> dict[str, Any]:
         if used and name in _SHADOWED and _raw(line) != _encode(name, value):
             extra.setdefault(name, []).append(_raw(line))
 
-    fields["kind"] = stated.get("KIND") or stated.get("X-ABSHOWAS") or kind
+    if not any(line.name.upper() in _KIND_LINES for line in lines):
+        stated["KIND"] = kind
+    fields["kind"] = stated.get("KIND") or stated.get("X-ABSHOWAS", "")
     org_name = _read_org(org_line, fields, full_name) if org_line else ""
     _read_parent_lines(parent_lines, fields)
     # An empty FN reads as what serialization would write in its place,

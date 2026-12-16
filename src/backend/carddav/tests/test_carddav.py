@@ -1395,6 +1395,18 @@ def test_a_device_that_drops_the_kind_lines_keeps_the_organization(auth, user, d
     assert contact.department == "Culture"
 
 
+def test_an_unknown_kind_replaces_the_stored_kind(auth, user):
+    contact = factories.ContactFactory(owner=user, kind="individual")
+    url = f"{PERSONAL}{contact.id}.vcf"
+    body = get(auth, url).content.decode()
+    body = body.replace("KIND:individual", "KIND:location")
+    assert put(auth, url, body).status_code == 204
+
+    contact.refresh_from_db()
+    assert contact.kind == ""
+    assert "\r\nKIND:location\r\n" in get(auth, url).content.decode()
+
+
 def test_kind_individual_turns_an_organization_into_a_person(auth, user):
     contact = _org_with_parent(user)
     url = f"{PERSONAL}{contact.id}.vcf"
