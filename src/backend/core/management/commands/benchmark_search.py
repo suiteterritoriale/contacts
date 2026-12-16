@@ -1,11 +1,15 @@
 """Time the people & group search on benchmark data (see seed_benchmark).
 
-Calls ``core.services.search.search`` directly, as the benchmark user, for a
-fixed list of common and rare queries, on all kinds and on one card kind
-(``kinds``): no HTTP and no authentication, only what Contacts owns.
-Reports p50 / p95 per query and overall, against the 50 ms target of
-docs/resource_server.md ("Performance"), and exits with an error when the
-overall p95 is over it (the weekly CI run relies on that).
+The command runs a fixed list of queries as the benchmark user. Some
+queries search all the card kinds, and some search one card kind.
+
+It calls ``core.services.search.search`` directly. Thus the times do not
+include HTTP or authentication.
+
+For each query and for all the queries together, it shows the p50 and the
+p95 times. The target is 50 ms (docs/resource_server.md, "Performance").
+When the overall p95 is more than the target, the command fails. The weekly
+CI run uses this failure.
 """
 
 import statistics
