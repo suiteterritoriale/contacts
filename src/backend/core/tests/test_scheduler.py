@@ -80,7 +80,7 @@ def paused_scheduler() -> Iterator[BackgroundScheduler]:
 
 
 def test_misfire_grace_time(paused_scheduler: BackgroundScheduler) -> None:
-    """Each job can start up to 5 minutes late."""
+    """The scheduler can send each task up to 5 minutes late."""
     jobs = paused_scheduler.get_jobs()
 
     assert jobs

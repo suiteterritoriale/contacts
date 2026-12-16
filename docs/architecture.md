@@ -175,8 +175,9 @@ By default, each worker starts a scheduler process
 tasks and renews the lock every 5 seconds.
 
 When a scheduler gets the lock, it skips the runs of the past: the previous
-holder possibly sent them. While it holds the lock, a task can start up to
-5 minutes late.
+holder possibly sent them. While it holds the lock, the scheduler can send
+a task up to 5 minutes after its time. The worker can run the task later,
+when the queue is busy.
 
 The lock uses the broker Redis by default. Set `DRAMATIQ_CRONTAB_REDIS_URL`
 to use another Redis. Start a worker with `python worker.py --no-scheduler`

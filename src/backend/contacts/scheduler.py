@@ -34,8 +34,9 @@ logger = logging.getLogger(__name__)
 # the same Redis.
 LOCK_NAME = "contacts:dramatiq-scheduler"
 
-# How late in seconds a job can start. APScheduler skips a run that is later
-# than this, and the next run of a daily job is one day later.
+# How late in seconds the scheduler can send a task. APScheduler skips a run
+# that is later than this, and the next run of a daily job is one day later.
+# The worker can run the task later still, when the queue is busy.
 MISFIRE_GRACE_TIME = 5 * 60
 
 # Limit in seconds of each Redis connection and socket wait. A renewal can
@@ -94,8 +95,8 @@ def _build_scheduler(lease: Lease | None = None) -> BackgroundScheduler:
 
     The ``@cron`` decorators add the jobs to the scheduler of dramatiq-crontab,
     which never starts. This function copies the jobs to a scheduler that can
-    pause and resume when the lock changes hands. With a ``lease``, a job runs
-    only while the lease is held.
+    pause and resume when the lock changes hands. With a ``lease``, the
+    scheduler checks the lease before it sends each task.
     """
     sched = BackgroundScheduler(timezone=timezone.get_default_timezone())
     for job in registry.get_jobs():
