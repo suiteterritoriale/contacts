@@ -1380,6 +1380,27 @@ def test_a_new_org_name_without_the_parent_lines_keeps_the_parent(auth, user):
     assert contact.department == "Culture"
 
 
+@pytest.mark.parametrize(
+    ("org", "department"),
+    [("ORG:Library;", "Culture"), ("ORG:Library;Reading", "Reading")],
+)
+def test_an_org_that_starts_with_the_served_name_keeps_the_company(
+    auth, user, org, department
+):
+    """The client renames the organization and drops the parent lines."""
+    contact = _org_with_parent(user)
+    url = f"{PERSONAL}{contact.id}.vcf"
+    lines = get(auth, url).content.decode().split("\r\n")
+    body = "\r\n".join(line for line in lines if not line.startswith("X-LS-"))
+    body = body.replace("FN:Library", "FN:Books").replace("ORG:Library", org)
+    assert put(auth, url, body).status_code == 204
+
+    contact.refresh_from_db()
+    assert contact.full_name == "Books"
+    assert contact.company == "City"
+    assert contact.department == department
+
+
 def test_web_photo_is_served_inline(auth, user):
     contact = factories.ContactFactory(
         owner=user, photo="data:image/jpeg;base64,/9j/4AAQ"
