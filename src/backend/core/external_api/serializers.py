@@ -239,8 +239,8 @@ class SearchQuerySerializer(serializers.Serializer):
         required=False,
         default=",".join(jscontact.KINDS),
         help_text="Comma-separated card kinds to return. "
-        '"individual": persons, with the addresses collected from the '
-        'user\'s interactions. "org": structures. "group": groups.',
+        '"individual": persons, and the collected addresses, whose kind is '
+        'not known. "org": structures. "group": groups.',
     )
     limit = serializers.IntegerField(
         required=False, default=10, min_value=1, max_value=50

@@ -193,7 +193,7 @@ with nothing to say are left out.
 | Param | Default | |
 | --- | --- | --- |
 | `q` | `""` | empty: the user's most picked contacts and groups |
-| `kind` | `individual,org,group` | card kinds to return: `individual` (persons and collected addresses), `org` (structures), `group` (groups) |
+| `kind` | `individual,org,group` | card kinds to return: `individual` (persons, and collected addresses, whose kind is not known), `org` (structures), `group` (groups) |
 | `limit` | `10` | 1 to 50 |
 
 Each word of `q` must match, accents and case ignored. A word matches the
