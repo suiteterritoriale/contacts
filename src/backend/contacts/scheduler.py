@@ -1,0 +1,201 @@
+"""Periodic task scheduler that runs in the worker.
+
+Each worker starts this function as a dramatiq ``--fork-function`` process.
+All the scheduler processes try to get one Redis lock. Only the process that
+holds the lock sends the periodic tasks. When this process stops, the lock
+becomes free and another worker takes it.
+
+The ``@cron`` decorators in the ``tasks`` modules declare the schedule.
+
+dramatiq starts this function once and does not restart it. Thus the function
+must not return. It loops until the process gets a signal.
+"""
+
+import functools
+import logging
+import time
+from collections.abc import Callable
+from datetime import datetime
+from typing import Any, NoReturn
+
+from django.utils import timezone
+
+import redis
+from apscheduler.schedulers.background import BackgroundScheduler
+from dramatiq_crontab import scheduler as registry
+from dramatiq_crontab.conf import get_settings
+from redis.exceptions import LockError, RedisError
+from redis.lock import Lock
+
+logger = logging.getLogger(__name__)
+
+LOCK_NAME = "dramatiq-scheduler"
+
+# Maximum time in seconds of one Redis call. A renewal starts at most
+# LOCK_REFRESH_INTERVAL + REDIS_TIMEOUT seconds after the previous one, which
+# must stay below LOCK_TIMEOUT.
+REDIS_TIMEOUT = 2
+
+
+class Lease:
+    """Time until which this worker surely holds the scheduler lock.
+
+    The lease starts when the worker sends the lock request, before Redis sets
+    the TTL. Thus the lease ends before the lock expires in Redis.
+    """
+
+    def __init__(self) -> None:
+        self._deadline = 0.0
+
+    def confirm(self, since: float, ttl: float) -> None:
+        """Extend the lease to ``ttl`` seconds after the ``since`` monotonic time."""
+        self._deadline = since + ttl
+
+    def end(self) -> None:
+        """End the lease."""
+        self._deadline = 0.0
+
+    @property
+    def held(self) -> bool:
+        """True while the lease is valid."""
+        return time.monotonic() < self._deadline
+
+
+def _when_held(func: Callable[..., Any], lease: Lease) -> Callable[..., Any]:
+    """Wrap ``func`` so that it runs only while ``lease`` is held.
+
+    A Redis call can hang until the lock expires. Another worker then takes the
+    lock, but the scheduler thread of this worker continues to run the jobs.
+    """
+
+    @functools.wraps(func)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        if not lease.held:
+            logger.warning("The scheduler lease expired: skip this run.")
+            return None
+        return func(*args, **kwargs)
+
+    return wrapper
+
+
+def _build_scheduler(lease: Lease | None = None) -> BackgroundScheduler:
+    """Return a paused scheduler with the ``@cron`` jobs.
+
+    The ``@cron`` decorators add the jobs to the scheduler of dramatiq-crontab,
+    which never starts. This function copies the jobs to a scheduler that can
+    pause and resume when the lock changes hands. With a ``lease``, a job runs
+    only while the lease is held.
+    """
+    sched = BackgroundScheduler(timezone=timezone.get_default_timezone())
+    for job in registry.get_jobs():
+        sched.add_job(
+            _when_held(job.func, lease) if lease else job.func,
+            trigger=job.trigger,
+            args=job.args,
+            kwargs=job.kwargs,
+            id=job.id,
+            name=job.name,
+            replace_existing=True,
+        )
+    sched.start(paused=True)
+    return sched
+
+
+def _make_lock(url: str, ttl: float) -> Lock:
+    """Return the scheduler lock, on a Redis client with bounded timeouts."""
+    client = redis.Redis.from_url(
+        url, socket_timeout=REDIS_TIMEOUT, socket_connect_timeout=REDIS_TIMEOUT
+    )
+    return client.lock(LOCK_NAME, timeout=ttl, thread_local=False)
+
+
+def _resume(sched: BackgroundScheduler) -> None:
+    """Resume the scheduler from the next future run of each job.
+
+    A paused scheduler keeps the past run times of its jobs. On resume, it
+    runs a job that is late by less than its misfire grace time. The previous
+    holder of the lock possibly sent this run already.
+    """
+    now = datetime.now(sched.timezone)
+    for job in sched.get_jobs():
+        job.modify(next_run_time=job.trigger.get_next_fire_time(None, now))
+    sched.resume()
+
+
+def _hold(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    lock: Lock, sched: BackgroundScheduler, lease: Lease, refresh: float, ttl: float
+) -> None:
+    """Run the scheduler and renew the lock, until this worker loses the lock."""
+    logger.info("This worker holds the scheduler lock.")
+    try:
+        _resume(sched)
+        while True:
+            time.sleep(refresh)
+            since = time.monotonic()
+            lock.extend(ttl, replace_ttl=True)
+            lease.confirm(since, ttl)
+    except LockError:
+        # extend() raises LockError when the lock has another owner, for
+        # example after its TTL expired during a Redis outage.
+        logger.warning("This worker lost the scheduler lock.")
+    except RedisError:
+        # The worker cannot know if it still holds the lock: it stops
+        # scheduling to be safe.
+        logger.exception("Cannot reach Redis to extend the scheduler lock.")
+    finally:
+        lease.end()
+        sched.pause()
+        try:
+            lock.release()
+        except RedisError:
+            pass
+
+
+def _run_without_lock(refresh: float) -> NoReturn:
+    """Run the scheduler with no lock."""
+    logger.warning(
+        "No Redis URL for the scheduler lock. Run one worker only, "
+        "or the periodic tasks run more than once."
+    )
+    sched = _build_scheduler()
+    try:
+        sched.resume()
+        while True:
+            time.sleep(refresh)
+    finally:
+        sched.shutdown(wait=False)
+
+
+def run_scheduler() -> NoReturn:
+    """Get the scheduler lock and send the periodic tasks while it is held.
+
+    On SIGTERM, dramatiq raises ``SystemExit`` in this process. The ``finally``
+    blocks then release the lock.
+    """
+    conf = get_settings()
+    refresh = conf.LOCK_REFRESH_INTERVAL  # pylint: disable=no-member
+    ttl = conf.LOCK_TIMEOUT  # pylint: disable=no-member
+
+    if not conf.REDIS_URL:  # pylint: disable=no-member
+        _run_without_lock(refresh)
+
+    lease = Lease()
+    lock = _make_lock(conf.REDIS_URL, ttl)  # pylint: disable=no-member
+    sched = _build_scheduler(lease)
+    logger.info("Scheduler ready with %d job(s).", len(sched.get_jobs()))
+
+    try:
+        while True:
+            since = time.monotonic()
+            try:
+                acquired = lock.acquire(blocking=False)
+            except RedisError:
+                logger.exception("Cannot reach Redis to get the scheduler lock.")
+                acquired = False
+            if not acquired:
+                time.sleep(refresh)
+                continue
+            lease.confirm(since, ttl)
+            _hold(lock, sched, lease, refresh, ttl)
+    finally:
+        sched.shutdown(wait=False)

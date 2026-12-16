@@ -8,6 +8,7 @@ Usage:
     python worker.py --queues=import,default  # Process only specific queues
     python worker.py --concurrency=4          # Set worker concurrency
     python worker.py -v 2                     # Verbose logging
+    python worker.py --no-scheduler           # Do not run the scheduler
     python worker.py --ping                   # Healthcheck: exit 0 if the worker
                                               # of this container answers, else 1
 
@@ -50,6 +51,10 @@ from contacts.health import (  # pylint: disable=wrong-import-position
     PING_QUEUE,
     is_alive,
 )
+
+# Periodic task scheduler, forked by dramatiq. A Redis lock makes sure that
+# only one worker sends the periodic tasks.
+SCHEDULER = "contacts.scheduler:run_scheduler"
 
 # Queue definitions in priority order
 ALL_QUEUES = ["default", "import"]
@@ -142,6 +147,12 @@ def parse_args():
         help="Verbosity level (0=minimal, 1=normal, 2=verbose). Default: 1",
     )
     parser.add_argument(
+        "--no-scheduler",
+        dest="scheduler",
+        action="store_false",
+        help="Do not run the periodic task scheduler.",
+    )
+    parser.add_argument(
         "--ping",
         action="store_true",
         help="Ping the worker of this container. Exit 0 if it answers, else 1.",
@@ -201,6 +212,9 @@ def main():
         "--worker-shutdown-timeout",
         "600000",
     ]
+
+    if args.scheduler:
+        dramatiq_args.extend(["--fork-function", SCHEDULER])
 
     if args.verbosity > 1:
         dramatiq_args.append("-v")

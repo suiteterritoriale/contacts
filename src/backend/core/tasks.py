@@ -6,7 +6,10 @@ import logging
 
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
 from django.db import transaction
+
+from dramatiq_crontab import cron
 
 from core.enums import Scope
 from core.task_utils import register_task, set_task_progress
@@ -481,3 +484,17 @@ def reconcile_correspondents_task(contact_id=None, user_id=None, addresses=None)
         correspondents.reconcile(user, addresses)
     except PermissionDenied:
         return
+
+
+@cron("0 3 * * *")
+@register_task(queue="default", store_results=False)
+def purge_trashed_contacts_task() -> None:
+    """Delete the contacts that are in the trash for too long."""
+    call_command("purge_trashed_contacts")
+
+
+@cron("0 4 * * *")
+@register_task(queue="default", store_results=False)
+def purge_dramatiq_tasks_task() -> None:
+    """Delete the old task history of the Django admin."""
+    call_command("purge_dramatiq_tasks")

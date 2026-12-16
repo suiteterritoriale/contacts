@@ -1,7 +1,8 @@
 """Management command purging the task history of the Django admin.
 
 Deletes the ``django_dramatiq`` task rows created more than ``--days`` days
-ago (default 30). Nothing else deletes these rows. Schedule it daily (cron).
+ago (default 30). Nothing else deletes these rows. The worker runs it each
+day.
 """
 
 from argparse import ArgumentParser

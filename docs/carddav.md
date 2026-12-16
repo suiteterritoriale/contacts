@@ -369,8 +369,8 @@ and records, per address book, the highest number it dropped
 a removal, so the server answers `403` with the RFC 6578 `valid-sync-token`
 precondition and the client resyncs from scratch. Marks count towards the
 book's number, so a purge never moves a ctag backwards, and a purge in a
-colleague's book does not invalidate this one's tokens. Schedule
-`purge_trashed_contacts` and `purge_carddav_changes` daily.
+colleague's book does not invalidate this one's tokens. The worker runs
+`purge_trashed_contacts` and `purge_carddav_changes` each day.
 
 ## Known limits
 

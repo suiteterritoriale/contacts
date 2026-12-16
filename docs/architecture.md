@@ -119,8 +119,8 @@ The REST paths on this page are relative to `/api/v1.0/`.
   `PATCH` and `PUT` reject updates to a trashed contact (400) until it is
   restored. `purge_trashed_contacts` hard-deletes rows trashed for longer
   than `TRASHBIN_CUTOFF_DAYS` (default 30), and `purge_carddav_changes`
-  drops the sync tombstones that outlived them. Both have to be scheduled,
-  see [Scheduled jobs](#scheduled-jobs).
+  drops the sync tombstones that outlived them. The worker runs both each
+  day, see [Scheduled jobs](#scheduled-jobs).
 - **Import/export**: `POST /contacts/import-vcf/` or `import-csv/` queues a
   dramatiq task, polled with `GET /tasks/{id}/`. The view answers
   400 for an empty file and for a file that contains a NUL byte. It also
@@ -156,46 +156,24 @@ The REST paths on this page are relative to `/api/v1.0/`.
 
 ## Scheduled jobs
 
-Three management commands have to run daily. Nothing in the app schedules
-them.
+The worker sends three purge tasks each day (UTC):
 
-```
-python manage.py purge_trashed_contacts
-python manage.py purge_carddav_changes
-python manage.py purge_dramatiq_tasks
-```
+| Time  | Task                          | Command                  |
+| ----- | ----------------------------- | ------------------------ |
+| 03:00 | `purge_trashed_contacts_task` | `purge_trashed_contacts` |
+| 03:30 | `purge_carddav_changes_task`  | `purge_carddav_changes`  |
+| 04:00 | `purge_dramatiq_tasks_task`   | `purge_dramatiq_tasks`   |
 
+Each task runs the management command of the same name. You can also run
+a command by hand, for example `python manage.py purge_trashed_contacts`.
 `purge_dramatiq_tasks` deletes the task history of the Django admin that is
 older than `--days` days (default 30).
 
-- **Scalingo**: `cron.json` at the repository root declares all three.
-- **Kubernetes**: one `CronJob` per command, using the backend image and
-  the same environment as the backend `Deployment`:
-
-  ```yaml
-  apiVersion: batch/v1
-  kind: CronJob
-  metadata:
-    name: contacts-purge-trashed-contacts
-  spec:
-    schedule: "0 3 * * *"
-    concurrencyPolicy: Forbid
-    jobTemplate:
-      spec:
-        template:
-          spec:
-            restartPolicy: OnFailure
-            containers:
-              - name: purge
-                image: ghcr.io/suitenumerique/contacts-backend:<version>
-                command: ["python", "manage.py", "purge_trashed_contacts"]
-                envFrom:
-                  - secretRef:
-                      name: contacts-backend  # same env as the backend
-  ```
-
-  and the same with `purge_carddav_changes` (e.g. at `30 3 * * *`) and
-  `purge_dramatiq_tasks` (e.g. at `0 4 * * *`).
+Each worker runs a scheduler process (`contacts/scheduler.py`). A Redis
+lock lets only one of them send the tasks. When this worker stops, another
+worker takes the lock. The lock uses the broker Redis, or
+`DRAMATIQ_CRONTAB_REDIS_URL` when it is set. Start a worker with
+`python worker.py --no-scheduler` to keep it out of the scheduling.
 
 `reconcile_correspondents` merges the correspondents ("Other contacts" in
 the UI) into the contacts that now have their address.

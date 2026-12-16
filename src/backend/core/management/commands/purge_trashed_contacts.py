@@ -1,7 +1,7 @@
 """Management command purging the contacts corbeille.
 
 Permanently deletes contacts that have been in the trash for more than
-``TRASHBIN_CUTOFF_DAYS`` days. Schedule it daily (cron).
+``TRASHBIN_CUTOFF_DAYS`` days. The worker runs it each day.
 """
 
 from datetime import timedelta

@@ -8,7 +8,7 @@ Tombstones older than ``TRASHBIN_CUTOFF_DAYS`` are dropped. The highest
 number dropped from each book is recorded as a purge mark, and any sync
 token below the mark of its book is refused from then on (RFC 6578
 ``valid-sync-token``), so its client resyncs rather than missing the
-removal. Schedule this daily, next to ``purge_trashed_contacts``.
+removal. The worker runs it each day, after ``purge_trashed_contacts``.
 """
 
 from datetime import timedelta

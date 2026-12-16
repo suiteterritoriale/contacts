@@ -536,6 +536,11 @@ class Base(Configuration):
         },
     }
     DRAMATIQ_AUTODISCOVER_MODULES = ["tasks"]
+    # Redis of the scheduler lock, so that one worker schedules at a time.
+    # The default is the Redis of the broker.
+    DRAMATIQ_CRONTAB_REDIS_URL = values.Value(
+        None, environ_name="DRAMATIQ_CRONTAB_REDIS_URL", environ_prefix=None
+    )
 
     # Session
     SESSION_ENGINE = "django.contrib.sessions.backends.cache"
@@ -837,6 +842,15 @@ class Base(Configuration):
             },
         },
     }
+
+    # pylint: disable=invalid-name
+    @property
+    def DRAMATIQ_CRONTAB(self) -> dict[str, str | None]:
+        """Settings of dramatiq-crontab."""
+        return {
+            "REDIS_URL": self.DRAMATIQ_CRONTAB_REDIS_URL
+            or self.DRAMATIQ_BROKER["OPTIONS"].get("url")
+        }
 
     # pylint: disable=invalid-name
     @property
