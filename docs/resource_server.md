@@ -467,7 +467,8 @@ docker compose exec backend-dev python manage.py seed_benchmark --clear
 organizations only; options scale it down), then `benchmark_search` calls
 the search function directly (no HTTP, no auth) for common and rare queries
 and reports p50 / p95 per query. It exits with an error when the overall
-p95 reaches `--target-ms` (50 by default).
+p95 reaches `--target-ms` (50 by default). The `kind=org` queries show a
+known limit (no index serves them), so the overall p95 does not count them.
 
 The `Search benchmark` workflow (`.github/workflows/benchmark.yml`) does the
 same at full size every Monday on `main`, about 30 minutes, mostly seeding.

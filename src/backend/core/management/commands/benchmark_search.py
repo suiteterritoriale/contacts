@@ -6,10 +6,11 @@ queries search all the card kinds, and some search one card kind.
 It calls ``core.services.search.search`` directly. Thus the times do not
 include HTTP or authentication.
 
-For each query and for all the queries together, it shows the p50 and the
-p95 times. The target is 50 ms (docs/resource_server.md, "Performance").
-When the overall p95 is more than the target, the command fails. The weekly
-CI run uses this failure.
+For each query, it shows the p50 and the p95 times. It also shows them for
+all the counted queries together. The ``kind=org`` queries are not counted:
+they show a known limit. The target is 50 ms (docs/resource_server.md,
+"Performance"). When the p95 of the counted queries is more than the target,
+the command fails. The weekly CI run uses this failure.
 """
 
 import statistics
@@ -46,13 +47,26 @@ KIND_QUERIES = {
     "individual: 2 let.": ("ma", (jscontact.INDIVIDUAL,)),
     "individual: name": ("martin", (jscontact.INDIVIDUAL,)),
 }
+# Queries with kind=org alone: (text, kinds). No caller sends this kind alone,
+# and no index serves it. The table shows these queries, but the overall p95
+# does not count them.
+INFO_QUERIES = {
+    "org: 1 letter": ("m", (jscontact.ORG,)),
+    "org: 2 letters": ("ma", (jscontact.ORG,)),
+    "org: common name": ("martin", (jscontact.ORG,)),
+    "org: no structure": ("jean", (jscontact.ORG,)),
+}
 
 
 def _queries():
-    """All the queries: ``(label, (text, kinds))``."""
+    """All the queries: ``(label, (text, kinds), counted)``.
+
+    The overall p95 counts only the queries with *counted* true.
+    """
     return [
-        *((label, (text, jscontact.KINDS)) for label, text in QUERIES.items()),
-        *KIND_QUERIES.items(),
+        *((label, (text, jscontact.KINDS), True) for label, text in QUERIES.items()),
+        *((label, query, True) for label, query in KIND_QUERIES.items()),
+        *((label, query, False) for label, query in INFO_QUERIES.items()),
     ]
 
 
@@ -105,7 +119,7 @@ class Command(BaseCommand):
             "--target-ms",
             type=float,
             default=TARGET_MS,
-            help="Fail when the overall p95 reaches it.",
+            help="Fail when the p95 of the counted queries reaches it.",
         )
 
     def handle(self, *args, **options):
@@ -131,13 +145,16 @@ class Command(BaseCommand):
 
         target = options["target_ms"]
         everything = []
-        for label, (text, kinds) in _queries():
+        for label, (text, kinds), counted in _queries():
             timings, sql_count, found = _time(
                 user, text, kinds, runs=options["runs"], limit=options["limit"]
             )
-            everything += timings
             p95 = _percentile(timings, 0.95)
-            flag = "" if p95 < target else "  ← over target"
+            if counted:
+                everything += timings
+                flag = "" if p95 < target else "  ← over target"
+            else:
+                flag = "  (not counted)"
             self.stdout.write(
                 f"{label:<20} {found:>7} {sql_count:>4} "
                 f"{statistics.median(timings):>8.1f} {p95:>8.1f}{flag}"
@@ -145,7 +162,7 @@ class Command(BaseCommand):
 
         p95 = _percentile(everything, 0.95)
         self.stdout.write(
-            f"\nAll queries: p50 {statistics.median(everything):.1f} ms, "
+            f"\nCounted queries: p50 {statistics.median(everything):.1f} ms, "
             f"p95 {p95:.1f} ms (target < {target:g} ms)"
         )
         if p95 >= target:
