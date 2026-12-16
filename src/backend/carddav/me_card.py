@@ -41,7 +41,7 @@ def book_of(user, card):
 
 def href(user, base):
     """The href of the user's own card, or None."""
-    card = address_book.me(user)
+    card = address_book.me_card(user)
     if card is None:
         return None
     book = book_of(user, card)
