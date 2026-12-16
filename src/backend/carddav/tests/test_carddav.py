@@ -1311,6 +1311,75 @@ def test_an_empty_parent_line_clears_the_parent(auth, user):
     assert contact.department == ""
 
 
+def _org_with_parent(user):
+    return factories.ContactFactory(
+        owner=user,
+        kind="org",
+        full_name="Library",
+        company="City",
+        department="Culture",
+    )
+
+
+def test_a_department_added_in_org_applies_to_an_organization_without_parent(
+    auth, user
+):
+    contact = factories.ContactFactory(owner=user, kind="org", full_name="Library")
+    url = f"{PERSONAL}{contact.id}.vcf"
+    body = get(auth, url).content.decode()
+    body = body.replace("\r\nORG:Library\r\n", "\r\nORG:Library;Reading\r\n")
+    assert put(auth, url, body).status_code == 204
+
+    contact.refresh_from_db()
+    assert contact.company == ""
+    assert contact.department == "Reading"
+
+
+def test_a_device_that_drops_one_parent_line_keeps_its_column(auth, user):
+    contact = _org_with_parent(user)
+    url = f"{PERSONAL}{contact.id}.vcf"
+    lines = get(auth, url).content.decode().split("\r\n")
+    body = "\r\n".join(
+        line for line in lines if not line.startswith("X-LS-PARENT-DEPARTMENT")
+    )
+    body = body.replace("END:VCARD", "NOTE:open\r\nEND:VCARD")
+    assert put(auth, url, body).status_code == 204
+
+    contact.refresh_from_db()
+    assert contact.notes == "open"
+    assert contact.company == "City"
+    assert contact.department == "Culture"
+
+
+def test_a_rename_without_the_parent_lines_keeps_the_parent(auth, user):
+    """The meaning of ORG depends on FN: an unchanged ORG keeps its meaning."""
+    contact = _org_with_parent(user)
+    url = f"{PERSONAL}{contact.id}.vcf"
+    lines = get(auth, url).content.decode().split("\r\n")
+    body = "\r\n".join(line for line in lines if not line.startswith("X-LS-"))
+    body = body.replace("\r\nFN:Library\r\n", "\r\nFN:Books\r\n")
+    assert put(auth, url, body).status_code == 204
+
+    contact.refresh_from_db()
+    assert contact.full_name == "Books"
+    assert contact.company == "City"
+    assert contact.department == "Culture"
+
+
+def test_a_new_org_name_without_the_parent_lines_keeps_the_parent(auth, user):
+    contact = _org_with_parent(user)
+    url = f"{PERSONAL}{contact.id}.vcf"
+    lines = get(auth, url).content.decode().split("\r\n")
+    body = "\r\n".join(line for line in lines if not line.startswith("X-LS-"))
+    body = body.replace("FN:Library", "FN:Books").replace("ORG:Library", "ORG:Books")
+    assert put(auth, url, body).status_code == 204
+
+    contact.refresh_from_db()
+    assert contact.full_name == "Books"
+    assert contact.company == "City"
+    assert contact.department == "Culture"
+
+
 def test_web_photo_is_served_inline(auth, user):
     contact = factories.ContactFactory(
         owner=user, photo="data:image/jpeg;base64,/9j/4AAQ"

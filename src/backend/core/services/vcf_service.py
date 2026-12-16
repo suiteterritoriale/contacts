@@ -38,15 +38,17 @@ import binascii
 import io
 import logging
 import re
+from typing import Any
 
 from django.core.exceptions import ValidationError
 
 import vobject
-from vobject.base import VObjectError
+from vobject.base import ContentLine, VObjectError
 
 from core.models import (
     FORM_OF_ADDRESS_ALIASES,
     NAME_PARTS,
+    Contact,
     ContactKind,
     compose_name,
 )
@@ -292,7 +294,7 @@ def _decode_n(value):
     }
 
 
-def _decode(name, line, name_first=False):  # pylint: disable=too-many-return-statements
+def _decode(name: str, line: ContentLine, name_first: bool = False) -> Any:  # pylint: disable=too-many-return-statements
     """The column value(s) one modeled line stands for.
 
     With *name_first*, ORG starts with the name of the contact.
@@ -317,7 +319,7 @@ def _decode(name, line, name_first=False):  # pylint: disable=too-many-return-st
     return {"type": _type_param(line, _DEFAULT_TYPE[name]), "value": text}
 
 
-def _decode_org(value, name_first):
+def _decode_org(value: str, name_first: bool) -> dict[str, str]:
     """The columns of an ORG value.
 
     Without *name_first*, the first unit is the company, and the units
@@ -653,7 +655,7 @@ def _read_kind(name, line, stated):
     return False
 
 
-def _read_org(line, fields, full_name):
+def _read_org(line: ContentLine, fields: dict[str, Any], full_name: str) -> str:
     """Fill company and department from an ORG line. Return the name it gives.
 
     The ORG of an organization starts with its name when the first unit
@@ -670,37 +672,44 @@ def _read_org(line, fields, full_name):
     return value.get("full_name", "")
 
 
-def _read_parent_lines(lines, fields):
+def _read_parent_lines(lines: dict[str, ContentLine], fields: dict[str, Any]) -> None:
     """Fill company and department from the parent lines of an organization.
 
-    The parent lines replace the company and the department that ORG
-    gives, and a missing line clears its column. A card without a parent
-    line keeps what ORG gives, but has no key for an empty column. Then a
-    CardDAV update keeps the parent when a client drops the lines that it
-    does not know. The lines of a person do not fill a column. They are
-    kept as they are.
+    Each parent line replaces the column that ORG gives. An empty line
+    clears its column. Without the line, the column keeps what ORG gives.
+    The lines of a person do not fill a column. They are kept as they are.
     """
     if fields["kind"] != ContactKind.ORG:
         for name, line in lines.items():
             fields["vcard_extra"].setdefault(name, []).append(_raw(line))
         return
     for name, column in PARENT_LINES.items():
-        line = lines.get(name)
-        if line:
+        if line := lines.get(name):
             fields[column] = _unescape(line.value).strip()
-        elif lines:
-            fields[column] = ""
-        elif not fields[column]:
-            del fields[column]
+
+
+def org_units(data: bytes | str) -> dict[str, list[str]]:
+    """The units of the ORG and parent lines of the one card in *data*.
+
+    The keys are the property names that the card holds. Only the first
+    line of each property counts.
+    """
+    units: dict[str, list[str]] = {}
+    for _component, lines in _read_components(data):
+        for line in lines:
+            name = line.name.upper()
+            if (name == "ORG" or name in PARENT_LINES) and name not in units:
+                units[name] = [
+                    _unescape(part).strip() for part in _split(line.value, ";")
+                ]
+    return units
 
 
 def _parse_card(lines):
     """Convert the content lines of one VCARD into contact fields and label names.
 
     ``label_names`` holds the CATEGORIES values. A card without a
-    CATEGORIES property has no ``label_names`` key. An organization card
-    can have no ``company`` or ``department`` key (see
-    ``_read_parent_lines``).
+    CATEGORIES property has no ``label_names`` key.
     """
     fields = {
         "full_name": "",
@@ -856,7 +865,7 @@ def serialize_contact(contact):
     return f"BEGIN:VCARD\r\n{body}END:VCARD\r\n"
 
 
-def _written_names(contact):
+def _written_names(contact: Contact) -> set[str]:
     """The names of the stored lines that the columns of *contact* replace."""
     merged = contact.merged_value
     # An owned row's CATEGORIES are its labels.
@@ -869,7 +878,7 @@ def _written_names(contact):
     return names
 
 
-def _org_item(contact):
+def _org_item(contact: Contact) -> dict[str, str] | None:
     """The ORG columns of *contact*, or None for no ORG line.
 
     The ORG of an organization holds its name only, and its parent goes
@@ -888,7 +897,7 @@ def _org_item(contact):
     return item if any(item.values()) else None
 
 
-def _parent_lines(contact):
+def _parent_lines(contact: Contact) -> list[str]:
     """The parent lines of an organization."""
     merged = contact.merged_value
     if merged("kind") != ContactKind.ORG:

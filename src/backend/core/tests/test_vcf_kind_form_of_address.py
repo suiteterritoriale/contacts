@@ -177,7 +177,7 @@ def test_the_units_after_the_name_of_an_org_are_its_department():
         _card("KIND:org", "ORG:Brigny;Direction culture;Médiathèque")
     )
     assert card["full_name"] == "Brigny"
-    assert "company" not in card
+    assert card["company"] == ""
     assert card["department"] == "Direction culture, Médiathèque"
 
 
@@ -188,7 +188,7 @@ def test_an_org_card_without_fn_takes_its_name_from_org():
     )
     (card,), _errors = parse_vcf(vcard)
     assert card["full_name"] == "Médiathèque de Brigny"
-    assert "company" not in card
+    assert card["company"] == ""
     assert card["department"] == "Mairie de Brigny"
 
 
@@ -202,11 +202,18 @@ def test_an_org_card_whose_org_does_not_start_with_fn_reads_org_as_parent():
     assert card["department"] == "Direction culture, Médiathèque"
 
 
-def test_the_parent_lines_replace_the_units_of_org():
+def test_each_parent_line_replaces_its_column_alone():
     (card,), _errors = parse_vcf(
         _card("KIND:org", "ORG:Brigny;Culture", "X-LS-PARENT-ORG:Mairie\\, Brigny")
     )
     assert card["company"] == "Mairie, Brigny"
+    assert card["department"] == "Culture"
+
+
+def test_an_empty_parent_line_clears_its_column():
+    (card,), _errors = parse_vcf(
+        _card("KIND:org", "ORG:Brigny;Culture", "X-LS-PARENT-DEPARTMENT:")
+    )
     assert card["department"] == ""
 
 

@@ -43,6 +43,7 @@ from core.services.vcf_service import (
 from carddav import groups, storage
 from carddav.auth import AuthError, ForbiddenError, authenticate, check_scope
 from carddav.models import CardName
+from carddav.parents import keep_parent
 from carddav.query import UnsupportedFilterError, compile_filter
 from carddav.throttling import (
     CardDAVAuthFailureThrottle,
@@ -742,7 +743,7 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
             return parsed
         is_group, fields = parsed
         has_categories = not is_group and "label_names" in fields
-        card = self._write(request, name, existing, is_group, fields)
+        card = self._write(request, name, existing, is_group, fields, body)
         if isinstance(card, HttpResponse):
             return card
         if has_categories:
@@ -757,15 +758,14 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
             response["ETag"] = storage.etag_for(card)
         return response
 
-    def _write(self, request, name, existing, is_group, fields):  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    def _write(self, request, name, existing, is_group, fields, body):  # noqa: PLR0913  # pylint: disable=too-many-arguments,too-many-positional-arguments
         """Create or update the card; the card, or the response refusing it."""
-        if is_group:
-            create, update = self._create_group, self._update_group
-        else:
-            create, update = self._create, self._update
         if existing is None:
+            create = self._create_group if is_group else self._create
             return create(request, name, fields)
-        return update(request, existing, fields)
+        if is_group:
+            return self._update_group(request, existing, fields)
+        return self._update(request, existing, fields, body)
 
     def _parse_body(self, body, existing):
         """``(is_group, fields)`` of a PUT body, or the response refusing it."""
@@ -830,7 +830,7 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
         groups.claim_pending_members(self.user, contact)
         return contact
 
-    def _update(self, request, existing, fields):
+    def _update(self, request, existing, fields, body):
         """Apply only what the client changed against the card it was served.
 
         Comparing with the parsed rendering of the row, not with the row,
@@ -838,9 +838,9 @@ class CardDAVView(View):  # pylint: disable=too-many-public-methods
         fields the client did not touch, and leaves columns vCard does not
         carry alone.
         """
-        _is_group, served = parse_one_card(
-            storage.render_card(self.user, storage.PERSONAL, existing)
-        )
+        served_card = storage.render_card(self.user, storage.PERSONAL, existing)
+        _is_group, served = parse_one_card(served_card)
+        keep_parent(fields, body, served, served_card)
         # A card without CATEGORIES has no label_names.
         served.setdefault("label_names", [])
         if self._sends_categories():
