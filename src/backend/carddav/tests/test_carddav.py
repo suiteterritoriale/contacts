@@ -1318,7 +1318,7 @@ KIND_LINES = ("KIND", "X-ABSHOWAS")
             ("Library", "City", ""),
         ),
         ((LS,), [("FN:Library", "FN:Books")], ("Books", "City", "Culture")),
-        ((LS,), [("ORG:Library", "ORG:Books")], ("Books", "City", "Culture")),
+        ((LS,), [("ORG:Library", "ORG:Books")], ("Library", "City", "Culture")),
         (
             (LS,),
             [("FN:Library", "FN:Books"), ("ORG:Library", "ORG:Books")],
@@ -1359,7 +1359,7 @@ KIND_LINES = ("KIND", "X-ABSHOWAS")
         "new-parent-org",
         "empty-parent-department",
         "rename-in-fn",
-        "rename-in-org",
+        "org-only-change",
         "rename-in-fn-and-org",
         "rename-in-fn-and-org-differently",
         "trailing-empty-unit",
@@ -1381,6 +1381,29 @@ def test_a_device_edit_of_an_organization(auth, user, drop, replace, expected):
     assert (contact.full_name, contact.company, contact.department) == expected
 
 
+@pytest.mark.parametrize(
+    "replace",
+    [
+        [("FN:Library", "FN:Books")],
+        [("ORG:Library", "ORG:Books")],
+        [("FN:Library", "FN:Books"), ("ORG:Library", "ORG:Shelves")],
+    ],
+    ids=["fn", "org", "fn-and-org"],
+)
+def test_a_repeated_put_of_an_organization_gives_the_same_name(auth, user, replace):
+    contact = _org_with_parent(user)
+    url = f"{PERSONAL}{contact.id}.vcf"
+    body = get(auth, url).content.decode()
+    for old, new in replace:
+        body = body.replace(f"\r\n{old}\r\n", f"\r\n{new}\r\n")
+    names = []
+    for _ in range(3):
+        assert put(auth, url, body).status_code == 204
+        contact.refresh_from_db()
+        names.append(contact.full_name)
+    assert len(set(names)) == 1
+
+
 def test_a_parent_line_gives_a_parent_to_an_organization_without_one(auth, user):
     contact = factories.ContactFactory(owner=user, kind="org", full_name="Library")
     url = f"{PERSONAL}{contact.id}.vcf"
@@ -1397,14 +1420,15 @@ def test_a_parent_line_gives_a_parent_to_an_organization_without_one(auth, user)
         ("org", [("KIND:org", "KIND:individual")], ("individual", "City", "Culture")),
         ("individual", [("KIND:individual", "KIND:org")], ("org", "City", "Culture")),
         ("individual", [("KIND:individual", "KIND:location")], ("", "City", "Culture")),
+        ("org", [("KIND:org", "KIND:location")], ("", "City", "Culture")),
     ],
-    ids=["org-to-individual", "individual-to-org", "unknown-kind"],
+    ids=["org-to-individual", "individual-to-org", "unknown-kind", "org-to-unknown"],
 )
 def test_a_kind_line_changes_the_kind(auth, user, kind, replace, expected):
-    """A kind line that we do not model clears the kind, and stays as sent."""
+    """KIND wins over X-ABShowAs. A KIND that we do not model clears the kind."""
     contact = _org_with_parent(user, kind=kind)
     url = f"{PERSONAL}{contact.id}.vcf"
-    assert _edit(auth, url, ("X-ABSHOWAS", "X-LS-"), replace).status_code == 204
+    assert _edit(auth, url, ("X-LS-",), replace).status_code == 204
 
     contact.refresh_from_db()
     assert (contact.kind, contact.company, contact.department) == expected

@@ -9,9 +9,9 @@ clients drop the lines that they do not know:
   changes the parent, because its meaning depends on FN. This is also
   true when the PUT turns the organization into a person: the served
   ORG held its name, not its parent.
-- ORG is the name that Apple Contacts shows. Thus a new first ORG
-  component renames the organization, unless FN changes too. Then FN
-  wins.
+- FN gives the name. When the card has no FN, the first ORG component
+  gives it. The name thus depends only on the card, and a repeated PUT
+  gives the same result.
 - A card without a kind line keeps the stored kind.
 """
 
@@ -35,16 +35,5 @@ def read_update(fields: dict[str, Any], org: OrgLines, served: dict[str, Any]) -
         fields[column] = org.parents.get(column, served[column])
         fields["vcard_extra"].pop(name, None)
     if fields["kind"] == ContactKind.ORG:
-        fields["full_name"] = _name(org, served["full_name"])
-
-
-def _name(org: OrgLines, served_name: str) -> str:
-    """The name of an organization after an update.
-
-    The served FN and the first served ORG component are both this name.
-    """
-    if org.fn and org.fn != served_name:
-        return org.fn
-    if org.org and org.org[0] and org.org[0] != served_name:
-        return org.org[0]
-    return served_name
+        first = org.org[0] if org.org else ""
+        fields["full_name"] = org.fn or first or served["full_name"]

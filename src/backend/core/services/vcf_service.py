@@ -694,18 +694,19 @@ def _read_kind(name, line, stated):
     """Read a KIND or X-ABShowAs line with a value we model.
 
     Return False for another line, or for a value we do not model: the
-    line is then kept as it is. Only the first supported value of each
-    property counts. KIND and X-ADDRESSBOOKSERVER-KIND are the same
-    property. Their value wins over X-ABShowAs.
+    line is then kept as it is. Only the first line of each property
+    counts. KIND and X-ADDRESSBOOKSERVER-KIND are the same property. Their
+    value wins over X-ABShowAs, also a value that we do not model: it then
+    gives no kind.
     """
     if name in _KIND_NAMES:
         name = "KIND"
     if name not in ("KIND", "X-ABSHOWAS") or name in stated:
         return False
     value = _unescape(line.value).strip().lower()
-    if name == "KIND" and value in _KINDS:
-        stated[name] = value
-        return True
+    if name == "KIND":
+        stated[name] = value if value in _KINDS else ""
+        return bool(stated[name])
     if name == "X-ABSHOWAS" and value == "company":
         stated[name] = ContactKind.ORG.value
         return True
@@ -824,8 +825,7 @@ def _parse_card(lines: list[ContentLine]) -> tuple[dict[str, Any], OrgLines]:
             extra.setdefault(name, []).append(_raw(line))
 
     org = OrgLines(
-        kind=stated.get("KIND")
-        or stated.get("X-ABSHOWAS")
+        kind=stated.get("KIND", stated.get("X-ABSHOWAS"))
         or ("" if kind_line else None),
         fn=full_name,
         org=_org_components(org_line.value) if org_line else None,

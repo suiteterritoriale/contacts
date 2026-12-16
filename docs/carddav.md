@@ -264,9 +264,9 @@ separate lines hold its parent: `X-LS-PARENT-ORG` and
 
 A `PUT` over an organization changes the parent only through these lines.
 If a client drops a line, the value stays. An empty line clears the value.
-`ORG` does not change the parent. A new first `ORG` component renames the
-organization if `FN` does not change. A card without a kind line keeps the
-stored kind.
+`ORG` does not change the parent. `FN` gives the name. If the card has no
+`FN`, the first `ORG` component gives it. A card without a kind line keeps
+the stored kind.
 
 A `.vcf` import or a new card has no served card to compare with. When the
 first `ORG` component is the `FN`, or the card has no `FN`, this component
