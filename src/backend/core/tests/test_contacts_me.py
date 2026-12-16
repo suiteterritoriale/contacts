@@ -71,7 +71,7 @@ def test_an_overlay_stands_for_its_directory_row(client, user):
     user.refresh_from_db()
     assert user.me_card == directory
     assert client.get(f"{CONTACTS_URL}{overlay.id}/").json()["is_me"] is True
-    assert address_book.me(user) == overlay
+    assert address_book.me_card(user) == overlay
     assert client.get(CARD_URL).json()["id"] == str(overlay.id)
 
 
@@ -91,7 +91,7 @@ def test_the_own_card_in_the_trash_counts_as_none(user):
     card.deleted_at = timezone.now()
     card.save()
 
-    assert address_book.me(user) is None
+    assert address_book.me_card(user) is None
 
 
 def test_deleting_the_own_card_unsets_it(user):
@@ -111,7 +111,7 @@ def test_the_card_of_another_user_is_not_the_own_card(user):
     user.me_card = card
     user.save()
 
-    assert address_book.me(user) is None
+    assert address_book.me_card(user) is None
 
 
 @pytest.mark.parametrize("notes", ["", "private"])
@@ -181,7 +181,7 @@ def test_an_own_card_whose_parent_is_in_the_trash_counts_as_none(user):
     directory.deleted_at = timezone.now()
     directory.save()
 
-    assert address_book.me(user) is None
+    assert address_book.me_card(user) is None
 
 
 def test_an_overlay_whose_parent_is_in_the_trash_is_not_me(client, user):

@@ -223,7 +223,7 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
                     "Your account has no email address.",
                     code=AddMeErrorCode.MISSING_ACCOUNT_EMAIL,
                 )
-            canonical = address_book.resolve_or_create_own_card(
+            canonical = address_book.resolve_or_create_me_card(
                 user, directory_only=group.is_org_group
             )
             if canonical is None or (

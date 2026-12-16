@@ -65,7 +65,7 @@ def find(
     return None
 
 
-def me(user: models.User) -> models.Contact | None:
+def me_card(user: models.User) -> models.Contact | None:
     """The card that *user* set as their own card, as the user sees it, or None.
 
     The user sees their overlay of the card, if they have one. A card in
@@ -104,7 +104,7 @@ def add_me_candidate(
     *directory_only*, only a card of the organization directory fits. A
     card in the trash (see ``in_trash``) does not fit.
     """
-    card = me(user)
+    card = me_card(user)
     if card is not None and (
         not directory_only or in_directory(user, card.overlay_of or card)
     ):
@@ -114,7 +114,7 @@ def add_me_candidate(
     )
 
 
-def resolve_or_create_own_card(
+def resolve_or_create_me_card(
     user: models.User, *, directory_only: bool = False
 ) -> models.Contact | None:
     """The canonical row of the card that stands for *user*, or None.
@@ -145,7 +145,7 @@ def adopt_if_missing(user: models.User, card: models.Contact) -> None:
     A card in the trash counts as none. The change applies only if the
     stored card did not change since *user* was read.
     """
-    if me(user) is not None:
+    if me_card(user) is not None:
         return
     models.User.objects.filter(pk=user.pk, me_card_id=user.me_card_id).update(
         me_card=card

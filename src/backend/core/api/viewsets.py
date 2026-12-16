@@ -145,7 +145,7 @@ class UserViewSet(
         url_path="me/card",
         permission_classes=[permissions.IsEntitledToAccess],
     )
-    def card(self, request):
+    def me_card(self, request):
         """Show (GET), set (PUT) or clear (DELETE) the own card of the user.
 
         GET gives the card as the user sees it: their overlay of the card,
@@ -171,7 +171,7 @@ class UserViewSet(
                     "This contact is in the trash; restore it first."
                 )
             return response.Response(status=status.HTTP_204_NO_CONTENT)
-        card = address_book.me(user)
+        card = address_book.me_card(user)
         if card is None:
             raise drf_exceptions.NotFound("You have no own card.")
         card = visible_contacts(user).get(pk=card.pk)
@@ -599,7 +599,7 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
         """
         self._check_writable(instance)
         # Users before contacts: deleting the row changes its holders.
-        models.User.objects.lock_own_card_holders([instance.pk])
+        models.User.objects.lock_with_me_card([instance.pk])
         instance = self._lock(instance)
         if instance.overlay_of_id is not None:
             instance.delete()
