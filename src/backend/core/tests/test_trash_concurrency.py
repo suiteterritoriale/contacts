@@ -4,7 +4,9 @@
 
 import threading
 import time
+from datetime import timedelta
 
+from django.core.management import call_command
 from django.db import connection
 from django.utils import timezone
 
@@ -13,6 +15,7 @@ from rest_framework.test import APIClient
 
 from core import factories, models
 from core.api.viewsets import ContactViewSet
+from core.management.commands import purge_trashed_contacts
 
 CONTACTS_URL = "/api/v1.0/contacts/"
 
@@ -159,3 +162,56 @@ def test_restore_returns_the_contact_before_a_delete_can_remove_it(monkeypatch):
     assert results == {"trashed": 204, "deleted": 204}
 
     models.User.objects.all().delete()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_purge_keeps_a_contact_restored_after_the_read(monkeypatch, settings):
+    """A restore commits after the purge reads the batch, before the lock.
+
+    The purge must keep the restored contact.
+    """
+    settings.TRASHBIN_CUTOFF_DAYS = 30
+    user = factories.UserFactory()
+    contact = factories.ContactFactory(
+        owner=user, deleted_at=timezone.now() - timedelta(days=31)
+    )
+    original = models.UserManager.lock_with_me_card
+    results = {}
+
+    def restore_first(manager, contact_ids):
+        if "restored" not in results:
+            in_thread(
+                lambda: results.update(
+                    restored=client_for(user)
+                    .post(f"{CONTACTS_URL}{contact.id}/restore/")
+                    .status_code
+                )
+            ).join(10)
+        return original(manager, contact_ids)
+
+    monkeypatch.setattr(models.UserManager, "lock_with_me_card", restore_first)
+
+    call_command("purge_trashed_contacts")
+
+    assert results == {"restored": 200}
+    contact.refresh_from_db()
+    assert contact.deleted_at is None
+
+    models.Contact.objects.all().delete()
+    models.User.objects.all().delete()
+
+
+@pytest.mark.django_db
+def test_purge_deletes_in_batches(monkeypatch, settings):
+    """The purge goes on until no expired contact is left."""
+    settings.TRASHBIN_CUTOFF_DAYS = 30
+    monkeypatch.setattr(purge_trashed_contacts, "BATCH_SIZE", 2)
+    user = factories.UserFactory()
+    factories.ContactFactory.create_batch(
+        5, owner=user, deleted_at=timezone.now() - timedelta(days=31)
+    )
+    kept = factories.ContactFactory(owner=user, deleted_at=timezone.now())
+
+    call_command("purge_trashed_contacts")
+
+    assert list(models.Contact.objects.values_list("pk", flat=True)) == [kept.pk]
