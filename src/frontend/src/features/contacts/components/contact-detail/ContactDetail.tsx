@@ -373,7 +373,6 @@ const ContactCard = ({ contact }: { contact: Contact }) => {
           familyName={contact.family_name}
           photo={contact.photo}
           size="lg"
-          brand
           organization={isOrganization(contact)}
         />
         <h2 id="contact-card-name" className="contact-card__name">
