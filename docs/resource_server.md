@@ -204,8 +204,7 @@ characters. Addresses are also split into words, so "dubois" finds
 Contacts without an email are left out (apps invite by email), and so is
 the user's own card. The **collected addresses** of the user (see
 [`POST /interactions/`](#post-interactions)) come with the contacts, with
-`numerique.gouv.fr:isCollected`. The `kind` filter applies to the kind
-that the user sees: a user can change the kind of a synced contact. Order:
+`numerique.gouv.fr:isCollected`. Order:
 
 1. what the user picked, by decayed rank (see [Ranking](#ranking));
 2. the user's favorites;
@@ -446,12 +445,9 @@ How the search holds it:
   order above lets the search run as a few queries, each limited to the rows
   still missing, and stop as soon as the response is full. Personal and
   organization books are queried apart, so each walks the
-  `(organization, owner, sort_key)` index in order. Structures are rare. A
-  partial copy of this index holds only them, so PostgreSQL can read the
-  structures in order without a scan of all the contacts. A second partial
-  index holds the trigrams of the structures, by organization (it needs the
-  `btree_gin` extension). With it, a text search with `kind=org` does not
-  read the trigrams of all the contacts.
+  `(organization, owner, sort_key)` index in order. Structures are rare, so
+  they have their own partial indexes for `kind=org` (they need the
+  `btree_gin` extension).
 - **Rank computed in SQL**, only for the user's 1000 most recent picks of
   each kind (contacts, groups), and only the rows the response needs are
   loaded, with only the columns it shows.
@@ -475,10 +471,8 @@ the search function directly (no HTTP, no auth) for common and rare queries
 and reports p50 / p95 per query. It exits with an error when the overall
 p95 reaches `--target-ms` (50 by default).
 
-About 0.5% of the seeded contacts are structures (kind `org`); set the share
-with `--org-share`. The `org:` and `individual:` queries search one card
-kind. `org: no structure` finds many persons but no structure: it is the
-worst case of the `kind` filter.
+About 0.5% of the seeded contacts are structures (`--org-share`). The
+`org:` and `individual:` queries search one card kind.
 
 The `Search benchmark` workflow (`.github/workflows/benchmark.yml`) does the
 same at full size every Monday on `main`, about 30 minutes, mostly seeding.
