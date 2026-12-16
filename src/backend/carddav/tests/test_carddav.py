@@ -1417,23 +1417,33 @@ def test_a_parent_line_gives_a_parent_to_an_organization_without_one(auth, user)
 @pytest.mark.parametrize(
     ("kind", "replace", "expected"),
     [
-        ("org", [("KIND:org", "KIND:individual")], ("individual", "City", "Culture")),
+        ("org", [("KIND:org", "KIND:individual")], ("individual", "Library", "")),
         ("individual", [("KIND:individual", "KIND:org")], ("org", "City", "Culture")),
         ("individual", [("KIND:individual", "KIND:location")], ("", "City", "Culture")),
-        ("org", [("KIND:org", "KIND:location")], ("", "City", "Culture")),
+        ("org", [("KIND:org", "KIND:location")], ("", "Library", "")),
     ],
     ids=["org-to-individual", "individual-to-org", "unknown-kind", "org-to-unknown"],
 )
 def test_a_kind_line_changes_the_kind(auth, user, kind, replace, expected):
-    """KIND wins over X-ABShowAs. A KIND that we do not model clears the kind."""
+    """A kind change reads the card as an import, thus a repeated PUT is stable.
+
+    KIND wins over X-ABShowAs. A KIND that we do not model clears the kind.
+    """
     contact = _org_with_parent(user, kind=kind)
     url = f"{PERSONAL}{contact.id}.vcf"
-    assert _edit(auth, url, ("X-LS-",), replace).status_code == 204
+    body = get(auth, url).content.decode()
+    for old, new in replace:
+        body = body.replace(f"\r\n{old}\r\n", f"\r\n{new}\r\n")
+    for _ in range(2):
+        assert put(auth, url, body).status_code == 204
+        contact.refresh_from_db()
+        assert (contact.kind, contact.company, contact.department) == expected
 
-    contact.refresh_from_db()
-    assert (contact.kind, contact.company, contact.department) == expected
+    served = get(auth, url).content.decode()
     if expected[0] == "":
-        assert "\r\nKIND:location\r\n" in get(auth, url).content.decode()
+        assert "\r\nKIND:location\r\n" in served
+    if kind == "org":
+        assert "\r\nX-LS-PARENT-ORG:City\r\n" in served
 
 
 def test_an_unchanged_organization_put_is_a_no_op(auth, user):

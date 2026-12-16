@@ -266,11 +266,12 @@ A `PUT` over an organization changes the parent only through these lines.
 If a client drops a line, the value stays. An empty line clears the value.
 `ORG` does not change the parent. `FN` gives the name. If the card has no
 `FN`, the first `ORG` component gives it. A card without a kind line keeps
-the stored kind.
+the stored kind. These rules apply only when the card stays an
+organization.
 
-A `.vcf` import or a new card has no served card to compare with. When the
-first `ORG` component is the `FN`, or the card has no `FN`, this component
-is the name of the organization. The next components become its
+A `.vcf` import, a new card or a change of kind uses the import rules.
+When the first `ORG` component is the `FN`, or the card has no `FN`, this
+component is the name of the organization. The next components become its
 department. Else `ORG` gives the company and the department, as for a
 person.
 
