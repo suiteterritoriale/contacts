@@ -33,6 +33,10 @@ logger = logging.getLogger(__name__)
 # the same Redis.
 LOCK_NAME = "contacts:dramatiq-scheduler"
 
+# How late in seconds a job can start. APScheduler skips a run that is later
+# than this, and the next run of a daily job is one day later.
+MISFIRE_GRACE_TIME = 5 * 60
+
 # Maximum time in seconds of one Redis call. A renewal starts at most
 # LOCK_REFRESH_INTERVAL + REDIS_TIMEOUT seconds after the previous one, which
 # must stay below LOCK_TIMEOUT.
@@ -97,6 +101,7 @@ def _build_scheduler(lease: Lease | None = None) -> BackgroundScheduler:
             kwargs=job.kwargs,
             id=job.id,
             name=job.name,
+            misfire_grace_time=MISFIRE_GRACE_TIME,
             replace_existing=True,
         )
     sched.start(paused=True)

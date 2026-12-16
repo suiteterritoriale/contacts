@@ -68,6 +68,17 @@ def test_purge_task_runs_its_command(task: Any, command: str) -> None:
     call_command.assert_called_once_with(command)
 
 
+def test_a_late_run_still_starts() -> None:
+    """A job that starts some minutes late still runs."""
+    sched = scheduler._build_scheduler()
+    try:
+        assert sched.get_jobs()
+        for job in sched.get_jobs():
+            assert job.misfire_grace_time == scheduler.MISFIRE_GRACE_TIME
+    finally:
+        sched.shutdown(wait=False)
+
+
 def test_resume_skips_a_run_of_the_past() -> None:
     """A new holder of the lock does not send a run that is already late."""
     sched = scheduler._build_scheduler()
