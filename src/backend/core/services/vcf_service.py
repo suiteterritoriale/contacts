@@ -320,7 +320,7 @@ def _decode(name: str, line: ContentLine, name_first: bool = False) -> Any:  # p
 
 
 def _org_components(value: str) -> list[str]:
-    """The decoded components of an ORG value. There is always one or more."""
+    """Decode an ORG value into one or more components."""
     return [_unescape(part).strip() for part in _split(value, ";")]
 
 
@@ -887,8 +887,8 @@ def _org_item(contact: Contact) -> dict[str, str] | None:
     """The ORG columns of *contact*, or None for no ORG line.
 
     The ORG of an organization holds only its name. Apple Contacts shows
-    this name as the title of the card. DAVx5 can make the FN again from
-    the ORG. The parent columns go on separate lines.
+    this name as the title of the card. DAVx5 can make a new FN from the
+    ORG. The parent columns go on separate lines.
     """
     merged = contact.merged_value
     if merged("kind") == ContactKind.ORG:

@@ -259,8 +259,8 @@ for the mapping.
 
 The `ORG` of an organization holds only its name. Two separate lines hold
 its parent: `X-LS-PARENT-ORG` and `X-LS-PARENT-DEPARTMENT`. If a client
-drops one of these lines, the server keeps its value. An empty line
-clears it.
+drops one of these lines, the server keeps its value, unless a changed
+`ORG` gives a new value. An empty line clears the value.
 
 A card is served without the characters that XML 1.0 does not allow, such
 as a vertical tab. The stored data keeps these characters.
