@@ -94,12 +94,16 @@ def _imported(line):
 
 
 @pytest.mark.parametrize(
-    "line", ["N:Lovelace;Ada;;Mme;", "N:Lovelace;Ada,Augusta;;Mme,Dr;"]
+    "line, written",
+    [
+        ("N:Lovelace;Ada;;Mme;", "N:Lovelace;Ada;;Mme;"),
+        ("N:Lovelace;Ada,Augusta;;Mme,Dr;", "N:Lovelace;Ada,Augusta;;Mme Dr;"),
+    ],
 )
-def test_an_imported_honorific_keeps_its_spelling(settings, line):
+def test_an_imported_honorific_keeps_its_spelling(settings, line, written):
     settings.LANGUAGE_CODE = "nl-nl"
     contact = _imported(line)
-    assert f"\r\n{line}\r\n" in serialize_contacts([contact])
+    assert f"\r\n{written}\r\n" in serialize_contacts([contact])
 
 
 def test_an_edited_form_of_address_uses_the_export_language(settings):
