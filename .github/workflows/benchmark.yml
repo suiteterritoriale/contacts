@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       target_ms:
-        description: "Fail when the overall p95 reaches this (ms)"
+        description: "Fail when the p95 of the counted queries reaches this (ms)"
         default: "50"
 
 permissions:

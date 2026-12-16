@@ -59,6 +59,14 @@ $radius: 4px;
     font-size: var(--c--globals--font--sizes--xs);
     color: $text-subtle;
   }
+
+  &__subheading {
+    margin: 0;
+    padding: var(--c--globals--spacings--xs) 0 var(--c--globals--spacings--4xs) 50px;
+    font-size: var(--c--globals--font--sizes--xs);
+    font-weight: 600;
+    color: $text-muted;
+  }
 }
 
 .sidebar-item {
@@ -417,6 +425,14 @@ $radius: 4px;
     font-size: var(--c--globals--font--sizes--sm);
   }
 
+  &__directory {
+    flex-shrink: 0;
+    margin-left: auto;
+    color: $text-subtle;
+    display: flex;
+    opacity: 0.5;
+  }
+
   &__actions {
     display: flex;
     flex-shrink: 0;
@@ -551,6 +567,14 @@ $radius: 4px;
 
 .group-list__rows {
   padding: 0 var(--c--globals--spacings--xs) var(--c--globals--spacings--base);
+}
+
+.group-list__heading {
+  padding: var(--c--globals--spacings--sm) var(--c--globals--spacings--xs)
+    var(--c--globals--spacings--3xs);
+  font-size: var(--c--globals--font--sizes--sm);
+  font-weight: 600;
+  color: $text-muted;
 }
 
 .group-row {
@@ -909,11 +933,24 @@ $radius: 4px;
   }
 }
 
+// Marks the user's own card next to its name.
+.me-mark {
+  margin-left: var(--c--globals--spacings--3xs);
+  color: $text-muted;
+  font-weight: normal;
+}
+
+// The suggestions hang from the search field, as one dropdown.
+.member-search:has(+ .member-candidates) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
 .member-candidates {
-  margin-top: var(--c--globals--spacings--xs);
   padding: var(--c--globals--spacings--3xs);
   border: 1px solid $border;
-  border-radius: $radius;
+  border-top: none;
+  border-radius: 0 0 $radius $radius;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 
   &__title {

@@ -101,6 +101,11 @@
           "is": "Favorite",
           "empty": "No favorites yet"
         },
+        "me": {
+          "set": "This is me",
+          "unset": "This is not me",
+          "mark": "(you)"
+        },
         "types": {
           "work": "Work",
           "home": "Personal",
@@ -121,7 +126,10 @@
           "filterAll": "All contacts",
           "sortAsc": "Sort A to Z",
           "sortDesc": "Sort Z to A",
-          "more": "More actions"
+          "more": "More actions",
+          "fromDirectory": "From the organization directory",
+          "bookPersonal": "My address book",
+          "bookOrganization": "Organization directory"
         },
         "export": {
           "vcf": "Export as vCard (.vcf)",
@@ -260,6 +268,12 @@
           "descriptionLabel": "Description",
           "createConfirm": "Create",
           "addMember": "Add a member",
+          "me": "{{name}} (you)",
+          "addMeFailed": "You could not be added to the group.",
+          "addMeErrors": {
+            "missing_account_email": "Your account has no email address, so you could not be added to the group.",
+            "missing_directory_card": "A shared group takes only a card of the organization directory, and you have none."
+          },
           "searchMember": "Search a member",
           "searchOrAddMember": "Search a member or a contact to add",
           "addCandidates": "Add to the group",
@@ -280,7 +294,9 @@
             "title": "Delete this group?",
             "confirm": "Delete",
             "message": "“{{name}}” will be deleted. Its contacts are kept."
-          }
+          },
+          "personal": "My groups",
+          "organization": "Organization groups"
         },
         "labels": {
           "title": "Labels",
@@ -591,6 +607,11 @@
           "is": "Favori",
           "empty": "Aucun favori pour l'instant"
         },
+        "me": {
+          "set": "C'est moi",
+          "unset": "Ce n'est pas moi",
+          "mark": "(vous)"
+        },
         "types": {
           "work": "Travail",
           "home": "Perso",
@@ -611,7 +632,10 @@
           "filterAll": "Tous les contacts",
           "sortAsc": "Trier de A à Z",
           "sortDesc": "Trier de Z à A",
-          "more": "Plus d'actions"
+          "more": "Plus d'actions",
+          "fromDirectory": "Issu de l'annuaire de l'organisation",
+          "bookPersonal": "Mon carnet",
+          "bookOrganization": "Annuaire de l'organisation"
         },
         "export": {
           "vcf": "Exporter en vCard (.vcf)",
@@ -750,6 +774,12 @@
           "descriptionLabel": "Description",
           "createConfirm": "Créer",
           "addMember": "Ajouter un membre",
+          "me": "{{name}} (vous)",
+          "addMeFailed": "Impossible de vous ajouter au groupe.",
+          "addMeErrors": {
+            "missing_account_email": "Votre compte n'a pas d'adresse e-mail : impossible de vous ajouter au groupe.",
+            "missing_directory_card": "Un groupe partagé n'accepte que les fiches de l'annuaire de l'organisation, et vous n'en avez pas."
+          },
           "searchMember": "Rechercher un membre",
           "searchOrAddMember": "Rechercher un membre ou un contact à ajouter",
           "addCandidates": "Ajouter au groupe",
@@ -770,7 +800,9 @@
             "title": "Supprimer ce groupe ?",
             "confirm": "Supprimer",
             "message": "« {{name}} » sera supprimé. Ses contacts sont conservés."
-          }
+          },
+          "personal": "Mes groupes",
+          "organization": "Groupes de l'organisation"
         },
         "labels": {
           "title": "Libellés",
@@ -1081,6 +1113,11 @@
           "is": "Favoriet",
           "empty": "Nog geen favorieten"
         },
+        "me": {
+          "set": "Dit ben ik",
+          "unset": "Dit ben ik niet",
+          "mark": "(u)"
+        },
         "types": {
           "work": "Werk",
           "home": "Privé",
@@ -1101,7 +1138,10 @@
           "filterAll": "Alle contacten",
           "sortAsc": "Sorteren van A tot Z",
           "sortDesc": "Sorteren van Z tot A",
-          "more": "Meer acties"
+          "more": "Meer acties",
+          "fromDirectory": "Uit het adresboek van de organisatie",
+          "bookPersonal": "Mijn adresboek",
+          "bookOrganization": "Adresboek van de organisatie"
         },
         "export": {
           "vcf": "Exporteren als vCard (.vcf)",
@@ -1240,6 +1280,12 @@
           "descriptionLabel": "Beschrijving",
           "createConfirm": "Aanmaken",
           "addMember": "Lid toevoegen",
+          "me": "{{name}} (u)",
+          "addMeFailed": "U kon niet aan de groep worden toegevoegd.",
+          "addMeErrors": {
+            "missing_account_email": "Uw account heeft geen e-mailadres, dus u kon niet aan de groep worden toegevoegd.",
+            "missing_directory_card": "Een gedeelde groep neemt alleen kaarten uit het adresboek van de organisatie, en u hebt er geen."
+          },
           "searchMember": "Een lid zoeken",
           "searchOrAddMember": "Een lid of een toe te voegen contact zoeken",
           "addCandidates": "Aan de groep toevoegen",
@@ -1260,7 +1306,9 @@
             "title": "Deze groep verwijderen?",
             "confirm": "Verwijderen",
             "message": "“{{name}}” wordt verwijderd. De contacten blijven behouden."
-          }
+          },
+          "personal": "Mijn groepen",
+          "organization": "Groepen van de organisatie"
         },
         "labels": {
           "title": "Labels",

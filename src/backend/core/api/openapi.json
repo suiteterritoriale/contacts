@@ -281,6 +281,18 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "book",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "organization",
+                                "personal"
+                            ]
+                        },
+                        "description": "Filter by address book. An overlay goes with the address book of the contact it overlays. The trash ignores this filter."
+                    },
+                    {
+                        "in": "query",
                         "name": "favorites",
                         "schema": {
                             "type": "boolean"
@@ -1373,6 +1385,81 @@
                 }
             }
         },
+        "/api/v1.0/groups/{id}/add-me/": {
+            "get": {
+                "operationId": "groups_add_me_retrieve",
+                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nGET only shows the card, or null. It changes nothing. POST adds the\ncard, and can create it. The card is the one the user set as their\nown card. Without one, it is the card the user sees under their own\nemail address, and it becomes their own card. Without such a card,\nPOST creates a personal card from the account. A shared group takes\nonly a card of the organization directory. When the own card is a\npersonal card, a shared group takes the directory card, and the own\ncard does not change.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AddMe"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "groups_add_me_create",
+                "description": "Show (GET) or add (POST) the card of the acting user in the group.\n\nGET only shows the card, or null. It changes nothing. POST adds the\ncard, and can create it. The card is the one the user set as their\nown card. Without one, it is the card the user sees under their own\nemail address, and it becomes their own card. Without such a card,\nPOST creates a personal card from the account. A shared group takes\nonly a card of the organization directory. When the own card is a\npersonal card, a shared group takes the directory card, and the own\ncard does not change.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/v1.0/groups/{id}/contacts/": {
             "get": {
                 "operationId": "groups_contacts_list",
@@ -1965,10 +2052,118 @@
                     }
                 }
             }
+        },
+        "/api/v1.0/users/me/card/": {
+            "get": {
+                "operationId": "users_me_card_retrieve",
+                "description": "Show (GET), set (PUT) or clear (DELETE) the own card of the user.\n\nGET gives the card as the user sees it: their overlay of the card,\nif they have one. Without an own card, GET gives 404. PUT takes the\nid of a contact that the user sees. The server stores the row that\nthe contact overlays, if it is an overlay.",
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Contact"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "put": {
+                "operationId": "users_me_card_update",
+                "description": "Show (GET), set (PUT) or clear (DELETE) the own card of the user.\n\nGET gives the card as the user sees it: their overlay of the card,\nif they have one. Without an own card, GET gives 404. PUT takes the\nid of a contact that the user sees. The server stores the row that\nthe contact overlays, if it is an overlay.",
+                "tags": [
+                    "users"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MeCardRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "users_me_card_destroy",
+                "description": "Show (GET), set (PUT) or clear (DELETE) the own card of the user.\n\nGET gives the card as the user sees it: their overlay of the card,\nif they have one. Without an own card, GET gives 404. PUT takes the\nid of a contact that the user sees. The server stores the row that\nthe contact overlays, if it is an overlay.",
+                "tags": [
+                    "users"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
         }
     },
     "components": {
         "schemas": {
+            "AddMe": {
+                "type": "object",
+                "description": "The card that the user adds to a group when they add themselves.\n\nThe contact is null when the user has no such card yet.",
+                "properties": {
+                    "contact": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/ContactList"
+                            }
+                        ],
+                        "readOnly": true,
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "contact"
+                ]
+            },
+            "AddressBookEnum": {
+                "enum": [
+                    "personal",
+                    "organization"
+                ],
+                "type": "string",
+                "description": "* `personal` - personal\n* `organization` - organization"
+            },
             "Channel": {
                 "type": "object",
                 "description": "Read serializer for Channel model.",
@@ -2415,10 +2610,24 @@
                         "description": "Whether the acting user starred this contact or the row it overlays.",
                         "readOnly": true
                     },
+                    "is_me": {
+                        "type": "boolean",
+                        "description": "Whether this contact, or the row it overlays, is the user's own card.\n\nA card in the trash, or an overlay of a card in the trash, is not.",
+                        "readOnly": true
+                    },
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
-                        "description": "In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards."
+                        "description": "The row belongs to the organization. An overlay belongs to its owner. Set at creation, by an administrator only; fixed afterwards."
+                    },
+                    "address_book": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AddressBookEnum"
+                            }
+                        ],
+                        "readOnly": true,
+                        "description": "The address book the contact shows in, in lists and filters. An overlay shows in the address book of the contact it overlays.\n\n* `personal` - personal\n* `organization` - organization"
                     },
                     "is_writable": {
                         "type": "boolean",
@@ -2483,6 +2692,7 @@
                     }
                 },
                 "required": [
+                    "address_book",
                     "created_at",
                     "deleted_at",
                     "display_name",
@@ -2490,6 +2700,7 @@
                     "group_ids",
                     "id",
                     "is_favorite",
+                    "is_me",
                     "is_writable",
                     "overlay_of",
                     "overridden_fields",
@@ -2721,10 +2932,24 @@
                         "description": "Whether the acting user starred this contact or the row it overlays.",
                         "readOnly": true
                     },
+                    "is_me": {
+                        "type": "boolean",
+                        "description": "Whether this contact, or the row it overlays, is the user's own card.\n\nA card in the trash, or an overlay of a card in the trash, is not.",
+                        "readOnly": true
+                    },
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
-                        "description": "In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards."
+                        "description": "The row belongs to the organization. An overlay belongs to its owner. Set at creation, by an administrator only; fixed afterwards."
+                    },
+                    "address_book": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AddressBookEnum"
+                            }
+                        ],
+                        "readOnly": true,
+                        "description": "The address book the contact shows in, in lists and filters. An overlay shows in the address book of the contact it overlays.\n\n* `personal` - personal\n* `organization` - organization"
                     },
                     "is_writable": {
                         "type": "boolean",
@@ -2760,6 +2985,7 @@
                     }
                 },
                 "required": [
+                    "address_book",
                     "company",
                     "department",
                     "display_name",
@@ -2770,6 +2996,7 @@
                     "group_ids",
                     "id",
                     "is_favorite",
+                    "is_me",
                     "is_writable",
                     "job_title",
                     "kind",
@@ -2855,7 +3082,7 @@
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
-                        "description": "In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards."
+                        "description": "The row belongs to the organization. An overlay belongs to its owner. Set at creation, by an administrator only; fixed afterwards."
                     },
                     "label_ids": {
                         "type": "array",
@@ -3039,6 +3266,19 @@
                 ],
                 "type": "string",
                 "description": "* `en-us` - English\n* `fr-fr` - French\n* `nl-nl` - Dutch"
+            },
+            "MeCardRequest": {
+                "type": "object",
+                "description": "Payload that sets the own card of the user.",
+                "properties": {
+                    "contact_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "contact_id"
+                ]
             },
             "Organization": {
                 "type": "object",
@@ -3261,7 +3501,7 @@
                     "is_org_contact": {
                         "type": "boolean",
                         "default": false,
-                        "description": "In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards."
+                        "description": "The row belongs to the organization. An overlay belongs to its owner. Set at creation, by an administrator only; fixed afterwards."
                     },
                     "label_ids": {
                         "type": "array",

@@ -3,9 +3,14 @@
  * contacts API
  * OpenAPI spec version: 1.0.0 (v1.0)
  */
+import type { ContactsListBook } from "./contacts_list_book";
 import type { ContactsListSort } from "./contacts_list_sort";
 
 export type ContactsListParams = {
+  /**
+   * Filter by address book. An overlay goes with the address book of the contact it overlays. The trash ignores this filter.
+   */
+  book?: ContactsListBook;
   /**
    * Only favorites.
    */

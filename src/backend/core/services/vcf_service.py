@@ -15,7 +15,8 @@ property name, so parse -> serialize -> parse is stable:
   instead of rebuilding the line, as long as it still decodes to the
   column's current value; once the column is edited it is ignored. A line
   equal to the rebuilt line is not kept. Thus an N honorific in the export
-  language follows a later change of that language;
+  language follows a later change of that language. The prefix of an N
+  shadow is written as one value, as in a rebuilt line;
 - later instances of a single-column property (a second ORG, NOTE, ...)
   verbatim, written back after the modeled lines.
 
@@ -82,6 +83,12 @@ _PHOTO_MAGIC = (
 )
 
 _KINDS = frozenset(ContactKind.values) - {""}
+_ALIAS_PATTERN = "|".join(
+    re.escape(alias) for alias in sorted(FORM_OF_ADDRESS_ALIASES, key=len, reverse=True)
+)
+# A form of address alias at the start of an N prefix value, then the
+# separators after it.
+_FORM_OF_ADDRESS_RE = re.compile(rf"({_ALIAS_PATTERN})(?:[\s,]+|$)", re.IGNORECASE)
 
 FOLD_AT = 75  # octets, RFC 2426 section 2.6
 
@@ -261,20 +268,38 @@ def _values(component):
     return [value for value in values if value]
 
 
+def _split_n_prefix(component: str) -> tuple[str, str, list[str]]:
+    """Split an N prefix component.
+
+    Gives the form of address alias as it is written, the form of address
+    and the other values. Only the first value that starts with an alias
+    gives the form of address.
+    """
+    spelling, form_of_address, prefixes = "", "", []
+    for item in _values(component):
+        match = None if form_of_address else _FORM_OF_ADDRESS_RE.match(item)
+        # The regex and str.lower() fold some letters differently, such as
+        # the Turkish dotted I.
+        alias = match and FORM_OF_ADDRESS_ALIASES.get(match.group(1).lower())
+        if not alias:
+            prefixes.append(item)
+            continue
+        spelling, form_of_address = match.group(1), alias
+        if rest := item[match.end() :]:
+            prefixes.append(rest)
+    return spelling, form_of_address, prefixes
+
+
 def _decode_n(value):
     """Split N into its columns.
 
-    The first value of the prefix that is a form of address alias gives the
-    form of address. The other values, such as Dr, stay in the honorific
-    prefix.
+    The first value of the prefix that starts with a form of address alias
+    gives the form of address. The rest of the prefix, such as Dr, stays in
+    the honorific prefix. Thus "Ms Dr", "Ms,Dr" (a list) and "Ms\\,Dr" (one
+    value) all give the form of address "ms" and the honorific prefix "Dr".
     """
     family, given, middle, prefix, suffix = _parts(value, 5)
-    form_of_address, prefixes = "", []
-    for item in _values(prefix):
-        if not form_of_address and item.lower() in FORM_OF_ADDRESS_ALIASES:
-            form_of_address = FORM_OF_ADDRESS_ALIASES[item.lower()]
-        else:
-            prefixes.append(item)
+    _spelling, form_of_address, prefixes = _split_n_prefix(prefix)
     return {
         "family_name": " ".join(_values(family)),
         "given_name": " ".join(_values(given)),
@@ -311,26 +336,47 @@ def _decode(name, line):  # pylint: disable=too-many-return-statements
     return {"type": _type_param(line, _DEFAULT_TYPE[name]), "value": text}
 
 
+def _n_prefix(item: dict[str, str]) -> str:
+    """The N prefix of a structured name, as one value.
+
+    Some clients show a list of values with its commas.
+    """
+    return " ".join(
+        part
+        for part in (
+            form_of_address_abbreviation(item["form_of_address"]),
+            item["honorific_prefix"],
+        )
+        if part
+    )
+
+
+def _with_one_n_prefix(line: vobject.base.ContentLine) -> str:
+    """The raw N *line* with its prefix values joined into one value.
+
+    The form of address keeps its spelling.
+    """
+    parts = _split(line.value, ";")
+    parts += [""] * (4 - len(parts))
+    spelling, _form_of_address, prefixes = _split_n_prefix(parts[3])
+    parts[3] = _escape(" ".join(part for part in (spelling, *prefixes) if part))
+    line.value = ";".join(parts)
+    return _raw(line)
+
+
 def _encode(name, item):
     """The content line text written for a modeled value."""
     if name in ("FN", "NICKNAME", "TITLE", "NOTE"):
         return f"{name}:{_escape(item)}"
     if name == "N":
-        prefixes = (
-            form_of_address_abbreviation(item["form_of_address"]),
-            item["honorific_prefix"],
-        )
         components = (
             item["family_name"],
             item["given_name"],
             item["middle_name"],
-            ",".join(_escape(prefix) for prefix in prefixes if prefix),
+            _n_prefix(item),
             item["honorific_suffix"],
         )
-        return "N:" + ";".join(
-            part if index == 3 else _escape(part)
-            for index, part in enumerate(components)
-        )
+        return "N:" + ";".join(_escape(part) for part in components)
     if name == "ORG":
         department = f";{_escape(item['department'])}" if item["department"] else ""
         return f"ORG:{_escape(item['company'])}{department}"
@@ -742,7 +788,7 @@ def serialize_contact(contact):
         for line in shadows[name]:
             if _decode(name, line) == item:
                 shadows[name].remove(line)
-                lines.append(_raw(line))
+                lines.append(_with_one_n_prefix(line) if name == "N" else _raw(line))
                 return
         lines.append(_encode(name, item))
 

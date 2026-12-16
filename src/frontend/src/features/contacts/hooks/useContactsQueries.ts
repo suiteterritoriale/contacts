@@ -22,6 +22,8 @@ import {
 } from "@/features/api/gen/contacts/contacts";
 import {
   useGroupsAddContactCreate,
+  useGroupsAddMeCreate,
+  useGroupsAddMeRetrieve,
   useGroupsContactsList,
   useGroupsCreate,
   useGroupsDestroy,
@@ -31,6 +33,7 @@ import {
   useGroupsPartialUpdate,
   useGroupsRemoveContactCreate,
 } from "@/features/api/gen/groups/groups";
+import { useUsersMeCardDestroy, useUsersMeCardUpdate } from "@/features/api/gen/users/users";
 import {
   useLabelsCreate,
   useLabelsDestroy,
@@ -87,6 +90,7 @@ const listParams = (filters: ContactFilters): ContactsListParams => {
   if (filters.label) params.label = filters.label;
   if (filters.group) params.group = filters.group;
   if (filters.favorites) params.favorites = true;
+  if (filters.book) params.book = filters.book;
   if (filters.trash) params.trash = true;
   if (filters.sortDesc) params.sort = "desc";
   return params;
@@ -121,6 +125,12 @@ export const useGroupContacts = (groupId: string | undefined) => {
     query: { enabled: !!groupId },
   });
   return { ...query, contacts: query.data?.data ?? [] };
+};
+
+/** The card that "add me" adds to the group, or null when the user has no card that fits. */
+export const useAddMeCard = (groupId: string, enabled: boolean) => {
+  const query = useGroupsAddMeRetrieve(groupId, { query: { enabled } });
+  return { ...query, card: query.data?.data.contact ?? null };
 };
 
 /** Infinite list of the user's correspondents, by rank, that match *q*. */
@@ -177,11 +187,16 @@ export const useForkContact = withInvalidation(useContactsForkCreate);
 export const useShareContact = withInvalidation(useContactsShareCreate);
 export const useFavoriteContact = withInvalidation(useContactsFavoriteCreate);
 export const useUnfavoriteContact = withInvalidation(useContactsFavoriteDestroy);
+/** Set or clear the user's own card. */
+export const useSetMeCard = withInvalidation(useUsersMeCardUpdate);
+export const useUnsetMeCard = withInvalidation(useUsersMeCardDestroy);
 
 export const useCreateGroup = withInvalidation(useGroupsCreate);
 export const useUpdateGroup = withInvalidation(useGroupsPartialUpdate);
 export const useDeleteGroup = withInvalidation(useGroupsDestroy);
 export const useAddContactToGroup = withInvalidation(useGroupsAddContactCreate);
+/** Add the user's card to a group. Only a personal group can create a missing card. */
+export const useAddMeToGroup = withInvalidation(useGroupsAddMeCreate);
 export const useRemoveContactFromGroup = withInvalidation(useGroupsRemoveContactCreate);
 export const useFavoriteGroup = withInvalidation(useGroupsFavoriteCreate);
 export const useUnfavoriteGroup = withInvalidation(useGroupsFavoriteDestroy);

@@ -33,7 +33,7 @@ export interface PatchedContactRequest {
   notes?: string;
   /** Avatar as a base64 image data: URI or an https URL. */
   photo?: string;
-  /** In the organization's shared address book. Set at creation, by an administrator only; fixed afterwards. */
+  /** The row belongs to the organization. An overlay belongs to its owner. Set at creation, by an administrator only; fixed afterwards. */
   is_org_contact?: boolean;
   label_ids?: string[];
 }

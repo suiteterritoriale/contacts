@@ -15,6 +15,8 @@ import redis
 from dramatiq.brokers.redis import RedisBroker
 from dramatiq.middleware import Middleware
 
+from contacts.task_admin import PING_ACTOR
+
 logger = logging.getLogger(__name__)
 
 PING_QUEUE = f"ping.{socket.gethostname()}"
@@ -28,6 +30,7 @@ PROBE_DEADLINE = 6_000
 
 
 @dramatiq.actor(
+    actor_name=PING_ACTOR,
     queue_name=PING_QUEUE,
     # A worker process runs its pending task with the lowest number first.
     # The other tasks have priority 0. The priority does not stop a task in

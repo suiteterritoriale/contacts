@@ -8,6 +8,7 @@ from rest_framework import serializers
 from core import models, validators
 from core.entitlements import EntitlementsUnavailableError, get_user_entitlements
 from core.enums import ChannelScope, ChannelScopeLevel, ChannelType, Scope
+from core.services import address_book
 
 
 def _acting_user(context):
@@ -186,12 +187,22 @@ class ContactSerializer(serializers.ModelSerializer):
     is_org_contact = serializers.BooleanField(
         default=False,
         help_text=(
-            "In the organization's shared address book. Set at creation, by "
-            "an administrator only; fixed afterwards."
+            "The row belongs to the organization. An overlay belongs to its "
+            "owner. Set at creation, by an administrator only; fixed "
+            "afterwards."
+        ),
+    )
+    address_book = serializers.ChoiceField(
+        choices=[(scope.value, scope.value) for scope in Scope],
+        read_only=True,
+        help_text=(
+            "The address book the contact shows in, in lists and filters. An "
+            "overlay shows in the address book of the contact it overlays."
         ),
     )
     is_writable = serializers.SerializerMethodField(read_only=True)
     is_favorite = serializers.SerializerMethodField(read_only=True)
+    is_me = serializers.SerializerMethodField(read_only=True)
     group_ids = serializers.SerializerMethodField(read_only=True)
     label_ids = serializers.PrimaryKeyRelatedField(
         source="labels",
@@ -224,7 +235,9 @@ class ContactSerializer(serializers.ModelSerializer):
             "notes",
             "photo",
             "is_favorite",
+            "is_me",
             "is_org_contact",
+            "address_book",
             "is_writable",
             "source",
             "external_id",
@@ -240,6 +253,7 @@ class ContactSerializer(serializers.ModelSerializer):
             "id",
             "display_name",
             "is_favorite",
+            "is_me",
             "is_writable",
             "source",
             "external_id",
@@ -280,6 +294,19 @@ class ContactSerializer(serializers.ModelSerializer):
         return models.Contact.favorited_by.through.objects.filter(
             contact_id__in=rows, user_id=user.pk
         ).exists()
+
+    def get_is_me(self, contact) -> bool:
+        """Whether this contact, or the row it overlays, is the user's own card.
+
+        A card in the trash, or an overlay of a card in the trash, is not.
+        """
+        user = _acting_user(self.context)
+        if user is None or user.me_card_id is None:
+            return False
+        return user.me_card_id in (
+            contact.pk,
+            contact.overlay_of_id,
+        ) and not address_book.in_trash(contact)
 
     @extend_schema_field(serializers.ListField(child=serializers.UUIDField()))
     def get_group_ids(self, contact):
@@ -436,7 +463,9 @@ class ContactListSerializer(ContactSerializer):
             "job_title",
             "photo",
             "is_favorite",
+            "is_me",
             "is_org_contact",
+            "address_book",
             "is_writable",
             "source",
             "overlay_of",
@@ -679,6 +708,21 @@ class ChannelUpdateSerializer(serializers.Serializer):  # pylint: disable=abstra
 
 class GroupMemberSerializer(serializers.Serializer):  # pylint: disable=abstract-method
     """Payload of group member management actions."""
+
+    contact_id = serializers.UUIDField()
+
+
+class AddMeSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """The card that the user adds to a group when they add themselves.
+
+    The contact is null when the user has no such card yet.
+    """
+
+    contact = ContactListSerializer(allow_null=True, read_only=True)
+
+
+class MeCardSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """Payload that sets the own card of the user."""
 
     contact_id = serializers.UUIDField()
 

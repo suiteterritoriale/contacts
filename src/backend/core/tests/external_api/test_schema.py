@@ -18,10 +18,17 @@ def test_the_external_schema_lists_the_external_endpoints():
     }
     card = schema["components"]["schemas"]["Card"]
     assert card["discriminator"]["propertyName"] == "kind"
-    assert set(card["discriminator"]["mapping"]) == {"individual", "group"}
+    assert set(card["discriminator"]["mapping"]) == {"individual", "org", "group"}
     contact_card = schema["components"]["schemas"]["ContactCard"]["properties"]
+    ref = contact_card["kind"]["$ref"]
+    enum = schema["components"]["schemas"][ref.rsplit("/", 1)[-1]]
+    assert enum["enum"] == ["individual", "org"]
     assert {"@type", "version", "uid", "kind", "name", "emails"} <= set(contact_card)
-    assert "numerique.gouv.fr:isOrg" in contact_card
+    group_card = schema["components"]["schemas"]["GroupCard"]["properties"]
+    for properties in (contact_card, group_card):
+        ref = properties["numerique.gouv.fr:scope"]["allOf"][0]["$ref"]
+        enum = schema["components"]["schemas"][ref.rsplit("/", 1)[-1]]
+        assert enum["enum"] == ["personal", "organization"]
 
 
 def test_the_web_app_schema_does_not_list_them():

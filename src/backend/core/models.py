@@ -112,6 +112,29 @@ class Organization(BaseModel):
 class UserManager(auth_models.UserManager):
     """Custom manager for User model with additional methods."""
 
+    def lock_with_me_card(self, contact_ids):
+        """Lock the rows of the users whose own card is one of *contact_ids*.
+
+        Their rows change when the card moves or goes. Take this lock before
+        any lock on a contact or on the CardDAV journal, to keep the lock
+        order of ``core.services.user_transactions.serialize_for_user``. The
+        users are locked in primary key order, so two calls with sets that
+        overlap cannot deadlock.
+
+        Outside an atomic block, this method does nothing: each statement
+        commits alone and holds no lock to order. A caller that needs the
+        lock must open the transaction.
+        """
+        if not transaction.get_connection().in_atomic_block:
+            return
+        # The queryset is lazy: reading it takes the locks.
+        list(
+            self.select_for_update(no_key=True)
+            .filter(me_card_id__in=contact_ids)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+
     def get_user_by_sub_or_email(self, sub, email):
         """Fetch existing user by sub or email."""
         try:
@@ -206,6 +229,18 @@ class User(AbstractBaseUser, BaseModel, auth_models.PermissionsMixin):
         blank=True,
         default=dict,
         help_text="Claims from the OIDC token.",
+    )
+
+    me_card = models.ForeignKey(
+        "Contact",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text=(
+            "The card of the user themselves. Always a canonical row: the "
+            "user sees their overlay of it, if they have one."
+        ),
     )
 
     objects = UserManager()
@@ -411,6 +446,7 @@ class ContactQuerySet(ScopedQuerySet):
 
     def delete(self):
         """Delete the rows, detaching their overlays first (see Contact.delete)."""
+        User.objects.lock_with_me_card(self.values("pk"))
         for contact in self.filter(overlays__isnull=False).distinct():
             contact.detach_overlays()
         return super().delete()
@@ -648,8 +684,20 @@ class Contact(BaseModel):
 
     @property
     def is_org_contact(self):
-        """Whether the contact is in its organization's shared address book."""
+        """Whether the row belongs to the organization.
+
+        An overlay belongs to its owner, also when it overlays an
+        organization contact. See ``address_book``.
+        """
         return self.scope == Scope.ORGANIZATION
+
+    @property
+    def address_book(self):
+        """The address book the contact shows in, in lists and filters.
+
+        An overlay shows in the address book of the contact it overlays.
+        """
+        return (self.overlay_of or self).scope
 
     def is_writable(self, user):
         """Whether *user* may edit this row (fields, trash, deletion).
@@ -675,6 +723,7 @@ class Contact(BaseModel):
         gone, the user keeps the card they were seeing as a personal one
         rather than losing it with the row.
         """
+        User.objects.lock_with_me_card([self.pk])
         self.detach_overlays()
         return super().delete(*args, **kwargs)
 
@@ -682,11 +731,12 @@ class Contact(BaseModel):
         """Copy this personal contact into its organization's address book.
 
         Everything is copied but the notes and the labels, which stay
-        private. The owner's groups, star and Interaction rows move to the
-        shared contact (they are stored on canonical rows). This row then
+        private. The owner's groups, star, own card and Interaction rows move
+        to the shared contact (they are stored on canonical rows). This row then
         shows the shared one: it is deleted, or kept as the owner's overlay
         when it holds notes or labels. Returns the shared contact.
         """
+        User.objects.lock_with_me_card([self.pk])
         shared = Contact(
             scope=Scope.ORGANIZATION,
             organization_id=self.organization_id,
@@ -711,6 +761,7 @@ class Contact(BaseModel):
         # would sit on an overlay, where search reads no rank. The shared
         # row is new, so no unique (user, contact) pair can clash.
         self.interactions.update(contact=shared)
+        User.objects.filter(me_card=self).update(me_card=shared)
 
         if not (self.notes or self.labels.exists()):
             self.delete()
@@ -731,7 +782,8 @@ class Contact(BaseModel):
 
         Each one takes the merged values it was showing, and what was
         stored on this canonical row for its owner: their personal groups'
-        memberships, their star and their Interaction row.
+        memberships, their star, their own card and their Interaction row.
+        Lock the users first, with ``User.objects.lock_with_me_card``.
         """
         memberships = list(
             self.memberships.filter(group__scope=Scope.PERSONAL).values_list(
@@ -760,6 +812,9 @@ class Contact(BaseModel):
             )
             if overlay.owner_id in starred:
                 overlay.favorited_by.add(overlay.owner_id)
+            User.objects.filter(pk=overlay.owner_id, me_card=self).update(
+                me_card=overlay
+            )
             # The overlay is now its owner's canonical row. It only holds an
             # Interaction of its own if one was written past record().
             if not overlay.interactions.exists():

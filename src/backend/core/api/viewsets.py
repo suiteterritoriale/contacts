@@ -10,7 +10,6 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, OuterRef, Prefetch, Q
-from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from django.template.defaultfilters import filesizeformat
 from django.utils import timezone
@@ -33,6 +32,7 @@ from core.authentication.silent_login import get_silent_login_blockers
 from core.entitlements import user_is_admin
 from core.enums import ChannelScope, Scope
 from core.phones import phone_query_digits
+from core.services import address_book, user_transactions
 from core.services.import_validation import validate_import_file
 from core.utils import strip_diacritics
 
@@ -85,7 +85,28 @@ class Pagination(pagination.PageNumberPagination):
     page_size_query_param = "page_size"
 
 
+class ActingUserMixin:
+    """The user a request acts for, resolved once per request."""
+
+    @functools.cached_property
+    def acting_user(self):
+        """The session user, or the channel's user / on_behalf_of user."""
+        return resolve_acting_user(self.request)
+
+    @property
+    def is_channel_request(self):
+        """Whether the request is authenticated by a service channel."""
+        return isinstance(self.request.auth, models.Channel)
+
+    def get_serializer_context(self):
+        """Pass the acting user on to the serializers."""
+        context = super().get_serializer_context()
+        context["acting_user"] = self.acting_user
+        return context
+
+
 class UserViewSet(
+    ActingUserMixin,
     SerializerPerActionMixin,
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
@@ -110,6 +131,54 @@ class UserViewSet(
         context = {"request": request}
         return response.Response(
             self.get_serializer(request.user, context=context).data
+        )
+
+    @extend_schema(methods=["GET"], responses=serializers.ContactSerializer)
+    @extend_schema(
+        methods=["PUT"], request=serializers.MeCardSerializer, responses={204: None}
+    )
+    @extend_schema(methods=["DELETE"], request=None, responses={204: None})
+    @action(
+        detail=False,
+        methods=["get", "put", "delete"],
+        url_name="me-card",
+        url_path="me/card",
+        permission_classes=[permissions.IsEntitledToAccess],
+    )
+    def me_card(self, request):
+        """Show (GET), set (PUT) or clear (DELETE) the own card of the user.
+
+        GET gives the card as the user sees it: their overlay of the card,
+        if they have one. Without an own card, GET gives 404. PUT takes the
+        id of a contact that the user sees. The server stores the row that
+        the contact overlays, if it is an overlay.
+        """
+        user = self.acting_user
+        if request.method == "DELETE":
+            user.me_card = None
+            user.save(update_fields=["me_card"])
+            return response.Response(status=status.HTTP_204_NO_CONTENT)
+        if request.method == "PUT":
+            payload = serializers.MeCardSerializer(data=request.data)
+            payload.is_valid(raise_exception=True)
+            contact = address_book.set_me_card(
+                user, payload.validated_data["contact_id"]
+            )
+            if contact is None:
+                raise drf_exceptions.NotFound("Contact not found.")
+            if address_book.in_trash(contact):
+                raise drf_exceptions.ValidationError(
+                    "This contact is in the trash; restore it first."
+                )
+            return response.Response(status=status.HTTP_204_NO_CONTENT)
+        card = address_book.me_card(user)
+        if card is None:
+            raise drf_exceptions.NotFound("You have no own card.")
+        card = visible_contacts(user).get(pk=card.pk)
+        return response.Response(
+            serializers.ContactSerializer(
+                card, context=self.get_serializer_context()
+            ).data
         )
 
 
@@ -252,26 +321,6 @@ def visible_contacts(user):
     )
 
 
-class ActingUserMixin:
-    """The user a request acts for, resolved once per request."""
-
-    @functools.cached_property
-    def acting_user(self):
-        """The session user, or the channel's user / on_behalf_of user."""
-        return resolve_acting_user(self.request)
-
-    @property
-    def is_channel_request(self):
-        """Whether the request is authenticated by a service channel."""
-        return isinstance(self.request.auth, models.Channel)
-
-    def get_serializer_context(self):
-        """Pass the acting user on to the serializers."""
-        context = super().get_serializer_context()
-        context["acting_user"] = self.acting_user
-        return context
-
-
 @extend_schema_view(
     list=extend_schema(
         parameters=[
@@ -279,6 +328,16 @@ class ActingUserMixin:
             OpenApiParameter("favorites", bool, description="Only favorites."),
             OpenApiParameter("group", str, description="Filter by group id."),
             OpenApiParameter("label", str, description="Filter by label id."),
+            OpenApiParameter(
+                "book",
+                str,
+                enum=["personal", "organization"],
+                description=(
+                    "Filter by address book. An overlay goes with the "
+                    "address book of the contact it overlays. The trash "
+                    "ignores this filter."
+                ),
+            ),
             OpenApiParameter("trash", bool, description="List the corbeille instead."),
             OpenApiParameter(
                 "sort",
@@ -375,6 +434,15 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
                 "Label not found.",
             )
             queryset = queryset.filter(labels=label)
+        # An overlay goes with the contact it overlays (``address_book``).
+        book = params.get("book")
+        from_organization = Q(scope=Scope.ORGANIZATION) | Q(
+            overlay_of__scope=Scope.ORGANIZATION
+        )
+        if book == Scope.ORGANIZATION:
+            queryset = queryset.filter(from_organization)
+        elif book == Scope.PERSONAL:
+            queryset = queryset.exclude(from_organization)
 
         # Sorting server-side: the client cannot reverse the list itself
         # without holding every page, which is not an option on a real
@@ -513,8 +581,10 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
             raise drf_exceptions.ValidationError(
                 "Only one of your own contacts can be shared."
             )
-        with transaction.atomic():
+        with user_transactions.serialize_for_user(user):
             shared = contact.share_with_organization(user)
+        # The own card can move to the shared contact.
+        user.refresh_from_db(fields=["me_card"])
         return response.Response(
             self._serialize(self.get_queryset().get(pk=shared.pk)),
             status=status.HTTP_201_CREATED,
@@ -528,6 +598,8 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
         so it is removed outright rather than sent to the corbeille.
         """
         self._check_writable(instance)
+        # Users before contacts: deleting the row changes its holders.
+        models.User.objects.lock_with_me_card([instance.pk])
         instance = self._lock(instance)
         if instance.overlay_of_id is not None:
             instance.delete()
@@ -730,186 +802,3 @@ def _save_or_name_clash(serializer, message):
             serializer.save()
     except IntegrityError as exc:
         raise drf_exceptions.ValidationError({"name": [message]}) from exc
-
-
-class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
-    """CRUD for contact groups + membership management.
-
-    Groups follow the same visibility rules as contacts: personal groups
-    plus org-wide groups (owner NULL), which only the organization's
-    administrators may create and edit (see ``ContactGroup.is_writable``).
-    """
-
-    queryset = models.ContactGroup.objects.none()
-    serializer_class = serializers.ContactGroupSerializer
-    pagination_class = None
-
-    def get_permissions(self):
-        if self.action in ("list", "retrieve"):
-            return [
-                (
-                    permissions.IsEntitledToAccess
-                    | permissions.channel_scope(ChannelScope.GROUPS_READ.value)
-                )()
-            ]
-        return [permissions.IsEntitledToAccess()]
-
-    def _visible_members(self):
-        """Filter on ``members`` matching the rows the acting user may see."""
-        user = self.acting_user
-        return Q(
-            members__deleted_at__isnull=True,
-            members__in=models.Contact.objects.visible_to(user),
-        )
-
-    def get_queryset(self):
-        user = self.acting_user
-        return (
-            serializers.visible_groups(user)
-            .annotate(
-                # An overlay and its parent are one logical contact.
-                members_count=Count(
-                    Coalesce("members__overlay_of_id", "members__id"),
-                    filter=self._visible_members(),
-                    distinct=True,
-                ),
-                is_favorite=Exists(
-                    models.ContactGroup.favorited_by.through.objects.filter(
-                        contactgroup_id=OuterRef("pk"), user_id=user.pk
-                    )
-                ),
-            )
-            .order_by("name")
-        )
-
-    def _check_writable(self, group):
-        """Refuse a write the acting user may not make (``is_writable``)."""
-        if not group.is_writable(self.acting_user):
-            self.permission_denied(self.request, message="This group is read-only.")
-
-    def perform_create(self, serializer):
-        if serializer.validated_data.get("is_org_group") and not user_is_admin(
-            self.acting_user
-        ):
-            self.permission_denied(
-                self.request,
-                message="Only an administrator can create a shared group.",
-            )
-        _save_or_name_clash(serializer, "You already have a group with this name.")
-
-    def perform_update(self, serializer):
-        self._check_writable(serializer.instance)
-        _save_or_name_clash(serializer, "You already have a group with this name.")
-
-    def perform_destroy(self, instance):
-        self._check_writable(instance)
-        instance.delete()
-
-    @extend_schema(responses=serializers.ContactListSerializer(many=True))
-    @action(detail=True, methods=["get"], url_path="contacts")
-    def list_contacts(self, request, pk=None):  # pylint: disable=unused-argument
-        """List the contacts belonging to this group.
-
-        Members the acting user has overlaid are represented by their
-        overlay (merged), matching the main list's "one entry" rule. Only
-        members the user may see (own rows, org-wide rows) are listed: a
-        provisioned org-wide group may hold other users' personal rows.
-        """
-        user = self.acting_user
-        group = self.get_object()
-        contacts = visible_contacts(user).filter(deleted_at__isnull=True)
-        members = contacts.exclude(overlays__owner=user).filter(groups=group)
-        # Overlays of members; an overlay that is itself a member (only the
-        # admin can store one) is already listed.
-        overlays = contacts.filter(
-            owner=user, overlay_of__memberships__group=group
-        ).exclude(memberships__group=group)
-        rows = sorted(
-            [*members, *overlays], key=lambda contact: (contact.sort_key, contact.pk)
-        )
-        serializer = serializers.ContactListSerializer(
-            rows, many=True, context=self.get_serializer_context()
-        )
-        return response.Response(serializer.data)
-
-    @extend_schema(request=None, responses={204: None})
-    @action(detail=True, methods=["post", "delete"], url_path="favorite")
-    def favorite(self, request, pk=None):  # pylint: disable=unused-argument
-        """Star (POST) or unstar (DELETE) the group for the acting user.
-
-        Allowed on read-only groups too: the star is per user, not a
-        change to the shared row.
-        """
-        group = self.get_object()
-        if request.method == "POST":
-            group.favorited_by.add(self.acting_user)
-        else:
-            group.favorited_by.remove(self.acting_user)
-        return response.Response(status=status.HTTP_204_NO_CONTENT)
-
-    @extend_schema(request=serializers.GroupMemberSerializer, responses={204: None})
-    @action(detail=True, methods=["post"], url_path="add-contact")
-    def add_contact(self, request, pk=None):  # pylint: disable=unused-argument
-        """Add a contact to the group. Body: {"contact_id": <uuid>}.
-
-        An overlay is added through its parent, the canonical row. A shared
-        group only takes contacts the whole organization sees: a personal
-        contact would be an invisible member to everyone else.
-        """
-        group = self.get_object()
-        self._check_writable(group)
-        contact = self._get_member_candidate(request)
-        canonical = contact.overlay_of or contact
-        if group.is_org_group and canonical.owner_id is not None:
-            raise drf_exceptions.ValidationError(
-                {
-                    "contact_id": (
-                        "Only contacts shared with the organization can join "
-                        "a shared group."
-                    )
-                }
-            )
-        try:
-            with transaction.atomic():
-                models.ContactGroupMembership.objects.get_or_create(
-                    group=group, contact=canonical
-                )
-        except IntegrityError, DjangoValidationError:
-            # Added concurrently: the membership exists, which is the goal.
-            pass
-        return response.Response(status=status.HTTP_204_NO_CONTENT)
-
-    @extend_schema(request=serializers.GroupMemberSerializer, responses={204: None})
-    @action(detail=True, methods=["post"], url_path="remove-contact")
-    def remove_contact(self, request, pk=None):  # pylint: disable=unused-argument
-        """Remove a contact from the group. Body: {"contact_id": <uuid>}.
-
-        Given an overlay, removes its parent's membership and its own.
-        """
-        group = self.get_object()
-        self._check_writable(group)
-        contact = self._get_member_candidate(request)
-        rows = [contact.pk]
-        if contact.overlay_of_id:
-            rows.append(contact.overlay_of_id)
-        models.ContactGroupMembership.objects.filter(
-            group=group, contact_id__in=rows
-        ).delete()
-        return response.Response(status=status.HTTP_204_NO_CONTENT)
-
-    def _get_member_candidate(self, request):
-        """Resolve the contact named by the request body, within visibility.
-
-        Trashed contacts are hidden from the roster, so they cannot be
-        added to (or removed from) a group either.
-        """
-        payload = serializers.GroupMemberSerializer(data=request.data)
-        payload.is_valid(raise_exception=True)
-        user = self.acting_user
-        return _get_or_404(
-            models.Contact.objects.visible_to(user)
-            .select_related("overlay_of")
-            .filter(deleted_at__isnull=True),
-            payload.validated_data["contact_id"],
-            "Contact not found.",
-        )

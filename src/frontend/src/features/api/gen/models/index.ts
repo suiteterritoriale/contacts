@@ -4,6 +4,8 @@
  * OpenAPI spec version: 1.0.0 (v1.0)
  */
 
+export * from "./add_me";
+export * from "./address_book_enum";
 export * from "./channel_create_request";
 export * from "./channel_with_key";
 export * from "./channel";
@@ -18,6 +20,7 @@ export * from "./contact_list";
 export * from "./contact_request";
 export * from "./contact";
 export * from "./contacts_destroy_params";
+export * from "./contacts_list_book";
 export * from "./contacts_list_params";
 export * from "./contacts_list_sort";
 export * from "./correspondent";
@@ -29,6 +32,7 @@ export * from "./import_error_detail";
 export * from "./import_result";
 export * from "./kind_enum";
 export * from "./language_enum";
+export * from "./me_card_request";
 export * from "./organization";
 export * from "./paginated_contact_list_list";
 export * from "./paginated_correspondent_list";
