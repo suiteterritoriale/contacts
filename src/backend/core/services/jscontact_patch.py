@@ -252,13 +252,11 @@ def _own_full_name(fields: Fields) -> str:
     """The full name of *fields* that the name parts do not give, or "".
 
     "" means that the contact shows a derived name: the name of its parts,
-    else its first address. A full name that is empty, that the parts
-    give, or that is an email address is derived. The card shows the first
-    address as the name of a contact without a name.
+    else its first address.
     """
     full = fields["full_name"]
     composed = compose_name(*(fields[part] for part in NAME_PARTS))
-    return "" if full in ("", composed) or _is_address(full) else full
+    return "" if full in ("", composed) else full
 
 
 def changed_fields(
@@ -273,8 +271,7 @@ def changed_fields(
     *current* holds the full name and the name parts of the contact. The
     full name depends only on *patch*: the same patch gives the same name
     (see ``_own_full_name``). A derived name is written as "", so that it
-    follows the parts. Without parts, the full name of *patch* is written
-    as it is: an empty name is then an error.
+    follows the parts, else the first address.
 
     When the honorific prefix or the form of address changes, all the
     title fields of *fields* are written.
@@ -286,11 +283,14 @@ def changed_fields(
         if field != "full_name" and served[field] != value
     }
     if "full_name" in fields:
+        # The card shows the first address as the name of a contact without
+        # a name: an address in the patch is not a name.
         full = _own_full_name(fields)
+        if _is_address(full):
+            full = ""
         parts_changed = any(part in changed for part in NAME_PARTS)
         if full != _own_full_name(current) or (parts_changed and not full):
-            composed = compose_name(*(fields[part] for part in NAME_PARTS))
-            changed["full_name"] = full or ("" if composed else fields["full_name"])
+            changed["full_name"] = full
     if any(field in changed for field in _TITLE_FIELDS):
         changed.update(
             {field: fields[field] for field in _TITLE_FIELDS if field in fields}

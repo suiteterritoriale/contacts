@@ -173,11 +173,14 @@ def test_serializer_errors_go_under_the_card_property_and_entry_id():
     }
 
     errors = jscontact_patch.card_errors(
-        {"emails": [{"value": ["blank"]}, {}], "full_name": ["A name is required."]},
+        {
+            "emails": [{"value": ["blank"]}, {}],
+            "full_name": ["A contact needs a name or an address."],
+        },
         patch,
     )
 
     assert errors == {
         "emails": {"b": {"value": ["blank"]}},
-        "name": ["A name is required."],
+        "name": ["A contact needs a name or an address."],
     }
