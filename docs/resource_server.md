@@ -173,7 +173,7 @@ with nothing to say are left out.
 | company, department | `organizations.o1.name`, `.units[0].name` |
 | job title | `titles.t1` |
 | photo (https only; inline photos are left out) | `media.m1.uri` |
-| address book: the user's own or the organization's | `numerique.gouv.fr:scope`: `personal` / `organization`; a collected address is `personal`; the copy that a user keeps of an organization contact is `organization` |
+| address book: the user's own or the organization's | `numerique.gouv.fr:scope`: `personal` / `organization`; a collected address is `personal`; the private copy that a user keeps of an organization contact is `organization`, but its changes are private to the user |
 | synced from | `numerique.gouv.fr:source` (`""` when not synced) |
 | collected from the interactions (not in the address book) | `numerique.gouv.fr:isCollected`: `true`; contacts and groups do not have it |
 | group members | `numerique.gouv.fr:membersCount`; `members` isn't listed (`GET /groups/{id}/members/` is) |
