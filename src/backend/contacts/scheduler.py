@@ -27,8 +27,8 @@ from redis.lock import Lock
 
 logger = logging.getLogger(__name__)
 
-# The prefix keeps this lock apart from the lock of another Suite app that uses
-# the same Redis.
+# The prefix keeps this lock apart from the locks of other apps that use the
+# same Redis.
 LOCK_NAME = "contacts:dramatiq-scheduler"
 
 # How late in seconds the scheduler can send a task. APScheduler skips a run
