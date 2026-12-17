@@ -505,7 +505,8 @@ export const ContactDetail = ({
   const isTrash = !!contact?.deleted_at;
 
   const shareContact = async (card: Contact) => {
-    const text = [card.display_name, card.emails?.[0]?.value, card.phones?.[0]?.value]
+    // A contact without a name shows its first email as its name.
+    const text = [...new Set([card.display_name, card.emails?.[0]?.value, card.phones?.[0]?.value])]
       .filter(Boolean)
       .join("\n");
     if (navigator.share) {

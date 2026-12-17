@@ -1,6 +1,7 @@
 /**
- * Create or edit a contact: identity (a name required, in whatever parts
- * are known), coordinates, organization, labels, notes.
+ * Create or edit a contact: identity (a name or an email required; the
+ * name in whatever parts are known), coordinates, organization, labels,
+ * notes.
  */
 
 import clsx from "clsx";
@@ -382,7 +383,7 @@ export const ContactFormModal = ({
           <Button
             color="brand"
             onClick={() => void handleSave()}
-            disabled={isPending || !displayedName}
+            disabled={isPending || (!displayedName && !cleanRows(emails).length)}
             data-testid="save-contact-button"
           >
             {t("common.save")}

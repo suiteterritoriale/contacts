@@ -41,7 +41,7 @@ _CONTEXTS = {"work": "work", "home": "private", "private": "private"}
 # Contacts' name parts to JSContact name component kinds (RFC 9553, 2.2.1).
 # The honorific suffix is free text. All of it goes in "credential". The map
 # does not find a generation marker, such as Jr., in it.
-_NAME_COMPONENTS = (
+NAME_COMPONENTS = (
     ("honorific_prefix", "title"),
     ("given_name", "given"),
     ("middle_name", "given2"),
@@ -117,24 +117,29 @@ def _photo_uri(contact: Contact) -> str:
     return settings.APP_URL.rstrip("/") + reverse("external-photo", args=[token])
 
 
-def contact_card(contact: Contact) -> dict[str, Any]:
-    """*contact* as a JSContact card (merged, for an overlay)."""
+def _name(contact: Contact) -> dict[str, Any]:
+    """The JSContact ``name`` of *contact*, with its components."""
     value = contact.merged_value
-    card = _card(contact.pk, card_kind(value("kind")))
-
     name = {"full": contact.display_name}
-    form_of_address = value("form_of_address")
     components = [
         {"kind": kind, "value": value(field)}
-        for field, kind in _NAME_COMPONENTS
+        for field, kind in NAME_COMPONENTS
         if value(field)
     ]
-    if honorific := form_of_address_abbreviation(form_of_address):
+    if honorific := form_of_address_abbreviation(value("form_of_address")):
         # The form of address comes before the honorific prefix, as in a vCard N.
         components.insert(0, {"kind": "title", "value": honorific})
     if components:
         name["components"] = components
-    card["name"] = name
+    return name
+
+
+def contact_card(contact: Contact) -> dict[str, Any]:
+    """*contact* as a JSContact card (merged, for an overlay)."""
+    value = contact.merged_value
+    card = _card(contact.pk, card_kind(value("kind")))
+    card["name"] = _name(contact)
+    form_of_address = value("form_of_address")
 
     if nickname := value("nickname"):
         card["nicknames"] = {"k1": {"name": nickname}}

@@ -66,7 +66,7 @@ export const CsvHelp = () => {
           </div>
           <ul>
             <li>{t(key("removeExamples"))}</li>
-            <li>{t(key("nameRequired"))}</li>
+            <li>{t(key("nameOrEmailRequired"))}</li>
           </ul>
         </section>
 

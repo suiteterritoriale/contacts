@@ -371,14 +371,17 @@ class ContactSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         """Enforce the name rule (user-facing writes only).
 
-        A name is required: the full name, the given name, the middle name,
-        the family name or the suffix. A blank ``full_name`` is filled from
-        the other four, like a vCard FN. Neither an email nor a phone is
-        required.
+        A contact needs a name or an address. The name is the full name, or
+        the name of the given name, the middle name, the family name and the
+        suffix. A contact without a name shows its first address.
+
+        A blank ``full_name`` is filled from the other four, like a vCard
+        FN. An overlay keeps a blank ``full_name``: it shows the name of the
+        merged parts.
 
         On partial updates the rule applies to the merged result of the
         fields being modified, so updating one field never demands the
-        whole card again, but the name cannot be blanked.
+        whole card again.
         """
 
         def effective(field):
@@ -386,23 +389,28 @@ class ContactSerializer(serializers.ModelSerializer):
                 return attrs[field]
             if self.instance is None:
                 return ""
-            if self.instance.overlay_of_id:
-                # An overlay stores only its overrides. The parent gives the
-                # other fields.
-                return self.instance.merged_value(field)
-            return getattr(self.instance, field, "")
+            return self.instance.merged_value(field)
 
         creating = self.instance is None
-        name_fields = ("full_name", *models.NAME_PARTS)
-        if creating or any(field in attrs for field in name_fields):
-            if not str(effective("full_name") or "").strip():
-                composed = models.compose_name(
-                    *(str(effective(field) or "") for field in models.NAME_PARTS)
+        name_written = any(
+            field in attrs for field in ("full_name", *models.NAME_PARTS)
+        )
+        if (creating or name_written or "emails" in attrs) and not str(
+            effective("full_name") or ""
+        ).strip():
+            composed = models.compose_name(
+                *(str(effective(field) or "") for field in models.NAME_PARTS)
+            )
+            if not composed and not effective("emails"):
+                field = "full_name" if creating or name_written else "emails"
+                raise serializers.ValidationError(
+                    {field: "A contact needs a name or an address."}
                 )
-                if not composed:
-                    raise serializers.ValidationError(
-                        {"full_name": "A name is required."}
-                    )
+            # An overlay with a blank full name shows the name that the
+            # merged parts compose. The parts of the parent can change
+            # later, so the overlay does not store the composed name.
+            overlay = self.instance is not None and self.instance.overlay_of_id
+            if composed and (creating or name_written) and not overlay:
                 attrs["full_name"] = composed
         return self._validate_scope(attrs)
 

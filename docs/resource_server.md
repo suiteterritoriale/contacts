@@ -30,6 +30,7 @@ frontend. The browser only loads the photo URLs of the cards (see
 | `POST /external_api/v1.0/interactions/` | "the user just shared with, wrote to, invited... these": feeds the ranking |
 | `GET  /external_api/v1.0/groups/{id}/members/` | expand a group into people, for apps that invite one by one |
 | `POST /external_api/v1.0/contacts/` | "Add as contact": save an address in the user's contacts |
+| `PATCH /external_api/v1.0/contacts/{uid}/` | change a contact of the user with a partial card |
 | `GET  /external_api/v1.0/photos/{token}/` | a photo stored in Contacts, from the signed URL of a card |
 
 The OpenAPI schema is served at `/external_api/v1.0/swagger.json` (UI at
@@ -85,7 +86,8 @@ value is a Python dict literal (`True`, not `true`):
     "channel_kinds": ["email_sent", "email_received", "event_invite"]
   },
   "group_members": {"enabled": True},
-  "contacts": {"enabled": True}
+  "contacts": {"enabled": True},
+  "update_contact": {"enabled": True}
 }
 ```
 
@@ -378,8 +380,48 @@ channel only acts for its organization's users. With a user token,
   gets the score of the collected address, if any.
 - **`400`** for an invalid address or the user's own.
 
+This endpoint does not change a contact that exists: it ignores `name` in
+that case. To change a contact, use
+[`PATCH /contacts/{uid}/`](#patch-contactsuid).
+
 A new contact gets a one-time boost in the ranking (`added_as_contact`):
 saving someone says they matter.
+
+### `PATCH /contacts/{uid}/`
+
+Changes a contact of the user. The body is a partial card, with the
+properties of [Cards](#cards-jscontact):
+
+```json
+{"name": {"full": "Robert Martin"},
+ "titles": {"t1": {"kind": "title", "name": "Conseiller municipal"}}}
+```
+
+- A property in the body replaces the value as a whole: `emails` replaces
+  all the addresses. `null` clears the property, if the contact stays
+  valid: it keeps a name or an address. The other properties do not
+  change. Exception: `name` also sets the form of address.
+- `name.full` is the name that Contacts shows. When it is empty, the name
+  of the components or an email address, Contacts shows the name of the
+  components, else the first address. Another value is the name, also when
+  the components give another name. Thus the same body always gives the
+  same name.
+- Send only the properties that you change. A full card that you got
+  before can overwrite changes made since then.
+- You cannot change `phones`, `addresses` and `links` yet: they are
+  errors. Contacts ignores the read-only properties, such as `uid` and
+  `media`.
+
+Responses:
+
+- **`200`** with the changed card. For a contact that the user cannot
+  change (synced, or the organization's for a user who is not an
+  administrator), Contacts changes the user's own copy. The card then has
+  the `uid` of the copy.
+- **`400`** with the errors by property, for example `emails.e2.type`.
+  The checks of the web app apply.
+- **`404`** for a contact that the user does not see, or that is in the
+  trash.
 
 ### `GET /groups/{id}/members/`
 
@@ -547,8 +589,9 @@ mapper) in the admin console, or start Keycloak from a fresh database.
 
 ## Transactions for external activity
 
-Interaction reports and "Add as contact" requests for the same user run one at
-a time, so concurrent additions of the same address reuse the saved contact.
+Interaction reports, "Add as contact" requests and contact changes for the
+same user run one at a time, so concurrent additions of the same address
+reuse the saved contact.
 A report commits all its picks together, or none if it fails.
 A deleted, inactive or moved user is refused with a 403; the caller must
 reauthorize before retrying.
