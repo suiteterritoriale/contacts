@@ -114,16 +114,49 @@ def test_the_web_api_validation_applies(api, user):
     assert bob.full_name == "Bob"
 
 
-def test_a_name_is_still_required(api, user):
-    """The name can't be cleared."""
-    bob = contact(user, full_name="Bob")
+def test_a_contact_without_an_address_keeps_a_name(api, user):
+    """The name of a contact without an address can't be cleared."""
+    bob = contact(user, full_name="Bob", emails=())
 
     response = _patch(api, bob, {"name": None})
 
     assert response.status_code == 400
     assert response.json()["errors"] == [
-        {"attr": "name", "code": "invalid", "detail": "A name is required."}
+        {
+            "attr": "name",
+            "code": "invalid",
+            "detail": "A contact needs a name or an address.",
+        }
     ]
+
+
+def test_a_contact_without_a_name_shows_its_first_address(api, user):
+    """A cleared name gives the first address as the name."""
+    bob = contact(user, full_name="Bob", emails=("bob@example.org",))
+
+    response = _patch(api, bob, {"name": None})
+
+    assert response.status_code == 200
+    assert response.json()["name"] == {"full": "bob@example.org"}
+    bob.refresh_from_db()
+    assert bob.full_name == ""
+
+
+@pytest.mark.parametrize("stored", ["", "Bob", "old@example.org"])
+def test_an_address_as_the_full_name_shows_the_first_address(api, user, stored):
+    """An address in name.full is not a name, whatever the stored name."""
+    bob = contact(user, full_name=stored, emails=("old@example.org",))
+    body = {
+        "name": {"full": "old@example.org"},
+        "emails": {"e1": {"address": "new@example.org"}},
+    }
+
+    for _ in range(2):
+        response = _patch(api, bob, body)
+        assert response.status_code == 200
+        assert response.json()["name"] == {"full": "new@example.org"}
+    bob.refresh_from_db()
+    assert bob.full_name == ""
 
 
 def test_an_unknown_property_is_refused(api, user):
@@ -537,15 +570,16 @@ def test_a_nameless_contact_takes_its_new_address_as_name(api, user, address):
     assert bob.display_name == "rob@example.org"
 
 
-def test_a_full_name_that_replaces_the_parts_is_stored(api, user):
-    """Without the parts, the full name is the only name left, even an address."""
+def test_an_address_that_replaces_the_parts_is_not_stored(api, user):
+    """Without the parts, an address as the full name shows the first address."""
     bob = contact(user, full_name="", given_name="Bob", emails=("bob@example.org",))
 
     response = _patch(api, bob, {"name": {"full": "bob@example.org"}})
 
     assert response.status_code == 200
     bob.refresh_from_db()
-    assert (bob.full_name, bob.given_name) == ("bob@example.org", "")
+    assert (bob.full_name, bob.given_name) == ("", "")
+    assert bob.display_name == "bob@example.org"
 
 
 def test_a_nameless_contact_keeps_its_last_address(api, user):

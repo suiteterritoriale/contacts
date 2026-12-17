@@ -399,7 +399,7 @@ properties of [Cards](#cards-jscontact):
 
 - A property in the body replaces the value as a whole: `emails` replaces
   all the addresses. `null` clears the property, if the contact stays
-  valid: for example, it keeps a name. The other properties do not
+  valid: it keeps a name or an address. The other properties do not
   change. Exception: `name` also sets the form of address.
 - `name.full` is the name that Contacts shows. When it is empty, the name
   of the components or an email address, Contacts shows the name of the

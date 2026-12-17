@@ -78,14 +78,24 @@ def test_create_rejects_an_unknown_value(client, field):
     assert response.json()["errors"][0]["attr"] == field
 
 
-def test_create_requires_a_name(client):
+def test_create_requires_a_name_or_an_address(client):
+    response = client.post(
+        CONTACTS_URL,
+        {"full_name": " ", "phones": [{"value": "0102030405"}]},
+        format="json",
+    )
+    assert response.status_code == 400
+    assert response.json()["errors"][0]["attr"] == "full_name"
+
+
+def test_a_contact_without_a_name_shows_its_first_address(client):
     response = client.post(
         CONTACTS_URL,
         {"full_name": " ", "emails": [{"value": "nobody@example.org"}]},
         format="json",
     )
-    assert response.status_code == 400
-    assert response.json()["errors"][0]["attr"] == "full_name"
+    assert response.status_code == 201
+    assert response.json()["display_name"] == "nobody@example.org"
 
 
 @pytest.mark.parametrize(
@@ -129,7 +139,7 @@ def test_a_lone_full_name_is_not_split(client):
 
 def test_an_update_cannot_blank_every_name(client, user):
     contact = factories.ContactFactory(
-        owner=user, full_name="Jeanne Martin", given_name="Jeanne"
+        owner=user, full_name="Jeanne Martin", given_name="Jeanne", emails=[]
     )
     response = client.patch(
         f"{CONTACTS_URL}{contact.id}/",
