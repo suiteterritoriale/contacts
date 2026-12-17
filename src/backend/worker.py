@@ -8,6 +8,7 @@ Usage:
     python worker.py --queues=import,default  # Process only specific queues
     python worker.py --concurrency=4          # Set worker concurrency
     python worker.py -v 2                     # Verbose logging
+    python worker.py --no-scheduler           # Do not run the scheduler
     python worker.py --ping                   # Healthcheck: exit 0 if the worker
                                               # of this container answers, else 1
 
@@ -50,6 +51,10 @@ from contacts.health import (  # pylint: disable=wrong-import-position
     PING_QUEUE,
     is_alive,
 )
+
+# Periodic task scheduler, forked by dramatiq. A Redis lock makes sure that
+# only one worker sends the periodic tasks.
+SCHEDULER = "contacts.scheduler:run_scheduler"
 
 # Queue definitions in priority order
 ALL_QUEUES = ["default", "import"]
@@ -142,11 +147,46 @@ def parse_args():
         help="Verbosity level (0=minimal, 1=normal, 2=verbose). Default: 1",
     )
     parser.add_argument(
+        "--no-scheduler",
+        dest="scheduler",
+        action="store_false",
+        help="Do not run the periodic task scheduler.",
+    )
+    parser.add_argument(
         "--ping",
         action="store_true",
         help="Ping the worker of this container. Exit 0 if it answers, else 1.",
     )
     return parser.parse_args()
+
+
+def build_argv(
+    args: argparse.Namespace, queues: list[str], tasks_modules: list[str]
+) -> list[str]:
+    """Return the dramatiq CLI arguments of a worker."""
+    dramatiq_args = [
+        "dramatiq",
+        "--path",
+        ".",
+        "--processes",
+        str(args.concurrency or 4),
+        "--threads",
+        "1",
+        "--worker-shutdown-timeout",
+        "600000",
+    ]
+
+    if args.scheduler:
+        dramatiq_args.extend(["--fork-function", SCHEDULER])
+
+    if args.verbosity > 1:
+        dramatiq_args.append("-v")
+
+    # contacts.health is not in an application, so the discovery does not find it.
+    dramatiq_args.extend([*tasks_modules, "contacts.health"])
+    # The worker always consumes its healthcheck queue, with the other queues.
+    dramatiq_args.extend(["--queues", *queues, PING_QUEUE])
+    return dramatiq_args
 
 
 def main():
@@ -184,37 +224,15 @@ def main():
         sys.stderr.write("Error: No queues to process after exclusions.\n")
         sys.exit(1)
 
-    # Discover task modules
-    tasks_modules = discover_tasks_modules()
-
     # Build dramatiq CLI arguments and call main() directly.
     # This avoids rundramatiq's os.execvp which replaces the process and
     # discards our multiprocessing.set_start_method("fork") workaround.
-    dramatiq_args = [
-        "dramatiq",
-        "--path",
-        ".",
-        "--processes",
-        str(args.concurrency or 4),
-        "--threads",
-        "1",
-        "--worker-shutdown-timeout",
-        "600000",
-    ]
-
-    if args.verbosity > 1:
-        dramatiq_args.append("-v")
-
-    # contacts.health is not in an application, so the discovery does not find it.
-    dramatiq_args.extend([*tasks_modules, "contacts.health"])
-    # The worker always consumes its healthcheck queue, with the other queues.
-    dramatiq_args.extend(["--queues", *queues, PING_QUEUE])
+    sys.argv = build_argv(args, queues, discover_tasks_modules())
 
     logger.info("Starting worker with queues: %s", ", ".join(queues))
 
     import dramatiq.cli  # noqa: PLC0415  # pylint: disable=wrong-import-position
 
-    sys.argv = dramatiq_args
     dramatiq.cli.main()
 
 
