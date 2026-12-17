@@ -46,9 +46,7 @@ class StalledLock:
 )
 def test_purge_schedule(name: str, crontab: str) -> None:
     """Each purge has the expected daily cron schedule, in UTC."""
-    (trigger,) = (
-        trigger for trigger, actor in scheduler._JOBS if actor.actor_name == name
-    )
+    trigger, _ = scheduler._JOBS[name]
 
     assert str(trigger.timezone) == "UTC"
     assert str(trigger) == str(CronTrigger.from_crontab(crontab))
@@ -67,10 +65,10 @@ def test_cron_accepts_a_day_name() -> None:
     """The day of week can be a name."""
     trigger = CronTrigger.from_crontab("0 3 * * Mon")
     actor = mock.Mock(actor_name="weekly_task", fn=lambda: None)
-    with mock.patch.object(scheduler, "_JOBS", []) as jobs:
+    with mock.patch.object(scheduler, "_JOBS", {}) as jobs:
         assert scheduler.cron("0 3 * * Mon")(actor) is actor
 
-    ((registered, registered_actor),) = jobs
+    registered, registered_actor = jobs["weekly_task"]
     assert str(registered) == str(trigger)
     assert registered_actor is actor
 
@@ -78,7 +76,7 @@ def test_cron_accepts_a_day_name() -> None:
 def test_cron_rejects_a_second_schedule() -> None:
     """An actor can have one schedule only."""
     actor = mock.Mock(actor_name="daily_task", fn=lambda: None)
-    with mock.patch.object(scheduler, "_JOBS", []) as jobs:
+    with mock.patch.object(scheduler, "_JOBS", {}) as jobs:
         scheduler.cron("0 3 * * *")(actor)
         with pytest.raises(ValueError):
             scheduler.cron("0 4 * * *")(actor)

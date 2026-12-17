@@ -48,7 +48,7 @@ _REDIS_TIMEOUT = 2
 
 
 # The periodic tasks that ``@cron`` declares.
-_JOBS: list[tuple[CronTrigger, dramatiq.Actor]] = []
+_JOBS: dict[str, tuple[CronTrigger, dramatiq.Actor]] = {}
 
 
 def cron(schedule: str) -> Callable[[dramatiq.Actor], dramatiq.Actor]:
@@ -68,12 +68,10 @@ def cron(schedule: str) -> Callable[[dramatiq.Actor], dramatiq.Actor]:
     )
 
     def register(actor: dramatiq.Actor) -> dramatiq.Actor:
-        # The actor name is the job id: a second schedule would stop the
-        # scheduler when it starts.
-        if any(other.actor_name == actor.actor_name for _, other in _JOBS):
+        if actor.actor_name in _JOBS:
             raise ValueError(f"{actor.actor_name} already has a schedule.")
         actor.fn = monitor(actor.actor_name)(actor.fn)
-        _JOBS.append((trigger, actor))
+        _JOBS[actor.actor_name] = (trigger, actor)
         return actor
 
     return register
@@ -130,7 +128,7 @@ def _build_scheduler(lease: _Lease | None = None) -> BackgroundScheduler:
     With a ``lease``, the scheduler checks the lease before it sends each task.
     """
     sched = BackgroundScheduler(timezone=timezone.get_default_timezone())
-    for trigger, actor in _JOBS:
+    for trigger, actor in _JOBS.values():
         sched.add_job(
             _when_held(actor.send, lease) if lease else actor.send,
             trigger=trigger,
