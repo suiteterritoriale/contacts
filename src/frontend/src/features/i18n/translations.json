@@ -78,6 +78,7 @@
           "import": "Import contacts"
         },
         "nav": {
+          "addressBook": "Address book",
           "contacts": "Contacts",
           "groups": "Groups",
           "favorites": "Favorites",
@@ -85,7 +86,7 @@
           "otherContacts": "Other contacts"
         },
         "sidebar": {
-          "navigation": "Address book",
+          "navigation": "Contacts",
           "expand": "Expand {{name}}",
           "collapse": "Collapse {{name}}",
           "actionsFor": "Actions for {{name}}"
@@ -113,7 +114,7 @@
           "other": "Other"
         },
         "list": {
-          "title": "My contacts",
+          "title": "Address book",
           "searchResults": "Search results",
           "count_one": "{{count}} contact",
           "count_other": "{{count}} contacts",
@@ -324,10 +325,10 @@
           "retention": "Contacts in the trash are permanently deleted after {{days}} days."
         },
         "otherContacts": {
-          "notice": "People you wrote to, shared with or invited in other apps, who are not in your contacts. Apps suggest them to you.",
+          "notice": "People you wrote to, shared with or invited in other apps, who are not in your address book. Apps suggest them to you.",
           "empty": "No other contacts.",
-          "add": "Add to contacts",
-          "addNamed": "Add {{name}} to contacts",
+          "add": "Add to address book",
+          "addNamed": "Add {{name}} to address book",
           "delete": "Delete",
           "deleteNamed": "Delete {{name}}",
           "deleted": "Deleted {{name}}",
@@ -344,7 +345,7 @@
           "changeFile": "Change file",
           "formats": "vCard (.vcf) or CSV, up to {{size}}",
           "where": "Where to import these contacts?",
-          "intoPersonal": "My contacts",
+          "intoPersonal": "My address book",
           "intoOrganization": "My organization's address book",
           "intoOrganizationHint": "Everyone in your organization will see these contacts and groups. Labels and stars are not imported.",
           "csvHelp": {
@@ -425,8 +426,8 @@
             "file_too_large": "The file is too large. The limit is {{size}}."
           },
           "noKnownColumn": "No column of this file is known, so nothing was imported. The first row must give the column names, for example first_name, last_name, email_1.",
-          "addedPersonal_one": "{{count}} contact added to your contacts.",
-          "addedPersonal_other": "{{count}} contacts added to your contacts.",
+          "addedPersonal_one": "{{count}} contact added to your address book.",
+          "addedPersonal_other": "{{count}} contacts added to your address book.",
           "addedOrganization_one": "{{count}} contact added to the organization's address book.",
           "addedOrganization_other": "{{count}} contacts added to the organization's address book.",
           "noneAdded": "No new contact was added.",
@@ -584,6 +585,7 @@
           "import": "Importer des contacts"
         },
         "nav": {
+          "addressBook": "Carnet d'adresses",
           "contacts": "Contacts",
           "groups": "Groupes",
           "favorites": "Favoris",
@@ -591,7 +593,7 @@
           "otherContacts": "Autres contacts"
         },
         "sidebar": {
-          "navigation": "Carnet d'adresses",
+          "navigation": "Contacts",
           "expand": "Déplier {{name}}",
           "collapse": "Replier {{name}}",
           "actionsFor": "Actions pour {{name}}"
@@ -619,7 +621,7 @@
           "other": "Autre"
         },
         "list": {
-          "title": "Mes contacts",
+          "title": "Carnet d'adresses",
           "searchResults": "Résultats de recherche",
           "count_one": "{{count}} contact",
           "count_other": "{{count}} contacts",
@@ -830,10 +832,10 @@
           "retention": "Les contacts de la corbeille sont supprimés définitivement après {{days}} jours."
         },
         "otherContacts": {
-          "notice": "Les personnes à qui vous avez écrit, partagé ou envoyé une invitation dans les autres applications, et qui ne sont pas dans vos contacts. Les applications vous les suggèrent.",
+          "notice": "Les personnes à qui vous avez écrit, partagé ou envoyé une invitation dans les autres applications, et qui ne sont pas dans votre carnet d'adresses. Les applications vous les suggèrent.",
           "empty": "Aucun autre contact.",
-          "add": "Ajouter aux contacts",
-          "addNamed": "Ajouter {{name}} aux contacts",
+          "add": "Ajouter au carnet d'adresses",
+          "addNamed": "Ajouter {{name}} au carnet d'adresses",
           "delete": "Supprimer",
           "deleteNamed": "Supprimer {{name}}",
           "deleted": "Supprimé : {{name}}",
@@ -850,7 +852,7 @@
           "changeFile": "Changer de fichier",
           "formats": "vCard (.vcf) ou CSV, {{size}} au maximum",
           "where": "Où importer ces contacts ?",
-          "intoPersonal": "Mes contacts",
+          "intoPersonal": "Mon carnet d'adresses",
           "intoOrganization": "Le carnet d'adresses de mon organisation",
           "intoOrganizationHint": "Toute votre organisation verra ces contacts et groupes. Les libellés et favoris ne sont pas importés.",
           "csvHelp": {
@@ -931,8 +933,8 @@
             "file_too_large": "Le fichier est trop volumineux. La taille maximale est de {{size}}."
           },
           "noKnownColumn": "Aucune colonne de ce fichier n'est reconnue : rien n'a été importé. La première ligne doit donner le nom des colonnes, par exemple prénom, nom, email_1.",
-          "addedPersonal_one": "{{count}} contact ajouté à vos contacts.",
-          "addedPersonal_other": "{{count}} contacts ajoutés à vos contacts.",
+          "addedPersonal_one": "{{count}} contact ajouté à votre carnet d'adresses.",
+          "addedPersonal_other": "{{count}} contacts ajoutés à votre carnet d'adresses.",
           "addedOrganization_one": "{{count}} contact ajouté au carnet de l'organisation.",
           "addedOrganization_other": "{{count}} contacts ajoutés au carnet de l'organisation.",
           "noneAdded": "Aucun nouveau contact n'a été ajouté.",
@@ -1090,6 +1092,7 @@
           "import": "Contacten importeren"
         },
         "nav": {
+          "addressBook": "Adresboek",
           "contacts": "Contacten",
           "groups": "Groepen",
           "favorites": "Favorieten",
@@ -1097,7 +1100,7 @@
           "otherContacts": "Andere contacten"
         },
         "sidebar": {
-          "navigation": "Adresboek",
+          "navigation": "Contacten",
           "expand": "{{name}} uitvouwen",
           "collapse": "{{name}} samenvouwen",
           "actionsFor": "Acties voor {{name}}"
@@ -1125,7 +1128,7 @@
           "other": "Overig"
         },
         "list": {
-          "title": "Mijn contacten",
+          "title": "Adresboek",
           "searchResults": "Zoekresultaten",
           "count_one": "{{count}} contact",
           "count_other": "{{count}} contacten",
@@ -1336,10 +1339,10 @@
           "retention": "Contacten in de prullenbak worden na {{days}} dagen definitief verwijderd."
         },
         "otherContacts": {
-          "notice": "Mensen naar wie u schreef, met wie u deelde of die u uitnodigde in andere apps, en die niet in uw contacten staan. Apps stellen ze aan u voor.",
+          "notice": "Mensen naar wie u schreef, met wie u deelde of die u uitnodigde in andere apps, en die niet in uw adresboek staan. Apps stellen ze aan u voor.",
           "empty": "Geen andere contacten.",
-          "add": "Toevoegen aan contacten",
-          "addNamed": "{{name}} toevoegen aan contacten",
+          "add": "Toevoegen aan adresboek",
+          "addNamed": "{{name}} toevoegen aan adresboek",
           "delete": "Verwijderen",
           "deleteNamed": "{{name}} verwijderen",
           "deleted": "{{name}} verwijderd",
@@ -1356,7 +1359,7 @@
           "changeFile": "Ander bestand",
           "formats": "vCard (.vcf) of CSV, maximaal {{size}}",
           "where": "Waar importeert u deze contacten?",
-          "intoPersonal": "Mijn contacten",
+          "intoPersonal": "Mijn adresboek",
           "intoOrganization": "Het adresboek van mijn organisatie",
           "intoOrganizationHint": "Iedereen in uw organisatie ziet deze contacten en groepen. Labels en favorieten worden niet geïmporteerd.",
           "csvHelp": {
@@ -1437,8 +1440,8 @@
             "file_too_large": "Het bestand is te groot. De maximale grootte is {{size}}."
           },
           "noKnownColumn": "Geen enkele kolom van dit bestand wordt herkend, dus er is niets geïmporteerd. De eerste rij moet de kolomnamen geven, bijvoorbeeld first_name, last_name, email_1.",
-          "addedPersonal_one": "{{count}} contact toegevoegd aan uw contacten.",
-          "addedPersonal_other": "{{count}} contacten toegevoegd aan uw contacten.",
+          "addedPersonal_one": "{{count}} contact toegevoegd aan uw adresboek.",
+          "addedPersonal_other": "{{count}} contacten toegevoegd aan uw adresboek.",
           "addedOrganization_one": "{{count}} contact toegevoegd aan het adresboek van de organisatie.",
           "addedOrganization_other": "{{count}} contacten toegevoegd aan het adresboek van de organisatie.",
           "noneAdded": "Er is geen nieuw contact toegevoegd.",
