@@ -135,7 +135,7 @@ def contact_card(contact):
 
     if form_of_address:
         card[vendor("formOfAddress")] = form_of_address
-    card[vendor("scope")] = contact.scope
+    card[vendor("scope")] = contact.address_book
     card[vendor("source")] = contact.source
     return card
 

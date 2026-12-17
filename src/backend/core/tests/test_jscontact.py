@@ -235,7 +235,30 @@ def test_an_overlay_shows_merged_under_its_own_uid():
     assert card["name"]["full"] == "Claire D."
     assert card["emails"]["e1"]["address"] == "claire@brigny.example"
     assert card["titles"]["t1"]["name"] == "Agent"
-    assert card["numerique.gouv.fr:scope"] == "personal"
+
+
+def test_an_overlay_has_the_scope_of_its_parent():
+    """The copy of an organization contact stays in the organization book."""
+    user = factories.UserFactory()
+    synced = factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        scope=Scope.ORGANIZATION,
+        source="ldap",
+        external_id="1",
+    )
+    overlay = models.Contact(
+        owner=user,
+        organization=user.organization,
+        overlay_of=synced,
+        full_name="Claire D.",
+        overridden_fields=["full_name"],
+    )
+    overlay.save()
+
+    card = jscontact.contact_card(overlay)
+
+    assert card["numerique.gouv.fr:scope"] == "organization"
 
 
 def test_a_group_card():
