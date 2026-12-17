@@ -26,7 +26,7 @@ core/entitlements/
 | Setting | Default | Meaning |
 | ------- | ------- | ------- |
 | `ENTITLEMENTS_BACKEND` | `core.entitlements.backends.local.LocalEntitlementsBackend` | dotted path to the backend class |
-| `ENTITLEMENTS_BACKEND_PARAMETERS` | `{}` | kwargs passed to it, as a Python dict literal |
+| `ENTITLEMENTS_BACKEND_PARAMETERS` | `{}` | kwargs passed to it, as JSON or a Python dict literal |
 | `ENTITLEMENTS_CACHE_TIMEOUT` | `300` | seconds a response stays fresh |
 
 The default backend grants `can_access` to everyone and `is_admin` to no
