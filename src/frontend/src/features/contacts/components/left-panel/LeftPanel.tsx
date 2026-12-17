@@ -128,7 +128,7 @@ export const LeftPanel = () => {
       <nav className="sidebar__section" aria-label={t("contacts.sidebar.navigation")}>
         <SidebarItem
           icon={<User />}
-          label={t("contacts.nav.contacts")}
+          label={t("contacts.nav.addressBook")}
           link={{ to: "/contacts/{-$contactId}", params: { contactId: undefined } }}
           active={isAt("/contacts")}
           onNavigate={onNavigate}
