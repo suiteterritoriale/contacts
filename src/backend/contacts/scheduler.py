@@ -55,8 +55,8 @@ class Lease:
         self.ttl = ttl
         self._deadline = 0.0
 
-    def confirm(self, since: float) -> None:
-        """Extend the lease to ``ttl`` seconds after the ``since`` monotonic time."""
+    def start(self, since: float) -> None:
+        """Start a lease of ``ttl`` seconds at the ``since`` monotonic time."""
         self._deadline = since + self.ttl
 
     def end(self) -> None:
@@ -155,7 +155,7 @@ def _hold(lock: Lock, sched: BackgroundScheduler, lease: Lease, refresh: float) 
             time.sleep(refresh)
             since = time.monotonic()
             lock.extend(lease.ttl, replace_ttl=True)
-            lease.confirm(since)
+            lease.start(since)
     except LockError:
         # extend() raises LockError when the lock has another owner, for
         # example after its TTL expired during a Redis outage.
@@ -219,7 +219,7 @@ def run_scheduler() -> NoReturn:
             if not acquired:
                 time.sleep(refresh)
                 continue
-            lease.confirm(since)
+            lease.start(since)
             _hold(lock, sched, lease, refresh)
     finally:
         sched.shutdown(wait=False)

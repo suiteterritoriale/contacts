@@ -120,7 +120,7 @@ def test_no_task_is_sent_after_the_lease_expires() -> None:
     sched.start(paused=True)
     try:
         since = time.monotonic()
-        lease.confirm(since)
+        lease.start(since)
         scheduler._hold(StalledLock(stall=1.0), sched, lease, refresh=0.1)
         stopped = time.monotonic()
     finally:
