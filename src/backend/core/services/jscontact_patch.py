@@ -13,13 +13,13 @@ web API checks the values.
 from typing import Any
 
 from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 
 from core.models import (
     FORM_OF_ADDRESS_ALIASES,
     NAME_PARTS,
     FormOfAddress,
     compose_name,
-    normalize_email,
 )
 from core.services import jscontact
 
@@ -240,48 +240,57 @@ def contact_fields(patch: Any) -> Fields:
     return fields
 
 
-def _keeps_derived_full_name(fields: Fields, served: Fields) -> bool:
-    """Whether the full name of *fields* stays derived, and is not written.
-
-    A contact with a blank full name shows a derived name: the name that
-    its parts compose, else its first address. The full name stays derived
-    when it is the derived name before or after the change. It does not
-    when *fields* clears the parts of the name: then it is the only name
-    left.
-    """
-    sent = fields["full_name"]
-    new = compose_name(*(fields[part] for part in NAME_PARTS))
-    if compose_name(*(served[part] for part in NAME_PARTS)) and not new:
+def _is_address(text: str) -> bool:
+    try:
+        validate_email(text)
+    except ValidationError:
         return False
-    emails = fields.get("emails", served["emails"])
-    derived = new or (normalize_email(emails[0]["value"]) if emails else "")
-    return sent in (served["full_name"], derived)
+    return True
+
+
+def _own_full_name(fields: Fields) -> str:
+    """The full name of *fields* that the name parts do not give, or "".
+
+    "" means that the contact shows a derived name: the name of its parts,
+    else its first address. A full name that is empty, that the parts
+    give, or that is an email address is derived. The card shows the first
+    address as the name of a contact without a name.
+    """
+    full = fields["full_name"]
+    composed = compose_name(*(fields[part] for part in NAME_PARTS))
+    return "" if full in ("", composed) or _is_address(full) else full
 
 
 def changed_fields(
-    patch: dict[str, Any], fields: Fields, card: dict[str, Any], full_name: str
+    patch: dict[str, Any], fields: Fields, card: dict[str, Any], current: Fields
 ) -> Fields:
-    """The *fields* of *patch* that differ from those of *card*.
+    """The *fields* of *patch* that differ from the current values.
 
     *card* is the card that the contact shows. A field is compared with
     the value of the card, not with the stored value: a card that a client
     sends back unchanged changes nothing.
 
-    *full_name* is the stored full name. When it is blank, a derived full
-    name is not written (see ``_keeps_derived_full_name``).
+    *current* holds the full name and the name parts of the contact. The
+    full name depends only on *patch*: the same patch gives the same name
+    (see ``_own_full_name``). A derived name is written as "", so that it
+    follows the parts. Without parts, the full name of *patch* is written
+    as it is: an empty name is then an error.
 
     When the honorific prefix or the form of address changes, all the
     title fields of *fields* are written.
     """
-    served = contact_fields({prop: card.get(prop) for prop in {*patch, "emails"}})
+    served = contact_fields({prop: card.get(prop) for prop in patch})
     changed = {
-        field: value for field, value in fields.items() if served[field] != value
+        field: value
+        for field, value in fields.items()
+        if field != "full_name" and served[field] != value
     }
-    if "full_name" in fields and not full_name:
-        if _keeps_derived_full_name(fields, served):
-            changed.pop("full_name", None)
-        else:
-            changed["full_name"] = fields["full_name"]
+    if "full_name" in fields:
+        full = _own_full_name(fields)
+        parts_changed = any(part in changed for part in NAME_PARTS)
+        if full != _own_full_name(current) or (parts_changed and not full):
+            composed = compose_name(*(fields[part] for part in NAME_PARTS))
+            changed["full_name"] = full or ("" if composed else fields["full_name"])
     if any(field in changed for field in _TITLE_FIELDS):
         changed.update(
             {field: fields[field] for field in _TITLE_FIELDS if field in fields}
