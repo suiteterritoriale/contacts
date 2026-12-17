@@ -192,6 +192,7 @@ name = "contacts"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "apscheduler" },
     { name = "brotli" },
     { name = "defusedxml" },
     { name = "dj-database-url" },
@@ -204,7 +205,6 @@ dependencies = [
     { name = "django-redis" },
     { name = "djangorestframework" },
     { name = "dramatiq", extra = ["redis"] },
-    { name = "dramatiq-crontab", extra = ["sentry"] },
     { name = "drf-spectacular" },
     { name = "drf-standardized-errors" },
     { name = "gunicorn" },
@@ -244,6 +244,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "apscheduler", specifier = "==3.11.3" },
     { name = "brotli", specifier = "==1.2.1" },
     { name = "cryptography", marker = "extra == 'dev'", specifier = "==50.0.1" },
     { name = "defusedxml", specifier = "==0.7.1" },
@@ -258,8 +259,7 @@ requires-dist = [
     { name = "django-lasuite", extras = ["configuration", "oidc-login", "oidc-resource-server"], specifier = "==1.1.0" },
     { name = "django-redis", specifier = "==6.0.0" },
     { name = "djangorestframework", specifier = "==3.18.3" },
-    { name = "dramatiq", extras = ["redis"], specifier = "==1.18.0" },
-    { name = "dramatiq-crontab", extras = ["sentry"], specifier = "==1.2.1" },
+    { name = "dramatiq", extras = ["redis"], specifier = "==1.17.1" },
     { name = "drf-spectacular", specifier = "==0.29.0" },
     { name = "drf-spectacular-sidecar", marker = "extra == 'dev'", specifier = "==2026.1.1" },
     { name = "drf-standardized-errors", specifier = "==0.15.0" },
@@ -577,38 +577,19 @@ wheels = [
 
 [[package]]
 name = "dramatiq"
-version = "1.18.0"
+version = "1.17.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "prometheus-client" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d9/9f/c8be928a88c387ed27344de089278e76d893dc71ad9e4b2a39a61deab0d8/dramatiq-1.18.0.tar.gz", hash = "sha256:5ea436b6e50dae64d4de04f1eb519ad239a6b1ba6315ba1dce1c0c4c1ebedfaf", size = 100868, upload-time = "2025-05-30T12:00:31.913Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c6/7a/6792ddc64a77d22bfd97261b751a7a76cf2f9d62edc59aafb679ac48b77d/dramatiq-1.17.1.tar.gz", hash = "sha256:2675d2f57e0d82db3a7d2a60f1f9c536365349db78c7f8d80a63e4c54697647a", size = 99071, upload-time = "2024-10-26T05:09:28.283Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ac/00/d9ea755cdeda3d498504775b62122b72ba282b91446fd58980171fb1084c/dramatiq-1.18.0-py3-none-any.whl", hash = "sha256:d360f608aa3cd06f5db714bfcd23825dc7098bacfee52aca536b0bb0faae3c69", size = 121231, upload-time = "2025-05-30T12:00:30.199Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/36/925c7afd5db4f1a3f00676b9c3c58f31ff7ae29a347282d86c8d429280a5/dramatiq-1.17.1-py3-none-any.whl", hash = "sha256:951cdc334478dff8e5150bb02a6f7a947d215ee24b5aedaf738eff20e17913df", size = 120382, upload-time = "2024-10-26T05:09:26.436Z" },
 ]
 
 [package.optional-dependencies]
 redis = [
     { name = "redis" },
-]
-
-[[package]]
-name = "dramatiq-crontab"
-version = "1.2.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "apscheduler" },
-    { name = "django" },
-    { name = "dramatiq" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/84/cd/5d766cb58d9166e0513050e072ec05e0a9b5921d84476538de0af19ad11f/dramatiq_crontab-1.2.1.tar.gz", hash = "sha256:6f3b96cd04af2beeddc3cc7f1d3dc303c9b452fe0760d14e132436801ee79320", size = 8362, upload-time = "2026-10-26T15:04:43.669Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/27/c9/5f8cbd88b36bb413ce6e377e7e5545333d8aa73a889df61de6bd827a4fff/dramatiq_crontab-1.2.1-py3-none-any.whl", hash = "sha256:dd1bb0eb95156f248bd73d65056ce39f43a5615f4029d7056381f3845081e132", size = 8914, upload-time = "2026-10-26T15:04:42.308Z" },
-]
-
-[package.optional-dependencies]
-sentry = [
-    { name = "sentry-sdk" },
 ]
 
 [[package]]

@@ -845,12 +845,11 @@ class Base(Configuration):
 
     # pylint: disable=invalid-name
     @property
-    def DRAMATIQ_CRONTAB(self) -> dict[str, str | None]:
-        """Settings of dramatiq-crontab."""
-        return {
-            "REDIS_URL": self.DRAMATIQ_CRONTAB_REDIS_URL
-            or self.DRAMATIQ_BROKER["OPTIONS"].get("url")
-        }
+    def SCHEDULER_REDIS_URL(self) -> str | None:
+        """Redis URL of the scheduler lock."""
+        return self.DRAMATIQ_CRONTAB_REDIS_URL or self.DRAMATIQ_BROKER["OPTIONS"].get(
+            "url"
+        )
 
     # pylint: disable=invalid-name
     @property

@@ -9,11 +9,11 @@ from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import transaction
 
-from dramatiq_crontab import cron
-
 from core.enums import Scope
 from core.task_utils import register_task, set_task_progress
 from core.validators import broken_value_rule, validate_photo
+
+from contacts.scheduler import cron
 
 logger = logging.getLogger(__name__)
 

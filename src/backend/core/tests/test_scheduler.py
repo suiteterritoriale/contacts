@@ -11,8 +11,6 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 from dramatiq.brokers.redis import RedisBroker
-from dramatiq_crontab import scheduler as registry
-from dramatiq_crontab.conf import get_settings
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
 import core.tasks
@@ -48,10 +46,31 @@ class StalledLock:
 )
 def test_purge_schedule(name: str, crontab: str) -> None:
     """Each purge has the expected daily cron schedule, in UTC."""
-    (trigger,) = (job.trigger for job in registry.get_jobs() if job.name == name)
+    (trigger,) = (
+        trigger for trigger, actor in scheduler.JOBS if actor.actor_name == name
+    )
 
     assert str(trigger.timezone) == "UTC"
     assert str(trigger) == str(CronTrigger.from_crontab(crontab))
+
+
+@pytest.mark.parametrize("schedule", ["0 3 * * 1", "0 3 * * Mon-5", "0 3 * *"])
+def test_cron_rejects_a_bad_schedule(schedule: str) -> None:
+    """A bad schedule or a day of week as a number fails when the module loads."""
+    with pytest.raises(ValueError):
+        scheduler.cron(schedule)
+
+
+def test_cron_accepts_a_day_name() -> None:
+    """The day of week can be a name."""
+    trigger = CronTrigger.from_crontab("0 3 * * Mon")
+    actor = mock.Mock(actor_name="weekly_task", fn=lambda: None)
+    with mock.patch.object(scheduler, "JOBS", []) as jobs:
+        assert scheduler.cron("0 3 * * Mon")(actor) is actor
+
+    ((registered, registered_actor),) = jobs
+    assert str(registered) == str(trigger)
+    assert registered_actor is actor
 
 
 @pytest.mark.parametrize(
@@ -153,6 +172,7 @@ def test_broker_client_gets_socket_timeouts() -> None:
 
 def test_refresh_interval_leaves_room_for_socket_timeout() -> None:
     """The refresh interval and one socket timeout are less than the lock TTL."""
-    conf = get_settings()
-
-    assert conf.LOCK_REFRESH_INTERVAL + scheduler.REDIS_TIMEOUT < conf.LOCK_TIMEOUT
+    assert (
+        scheduler.LOCK_REFRESH_INTERVAL + scheduler.REDIS_TIMEOUT
+        < scheduler.LOCK_TIMEOUT
+    )

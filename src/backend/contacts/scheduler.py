@@ -15,15 +15,16 @@ from contextlib import suppress
 from datetime import datetime
 from typing import Any, NoReturn
 
+from django.conf import settings
 from django.utils import timezone
 
 import dramatiq
 import redis
 from apscheduler.schedulers.background import BackgroundScheduler
-from dramatiq_crontab import scheduler as registry
-from dramatiq_crontab.conf import get_settings
+from apscheduler.triggers.cron import CronTrigger
 from redis.exceptions import LockError, RedisError
 from redis.lock import Lock
+from sentry_sdk.crons import monitor
 
 logger = logging.getLogger(__name__)
 
@@ -36,10 +37,39 @@ LOCK_NAME = "contacts:dramatiq-scheduler"
 # The worker can run the task later still, when the queue is busy.
 MISFIRE_GRACE_TIME = 5 * 60
 
+# TTL of the lock and interval between two renewals, in seconds.
+LOCK_TIMEOUT = 10
+LOCK_REFRESH_INTERVAL = 5
+
 # Limit in seconds of each Redis connection and socket wait. A renewal can
 # still take longer than the lock TTL. Thus the scheduler also checks a local
 # lease before it sends a task.
 REDIS_TIMEOUT = 2
+
+
+# The periodic tasks that ``@cron`` declares.
+JOBS: list[tuple[CronTrigger, dramatiq.Actor]] = []
+
+
+def cron(schedule: str) -> Callable[[dramatiq.Actor], dramatiq.Actor]:
+    """Send the actor at each time of ``schedule``, a five-field crontab.
+
+    The day of week must be a name, such as ``Mon``, or ``*``. APScheduler reads
+    ``0`` as Monday, but crontab reads it as Sunday. The actor sends a Sentry
+    cron check-in each time it runs.
+    """
+    if any(char.isdigit() for char in schedule.rsplit(maxsplit=1)[-1]):
+        raise ValueError(f"Use a day name in the day of week: {schedule!r}")
+    trigger = CronTrigger.from_crontab(
+        schedule, timezone=timezone.get_default_timezone()
+    )
+
+    def register(actor: dramatiq.Actor) -> dramatiq.Actor:
+        actor.fn = monitor(actor.actor_name)(actor.fn)
+        JOBS.append((trigger, actor))
+        return actor
+
+    return register
 
 
 class Lease:
@@ -90,20 +120,15 @@ def _when_held(func: Callable[..., Any], lease: Lease) -> Callable[..., Any]:
 def _build_scheduler(lease: Lease | None = None) -> BackgroundScheduler:
     """Return a paused scheduler with the ``@cron`` jobs.
 
-    The ``@cron`` decorators add the jobs to the scheduler of dramatiq-crontab,
-    which never starts. This function copies the jobs to a scheduler that can
-    pause and resume when the lock changes hands. With a ``lease``, the
-    scheduler checks the lease before it sends each task.
+    With a ``lease``, the scheduler checks the lease before it sends each task.
     """
     sched = BackgroundScheduler(timezone=timezone.get_default_timezone())
-    for job in registry.get_jobs():
+    for trigger, actor in JOBS:
         sched.add_job(
-            _when_held(job.func, lease) if lease else job.func,
-            trigger=job.trigger,
-            args=job.args,
-            kwargs=job.kwargs,
-            id=job.id,
-            name=job.name,
+            _when_held(actor.send, lease) if lease else actor.send,
+            trigger=trigger,
+            id=actor.actor_name,
+            name=actor.actor_name,
             misfire_grace_time=MISFIRE_GRACE_TIME,
         )
     sched.start(paused=True)
@@ -196,15 +221,12 @@ def run_scheduler() -> NoReturn:
     blocks then try to release the lock. They ignore a Redis error.
     """
     _set_broker_timeouts()
-    conf = get_settings()
-    refresh = conf.LOCK_REFRESH_INTERVAL  # pylint: disable=no-member
-    ttl = conf.LOCK_TIMEOUT  # pylint: disable=no-member
+    url = settings.SCHEDULER_REDIS_URL
+    if not url:
+        _run_without_lock(LOCK_REFRESH_INTERVAL)
 
-    if not conf.REDIS_URL:  # pylint: disable=no-member
-        _run_without_lock(refresh)
-
-    lease = Lease(ttl)
-    lock = _make_lock(conf.REDIS_URL, ttl)  # pylint: disable=no-member
+    lease = Lease(LOCK_TIMEOUT)
+    lock = _make_lock(url, LOCK_TIMEOUT)
     sched = _build_scheduler(lease)
     logger.info("Scheduler ready with %d job(s).", len(sched.get_jobs()))
 
@@ -217,9 +239,9 @@ def run_scheduler() -> NoReturn:
                 logger.exception("Cannot reach Redis to get the scheduler lock.")
                 acquired = False
             if not acquired:
-                time.sleep(refresh)
+                time.sleep(LOCK_REFRESH_INTERVAL)
                 continue
             lease.start(since)
-            _hold(lock, sched, lease, refresh)
+            _hold(lock, sched, lease, LOCK_REFRESH_INTERVAL)
     finally:
         sched.shutdown(wait=False)

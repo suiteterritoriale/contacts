@@ -2,9 +2,9 @@
 
 from django.core.management import call_command
 
-from dramatiq_crontab import cron
-
 from core.task_utils import register_task
+
+from contacts.scheduler import cron
 
 
 @cron("30 3 * * *")
