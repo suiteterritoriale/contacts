@@ -28,7 +28,7 @@ from django.db.models import Max, OuterRef, Prefetch, Q, Subquery
 
 from core.enums import Scope
 from core.models import Contact, ContactGroup, ContactLabel
-from core.services.vcf_service import (
+from core.services.vcf import (
     card_format,
     card_uid,
     ref_uids,
@@ -324,7 +324,7 @@ def render_card(user, book, card):
 # ``urn:contacts:sync:<card format>:<organization id>:<seq>``, where seq is
 # a change-journal number (see carddav.models). Journal numbers are counted
 # per organization, so the token names the organization it counts in. A
-# token of another card format (``vcf_service.card_format``) is refused, so
+# token of another card format (``vcf.card_format``) is refused, so
 # the client syncs all the cards again.
 SYNC_TOKEN_PREFIX = "urn:contacts:sync:"  # noqa: S105  (a URN, not a secret)
 

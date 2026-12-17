@@ -2,7 +2,7 @@
 
 from django.core.exceptions import ValidationError
 
-from core.services.vcf_service import contains_vcard
+from core.services.vcf import contains_vcard
 
 
 def validate_import_file(file_format, data):

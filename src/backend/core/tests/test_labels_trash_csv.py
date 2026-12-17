@@ -833,7 +833,7 @@ def test_import_drops_an_unusable_photo_but_keeps_the_card(user, monkeypatch):
             0,
         )
 
-    monkeypatch.setattr("core.services.vcf_service.parse_vcf_file", parse)
+    monkeypatch.setattr("core.services.vcf.parse_vcf_file", parse)
     result = import_contacts(user, "vcf", b"")
 
     assert result["imported"] == 1

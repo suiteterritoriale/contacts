@@ -18,8 +18,8 @@ import pytest
 
 from core import factories, models
 from core.enums import ChannelScope
-from core.services import correspondents, vcf_service
-from core.services.vcf_service import parse_vcf
+from core.services import correspondents
+from core.services.vcf import parse_vcf, serialization
 
 from carddav import storage, views
 from carddav.models import CardName, ContactChange
@@ -793,7 +793,7 @@ def test_a_new_card_format_version_changes_etags_and_forces_a_resync(
     etag = get(auth, url)["ETag"]
     _first, token = sync(auth, PERSONAL)
     monkeypatch.setattr(
-        vcf_service, "CARD_FORMAT_VERSION", vcf_service.CARD_FORMAT_VERSION + 1
+        serialization, "CARD_FORMAT_VERSION", serialization.CARD_FORMAT_VERSION + 1
     )
 
     assert get(auth, url)["ETag"] != etag

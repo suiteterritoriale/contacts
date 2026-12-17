@@ -159,7 +159,7 @@ def _known_contacts(user, scope=Scope.PERSONAL):
     than creating a copy.
     """
     from core.models import Contact  # noqa: PLC0415
-    from core.services.vcf_service import stored_uid  # noqa: PLC0415
+    from core.services.vcf import stored_uid  # noqa: PLC0415
 
     known = {}
     rows = (
@@ -214,7 +214,7 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
     caller.
     """
     from core.services.csv_service import parse_csv_file  # noqa: PLC0415
-    from core.services.vcf_service import (  # noqa: PLC0415
+    from core.services.vcf import (  # noqa: PLC0415
         parse_vcf_file,
         stored_uid,
     )
@@ -325,7 +325,7 @@ def _import_groups(user, groups, uids, scope=Scope.PERSONAL):
     *scope* carrying that UID. A member naming neither is left out.
     """
     from core.models import ContactGroup, ContactGroupMembership  # noqa: PLC0415
-    from core.services.vcf_service import ref_uids  # noqa: PLC0415
+    from core.services.vcf import ref_uids  # noqa: PLC0415
 
     count = 0
     for fields in groups:
@@ -364,7 +364,7 @@ def _contacts_with_uids(user, uids, scope):
     from django.db.models import Q  # noqa: PLC0415
 
     from core.models import Contact  # noqa: PLC0415
-    from core.services.vcf_service import card_uid  # noqa: PLC0415
+    from core.services.vcf import card_uid  # noqa: PLC0415
 
     if not uids:
         return set()

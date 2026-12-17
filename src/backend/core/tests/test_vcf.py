@@ -10,7 +10,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from core import factories, models, tasks
-from core.services.vcf_service import parse_vcf, parse_vcf_file, serialize_contacts
+from core.services.vcf import parse_vcf, parse_vcf_file, serialize_contacts
 from core.tasks import import_contacts
 
 pytestmark = pytest.mark.django_db

@@ -1,12 +1,12 @@
 """Writing group cards: a user's own groups and their members.
 
 A group card names its members by UID (see
-``core.services.vcf_service.serialize_group``). Only cards of the personal
+``core.services.vcf.serialize_group``). Only cards of the personal
 book can be named: that is where clients send group cards.
 """
 
 from core.models import ContactGroup, ContactGroupMembership
-from core.services.vcf_service import PENDING_MEMBERS, card_uid, ref_uids
+from core.services.vcf import PENDING_MEMBERS, card_uid, ref_uids
 
 from carddav import storage
 from carddav.signals import record_group

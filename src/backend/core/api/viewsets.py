@@ -740,7 +740,7 @@ class ContactViewSet(ActingUserMixin, SerializerPerActionMixin, viewsets.ModelVi
     def export_vcf(self, request, **kwargs):
         """Export the user's personal contacts as a vCard (.vcf) file."""
         # pylint: disable-next=import-outside-toplevel
-        from core.services.vcf_service import serialize_contacts  # noqa: PLC0415
+        from core.services.vcf import serialize_contacts  # noqa: PLC0415
 
         payload = serialize_contacts(self._exported_contacts(request))
         http_response = HttpResponse(payload, content_type="text/vcard")

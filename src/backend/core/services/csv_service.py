@@ -325,7 +325,7 @@ def parse_csv(data):
     """Parse CSV bytes/str into Contact field dicts.
 
     Returns ``(cards, errors)``; each card holds the same Contact fields and
-    ``label_names`` as a ``vcf_service.parse_vcf`` card, without ``photo``
+    ``label_names`` as a ``vcf.parse_vcf`` card, without ``photo``
     or ``vcard_extra``. A card also holds ``line``: the line of the file
     where its row starts, counted from 1, header included. Raises
     ``NoKnownColumnError`` as ``parse_csv_file``.
