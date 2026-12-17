@@ -149,9 +149,12 @@ class ContactCardSerializer(_CardSerializer):
             ),
             "scope": serializers.ChoiceField(
                 choices=[scope.value for scope in Scope],
-                help_text="personal: a contact of the user, or an address "
-                "collected from the user's interactions. organization: a "
-                "contact that the organization shares.",
+                help_text="The address book that the contact is in. personal: "
+                "a contact of the user, or an address collected from the "
+                "user's interactions. organization: a contact that the "
+                "organization shares. The private copy that a user keeps of "
+                "an organization contact is also organization, but its "
+                "changes are private to the user.",
             ),
             "isCollected": serializers.BooleanField(
                 required=False,

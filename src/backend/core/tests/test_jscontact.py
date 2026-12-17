@@ -235,7 +235,35 @@ def test_an_overlay_shows_merged_under_its_own_uid():
     assert card["name"]["full"] == "Claire D."
     assert card["emails"]["e1"]["address"] == "claire@brigny.example"
     assert card["titles"]["t1"]["name"] == "Agent"
-    assert card["numerique.gouv.fr:scope"] == "personal"
+
+
+@pytest.mark.parametrize(
+    ("owned", "scope"),
+    [(False, Scope.ORGANIZATION), (True, Scope.PERSONAL)],
+    ids=["organization-contact", "synced-personal-contact"],
+)
+def test_an_overlay_has_the_scope_of_its_parent(owned, scope):
+    """An overlay is in the address book of the contact that it overlays."""
+    user = factories.UserFactory()
+    synced = factories.ContactFactory(
+        owner=user if owned else None,
+        organization=user.organization,
+        scope=scope,
+        source="ldap",
+        external_id="1",
+    )
+    overlay = models.Contact(
+        owner=user,
+        organization=user.organization,
+        overlay_of=synced,
+        full_name="Claire D.",
+        overridden_fields=["full_name"],
+    )
+    overlay.save()
+
+    card = jscontact.contact_card(overlay)
+
+    assert card["numerique.gouv.fr:scope"] == scope
 
 
 def test_a_group_card():
