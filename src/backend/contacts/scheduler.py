@@ -30,25 +30,25 @@ logger = logging.getLogger(__name__)
 
 # The prefix keeps this lock apart from the locks of other apps that use the
 # same Redis.
-LOCK_NAME = "contacts:dramatiq-scheduler"
+_LOCK_NAME = "contacts:dramatiq-scheduler"
 
 # How late in seconds the scheduler can send a task. APScheduler skips a run
 # that is later than this, and the next run of a daily job is one day later.
 # The worker can run the task later still, when the queue is busy.
-MISFIRE_GRACE_TIME = 5 * 60
+_MISFIRE_GRACE_TIME = 5 * 60
 
 # TTL of the lock and interval between two renewals, in seconds.
-LOCK_TIMEOUT = 10
-LOCK_REFRESH_INTERVAL = 5
+_LOCK_TIMEOUT = 10
+_LOCK_REFRESH_INTERVAL = 5
 
 # Limit in seconds of each Redis connection and socket wait. A renewal can
 # still take longer than the lock TTL. Thus the scheduler also checks a local
 # lease before it sends a task.
-REDIS_TIMEOUT = 2
+_REDIS_TIMEOUT = 2
 
 
 # The periodic tasks that ``@cron`` declares.
-JOBS: list[tuple[CronTrigger, dramatiq.Actor]] = []
+_JOBS: list[tuple[CronTrigger, dramatiq.Actor]] = []
 
 
 def cron(schedule: str) -> Callable[[dramatiq.Actor], dramatiq.Actor]:
@@ -70,16 +70,16 @@ def cron(schedule: str) -> Callable[[dramatiq.Actor], dramatiq.Actor]:
     def register(actor: dramatiq.Actor) -> dramatiq.Actor:
         # The actor name is the job id: a second schedule would stop the
         # scheduler when it starts.
-        if any(other.actor_name == actor.actor_name for _, other in JOBS):
+        if any(other.actor_name == actor.actor_name for _, other in _JOBS):
             raise ValueError(f"{actor.actor_name} already has a schedule.")
         actor.fn = monitor(actor.actor_name)(actor.fn)
-        JOBS.append((trigger, actor))
+        _JOBS.append((trigger, actor))
         return actor
 
     return register
 
 
-class Lease:
+class _Lease:
     """Local time limit to send tasks, after the worker gets or renews the lock.
 
     The lease starts when the worker sends the Redis request, not when Redis
@@ -106,7 +106,7 @@ class Lease:
         return time.monotonic() < self._deadline
 
 
-def _when_held(func: Callable[..., Any], lease: Lease) -> Callable[..., Any]:
+def _when_held(func: Callable[..., Any], lease: _Lease) -> Callable[..., Any]:
     """Wrap ``func`` so that it skips a run when ``lease`` has ended.
 
     The check occurs before the run. The lease can end while ``func`` runs.
@@ -124,19 +124,19 @@ def _when_held(func: Callable[..., Any], lease: Lease) -> Callable[..., Any]:
     return wrapper
 
 
-def _build_scheduler(lease: Lease | None = None) -> BackgroundScheduler:
+def _build_scheduler(lease: _Lease | None = None) -> BackgroundScheduler:
     """Return a paused scheduler with the ``@cron`` jobs.
 
     With a ``lease``, the scheduler checks the lease before it sends each task.
     """
     sched = BackgroundScheduler(timezone=timezone.get_default_timezone())
-    for trigger, actor in JOBS:
+    for trigger, actor in _JOBS:
         sched.add_job(
             _when_held(actor.send, lease) if lease else actor.send,
             trigger=trigger,
             id=actor.actor_name,
             name=actor.actor_name,
-            misfire_grace_time=MISFIRE_GRACE_TIME,
+            misfire_grace_time=_MISFIRE_GRACE_TIME,
         )
     sched.start(paused=True)
     return sched
@@ -145,9 +145,9 @@ def _build_scheduler(lease: Lease | None = None) -> BackgroundScheduler:
 def _make_lock(url: str, ttl: float) -> Lock:
     """Return the scheduler lock, on a Redis client with bounded timeouts."""
     client = redis.Redis.from_url(
-        url, socket_timeout=REDIS_TIMEOUT, socket_connect_timeout=REDIS_TIMEOUT
+        url, socket_timeout=_REDIS_TIMEOUT, socket_connect_timeout=_REDIS_TIMEOUT
     )
-    return client.lock(LOCK_NAME, timeout=ttl, thread_local=False)
+    return client.lock(_LOCK_NAME, timeout=ttl, thread_local=False)
 
 
 def _set_broker_timeouts() -> None:
@@ -162,7 +162,7 @@ def _set_broker_timeouts() -> None:
     if client is None:
         return
     client.connection_pool.connection_kwargs.update(
-        socket_timeout=REDIS_TIMEOUT, socket_connect_timeout=REDIS_TIMEOUT
+        socket_timeout=_REDIS_TIMEOUT, socket_connect_timeout=_REDIS_TIMEOUT
     )
 
 
@@ -178,7 +178,9 @@ def _resume(sched: BackgroundScheduler) -> None:
     sched.resume()
 
 
-def _hold(lock: Lock, sched: BackgroundScheduler, lease: Lease, refresh: float) -> None:
+def _hold(
+    lock: Lock, sched: BackgroundScheduler, lease: _Lease, refresh: float
+) -> None:
     """Run the scheduler and renew the lock, until this worker loses the lock."""
     logger.info("This worker holds the scheduler lock.")
     try:
@@ -230,10 +232,10 @@ def run_scheduler() -> NoReturn:
     _set_broker_timeouts()
     url = settings.SCHEDULER_REDIS_URL
     if not url:
-        _run_without_lock(LOCK_REFRESH_INTERVAL)
+        _run_without_lock(_LOCK_REFRESH_INTERVAL)
 
-    lease = Lease(LOCK_TIMEOUT)
-    lock = _make_lock(url, LOCK_TIMEOUT)
+    lease = _Lease(_LOCK_TIMEOUT)
+    lock = _make_lock(url, _LOCK_TIMEOUT)
     sched = _build_scheduler(lease)
     logger.info("Scheduler ready with %d job(s).", len(sched.get_jobs()))
 
@@ -246,9 +248,9 @@ def run_scheduler() -> NoReturn:
                 logger.exception("Cannot reach Redis to get the scheduler lock.")
                 acquired = False
             if not acquired:
-                time.sleep(LOCK_REFRESH_INTERVAL)
+                time.sleep(_LOCK_REFRESH_INTERVAL)
                 continue
             lease.start(since)
-            _hold(lock, sched, lease, LOCK_REFRESH_INTERVAL)
+            _hold(lock, sched, lease, _LOCK_REFRESH_INTERVAL)
     finally:
         sched.shutdown(wait=False)

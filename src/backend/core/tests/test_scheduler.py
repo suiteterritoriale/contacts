@@ -47,7 +47,7 @@ class StalledLock:
 def test_purge_schedule(name: str, crontab: str) -> None:
     """Each purge has the expected daily cron schedule, in UTC."""
     (trigger,) = (
-        trigger for trigger, actor in scheduler.JOBS if actor.actor_name == name
+        trigger for trigger, actor in scheduler._JOBS if actor.actor_name == name
     )
 
     assert str(trigger.timezone) == "UTC"
@@ -67,7 +67,7 @@ def test_cron_accepts_a_day_name() -> None:
     """The day of week can be a name."""
     trigger = CronTrigger.from_crontab("0 3 * * Mon")
     actor = mock.Mock(actor_name="weekly_task", fn=lambda: None)
-    with mock.patch.object(scheduler, "JOBS", []) as jobs:
+    with mock.patch.object(scheduler, "_JOBS", []) as jobs:
         assert scheduler.cron("0 3 * * Mon")(actor) is actor
 
     ((registered, registered_actor),) = jobs
@@ -78,7 +78,7 @@ def test_cron_accepts_a_day_name() -> None:
 def test_cron_rejects_a_second_schedule() -> None:
     """An actor can have one schedule only."""
     actor = mock.Mock(actor_name="daily_task", fn=lambda: None)
-    with mock.patch.object(scheduler, "JOBS", []) as jobs:
+    with mock.patch.object(scheduler, "_JOBS", []) as jobs:
         scheduler.cron("0 3 * * *")(actor)
         with pytest.raises(ValueError):
             scheduler.cron("0 4 * * *")(actor)
@@ -143,7 +143,7 @@ def test_no_task_is_sent_after_the_lease_expires() -> None:
     """
     ttl = 0.3
     sent = []
-    lease = scheduler.Lease(ttl)
+    lease = scheduler._Lease(ttl)
     sched = BackgroundScheduler()
     sched.add_job(
         scheduler._when_held(lambda: sent.append(time.monotonic()), lease),
@@ -168,8 +168,8 @@ def test_lock_client_sets_socket_timeouts() -> None:
     lock = scheduler._make_lock("redis://redis:6379/0", ttl=10)
 
     options = lock.redis.connection_pool.connection_kwargs
-    assert options["socket_timeout"] == scheduler.REDIS_TIMEOUT
-    assert options["socket_connect_timeout"] == scheduler.REDIS_TIMEOUT
+    assert options["socket_timeout"] == scheduler._REDIS_TIMEOUT
+    assert options["socket_connect_timeout"] == scheduler._REDIS_TIMEOUT
 
 
 def test_broker_client_gets_socket_timeouts() -> None:
@@ -179,13 +179,13 @@ def test_broker_client_gets_socket_timeouts() -> None:
         scheduler._set_broker_timeouts()
 
     options = broker.client.connection_pool.connection_kwargs
-    assert options["socket_timeout"] == scheduler.REDIS_TIMEOUT
-    assert options["socket_connect_timeout"] == scheduler.REDIS_TIMEOUT
+    assert options["socket_timeout"] == scheduler._REDIS_TIMEOUT
+    assert options["socket_connect_timeout"] == scheduler._REDIS_TIMEOUT
 
 
 def test_refresh_interval_leaves_room_for_socket_timeout() -> None:
     """The refresh interval and one socket timeout are less than the lock TTL."""
     assert (
-        scheduler.LOCK_REFRESH_INTERVAL + scheduler.REDIS_TIMEOUT
-        < scheduler.LOCK_TIMEOUT
+        scheduler._LOCK_REFRESH_INTERVAL + scheduler._REDIS_TIMEOUT
+        < scheduler._LOCK_TIMEOUT
     )
