@@ -54,7 +54,9 @@ def test_purge_schedule(name: str, crontab: str) -> None:
     assert str(trigger) == str(CronTrigger.from_crontab(crontab))
 
 
-@pytest.mark.parametrize("schedule", ["0 3 * * 1", "0 3 * * Mon-5", "0 3 * *"])
+@pytest.mark.parametrize(
+    "schedule", ["0 3 * * 1", "0 3 * * Mon-5", "0 3 * *", "", "  ", "0 3 * * * *"]
+)
 def test_cron_rejects_a_bad_schedule(schedule: str) -> None:
     """A bad schedule or a day of week as a number fails when the module loads."""
     with pytest.raises(ValueError):
@@ -71,6 +73,17 @@ def test_cron_accepts_a_day_name() -> None:
     ((registered, registered_actor),) = jobs
     assert str(registered) == str(trigger)
     assert registered_actor is actor
+
+
+def test_cron_rejects_a_second_schedule() -> None:
+    """An actor can have one schedule only."""
+    actor = mock.Mock(actor_name="daily_task", fn=lambda: None)
+    with mock.patch.object(scheduler, "JOBS", []) as jobs:
+        scheduler.cron("0 3 * * *")(actor)
+        with pytest.raises(ValueError):
+            scheduler.cron("0 4 * * *")(actor)
+
+    assert len(jobs) == 1
 
 
 @pytest.mark.parametrize(

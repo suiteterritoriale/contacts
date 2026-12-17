@@ -54,17 +54,24 @@ JOBS: list[tuple[CronTrigger, dramatiq.Actor]] = []
 def cron(schedule: str) -> Callable[[dramatiq.Actor], dramatiq.Actor]:
     """Send the actor at each time of ``schedule``, a five-field crontab.
 
-    The day of week must be a name, such as ``Mon``, or ``*``. APScheduler reads
-    ``0`` as Monday, but crontab reads it as Sunday. The actor sends a Sentry
-    cron check-in each time it runs.
+    An actor can have one schedule only. The day of week must be a name, such
+    as ``Mon``, or ``*``: APScheduler reads ``0`` as Monday, but crontab reads
+    it as Sunday. The actor sends a Sentry cron check-in each time it runs.
     """
-    if any(char.isdigit() for char in schedule.rsplit(maxsplit=1)[-1]):
+    fields = schedule.split()
+    if len(fields) != 5:
+        raise ValueError(f"Expected a five-field crontab: {schedule!r}")
+    if any(char.isdigit() for char in fields[-1]):
         raise ValueError(f"Use a day name in the day of week: {schedule!r}")
     trigger = CronTrigger.from_crontab(
         schedule, timezone=timezone.get_default_timezone()
     )
 
     def register(actor: dramatiq.Actor) -> dramatiq.Actor:
+        # The actor name is the job id: a second schedule would stop the
+        # scheduler when it starts.
+        if any(other.actor_name == actor.actor_name for _, other in JOBS):
+            raise ValueError(f"{actor.actor_name} already has a schedule.")
         actor.fn = monitor(actor.actor_name)(actor.fn)
         JOBS.append((trigger, actor))
         return actor
