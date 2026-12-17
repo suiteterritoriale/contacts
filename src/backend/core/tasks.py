@@ -72,7 +72,7 @@ def _rejection(fields):
     """Why this card cannot become a contact, as ``(reason, value)``.
 
     Checks two of the rules that ``ContactSerializer`` applies to a create:
-    the card has a name, and its emails, phones, addresses and URLs obey
+    the card has a name or an email, and its emails, phones, addresses and URLs obey
     the value rules of ``core.validators``. Returns ``("", "")`` when the
     card breaks neither. The creation of the contact can still fail for
     another reason.
@@ -82,7 +82,7 @@ def _rejection(fields):
     ``full_name``. The parsers give safe types and no blank value, so these
     two value rules need no check.
     """
-    if not fields["full_name"].strip():
+    if not fields["full_name"].strip() and not fields.get("emails"):
         return "no_name", ""
     for field in ("emails", "phones", "addresses", "urls"):
         reason, value = broken_value_rule(field, fields.get(field, []))
