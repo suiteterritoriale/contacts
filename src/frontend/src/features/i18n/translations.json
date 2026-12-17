@@ -450,7 +450,7 @@
           "card": "Card {{entry}}",
           "reasons": {
             "unreadable": "Part of the file could not be read.",
-            "no_name": "no name.",
+            "no_name": "no name and no email.",
             "invalid_email": "“{{value}}” is not a valid email address.",
             "invalid_phone": "“{{value}}” is too long for a phone number.",
             "invalid_url": "“{{value}}” is not a valid website address.",
@@ -957,7 +957,7 @@
           "card": "Fiche {{entry}}",
           "reasons": {
             "unreadable": "Une partie du fichier n'a pas pu être lue.",
-            "no_name": "pas de nom.",
+            "no_name": "ni nom ni adresse e-mail.",
             "invalid_email": "« {{value}} » n'est pas une adresse e-mail valide.",
             "invalid_phone": "« {{value}} » est trop long pour un numéro de téléphone.",
             "invalid_url": "« {{value}} » n'est pas une adresse de site web valide.",
@@ -1464,7 +1464,7 @@
           "card": "Kaart {{entry}}",
           "reasons": {
             "unreadable": "Een deel van het bestand kon niet worden gelezen.",
-            "no_name": "geen naam.",
+            "no_name": "geen naam en geen e-mailadres.",
             "invalid_email": "“{{value}}” is geen geldig e-mailadres.",
             "invalid_phone": "“{{value}}” is te lang voor een telefoonnummer.",
             "invalid_url": "“{{value}}” is geen geldig websiteadres.",

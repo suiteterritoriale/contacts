@@ -534,6 +534,37 @@ def test_a_nameless_card_sent_back_writes_nothing(api, user):
     assert ContactChange.objects.get(contact_id=bob.pk).seq == seq
 
 
+@pytest.mark.parametrize(
+    ("scope", "emails"),
+    [
+        ("personal", ("bob@example.org",)),
+        ("organization", ("bob@example.org",)),
+        ("personal", ()),
+    ],
+    ids=["personal", "organization", "no-address"],
+)
+def test_an_address_stored_as_the_name_sent_back_writes_nothing(
+    api, user, scope, emails
+):
+    """The stored full name sent back unchanged is kept, also an address."""
+    owner = {"org": user.organization} if scope == "organization" else {}
+    bob = contact(
+        None if owner else user, **owner, full_name="bob@example.org", emails=emails
+    )
+    seq = ContactChange.objects.get(contact_id=bob.pk).seq
+    card = _patch(api, bob, {}).json()
+
+    response = _patch(api, bob, card)
+
+    assert response.status_code == 200
+    assert card_id(response.json()) == str(bob.pk)
+    assert response.json()["name"] == {"full": "bob@example.org"}
+    assert not models.Contact.objects.filter(overlay_of=bob).exists()
+    bob.refresh_from_db()
+    assert bob.full_name == "bob@example.org"
+    assert ContactChange.objects.get(contact_id=bob.pk).seq == seq
+
+
 def test_a_nameless_contact_shows_its_new_address(api, user):
     """A card sent back with a new address shows this address as the name."""
     bob = _nameless(user)

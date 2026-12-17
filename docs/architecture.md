@@ -134,7 +134,7 @@ The REST paths on this page are relative to `/api/v1.0/`.
   its name and its UID. Without a UID (a CSV row), such a card matches
   nothing, and each import adds it. Trashed contacts count as matches, and
   a matched trashed contact is restored. The import rejects a card that
-  breaks a rule of a REST create: a name and valid values. The result
+  breaks a rule of a REST create: a name or an email, and valid values. The result
   of the task gives the reason. A CSV file with no known column fails
   with the reason `no_known_column`. The result names the CSV columns
   that have data but that the import does not read (`ignored_columns`, at

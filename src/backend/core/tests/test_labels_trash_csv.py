@@ -675,7 +675,8 @@ def test_csv_failed_rows_give_one_traceback(csv_log, monkeypatch):
 def test_import_applies_the_api_rules(user):
     data = (
         "prenom,nom,email,telephone\n"
-        ",,nobody@example.org,\n"  # no name
+        ",,,+33199000406\n"  # no name and no email
+        ",,nobody@example.org,\n"  # an email alone: fine
         "Paul,Durand,,\n"  # a name alone: fine
         "Anne,Bad,not-an-email,\n"  # invalid email
         "Luc,Phone,,+33199000405\n"  # phone only: fine
@@ -683,13 +684,13 @@ def test_import_applies_the_api_rules(user):
     )
     result = import_contacts(user, "csv", data.encode())
 
-    assert result["imported"] == 3
+    assert result["imported"] == 4
     assert result["errors"] == 2
     reasons = [detail["reason"] for detail in result["error_details"]]
     assert reasons == ["no_name", "invalid_email"]
     assert set(
         models.Contact.objects.filter(owner=user).values_list("full_name", flat=True)
-    ) == {"Paul Durand", "Luc Phone", "Jeanne"}
+    ) == {"", "Paul Durand", "Luc Phone", "Jeanne"}
 
 
 def test_import_does_not_match_a_row_with_only_a_name(user):
