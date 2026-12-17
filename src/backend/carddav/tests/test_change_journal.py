@@ -286,7 +286,7 @@ def test_purge_keeps_the_highest_mark(user):
 
 def test_purge_deletes_in_batches(user, monkeypatch):
     """The purge goes on until no old tombstone is left."""
-    monkeypatch.setattr(purge_carddav_changes, "BATCH_SIZE", 2)
+    monkeypatch.setattr(purge_carddav_changes, "_BATCH_SIZE", 2)
     gone_ids = []
     for _ in range(5):
         gone = factories.ContactFactory(owner=user)
@@ -305,7 +305,7 @@ def test_purge_deletes_in_batches(user, monkeypatch):
 
 def test_purge_goes_on_after_a_batch_that_another_purge_deleted(user, monkeypatch):
     """Another purge deletes the first batch first. This purge does the rest."""
-    monkeypatch.setattr(purge_carddav_changes, "BATCH_SIZE", 2)
+    monkeypatch.setattr(purge_carddav_changes, "_BATCH_SIZE", 2)
     gone_ids = []
     for _ in range(5):
         gone = factories.ContactFactory(owner=user)

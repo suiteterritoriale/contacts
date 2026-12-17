@@ -16,12 +16,12 @@ from core.models import Contact, User
 
 # Each batch commits alone. A purge that stops keeps the batches it
 # committed, and the next run goes on.
-BATCH_SIZE = 500
+_BATCH_SIZE = 500
 
 
 @transaction.atomic
-def purge_batch(cutoff: datetime) -> int | None:
-    """Delete up to BATCH_SIZE contacts trashed before *cutoff*.
+def _purge_batch(cutoff: datetime) -> int | None:
+    """Delete up to _BATCH_SIZE contacts trashed before *cutoff*.
 
     Return None when no expired contact is left. Return 0 when other
     transactions restored or deleted all the contacts of the batch before
@@ -31,7 +31,7 @@ def purge_batch(cutoff: datetime) -> int | None:
     contact that a user restored.
     """
     expired = Contact.objects.filter(deleted_at__lt=cutoff)
-    ids = list(expired.order_by("pk").values_list("pk", flat=True)[:BATCH_SIZE])
+    ids = list(expired.order_by("pk").values_list("pk", flat=True)[:_BATCH_SIZE])
     if not ids:
         return None
     # Users before contacts, the lock order of the permanent delete.
@@ -55,6 +55,6 @@ class Command(BaseCommand):
         """Run the purge."""
         cutoff = timezone.now() - timedelta(days=int(settings.TRASHBIN_CUTOFF_DAYS))
         purged = 0
-        while (deleted := purge_batch(cutoff)) is not None:
+        while (deleted := _purge_batch(cutoff)) is not None:
             purged += deleted
         self.stdout.write(self.style.SUCCESS(f"Purged {purged} contact(s)."))

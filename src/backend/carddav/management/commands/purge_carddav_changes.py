@@ -25,12 +25,12 @@ from core.models import Contact, ContactGroup
 from carddav.models import CardName, ContactChange, PurgeMark
 
 # Each batch commits alone, with the purge marks of its rows.
-BATCH_SIZE = 1000
+_BATCH_SIZE = 1000
 
 
 @transaction.atomic
-def purge_batch(cutoff: datetime) -> int | None:
-    """Delete up to BATCH_SIZE tombstones older than *cutoff*.
+def _purge_batch(cutoff: datetime) -> int | None:
+    """Delete up to _BATCH_SIZE tombstones older than *cutoff*.
 
     Record the purge mark of each book first, in the same transaction.
     Return None when no old tombstone is left. Return 0 when another purge
@@ -41,7 +41,7 @@ def purge_batch(cutoff: datetime) -> int | None:
         Q(is_group=False, contact_id__in=Contact.objects.values("pk"))
         | Q(is_group=True, contact_id__in=ContactGroup.objects.values("pk"))
     )
-    ids = list(tombstones.order_by("seq").values_list("pk", flat=True)[:BATCH_SIZE])
+    ids = list(tombstones.order_by("seq").values_list("pk", flat=True)[:_BATCH_SIZE])
     if not ids:
         return None
     batch = tombstones.filter(pk__in=ids)
@@ -69,7 +69,7 @@ class Command(BaseCommand):
         """Run the prune."""
         cutoff = timezone.now() - timedelta(days=int(settings.TRASHBIN_CUTOFF_DAYS))
         purged = 0
-        while (deleted := purge_batch(cutoff)) is not None:
+        while (deleted := _purge_batch(cutoff)) is not None:
             purged += deleted
         # A card name is kept only while something may still report it.
         CardName.objects.exclude(contact_id__in=Contact.objects.values("pk")).exclude(

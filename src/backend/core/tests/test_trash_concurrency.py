@@ -205,7 +205,7 @@ def test_purge_keeps_a_contact_restored_after_the_read(monkeypatch, settings):
 def test_purge_deletes_in_batches(monkeypatch, settings):
     """The purge goes on until no expired contact is left."""
     settings.TRASHBIN_CUTOFF_DAYS = 30
-    monkeypatch.setattr(purge_trashed_contacts, "BATCH_SIZE", 2)
+    monkeypatch.setattr(purge_trashed_contacts, "_BATCH_SIZE", 2)
     user = factories.UserFactory()
     factories.ContactFactory.create_batch(
         5, owner=user, deleted_at=timezone.now() - timedelta(days=31)
