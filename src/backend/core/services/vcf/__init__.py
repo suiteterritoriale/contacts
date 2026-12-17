@@ -23,7 +23,7 @@ property name, so parse -> serialize -> parse is stable:
 Mappings: FN <-> full_name; N <-> family_name, given_name, middle_name,
 form_of_address (an honorific in the export language) plus honorific_prefix,
 honorific_suffix; KIND or Apple's X-ABShowAs <-> kind; NICKNAME <->
-nickname; ORG <-> company and department (see ``_read_org``); PHOTO <->
+nickname; ORG <-> company and department (see ``parsing._read_org``); PHOTO <->
 photo; CATEGORIES <-> the owner's labels (parsed as ``label_names``).
 GRAMGENDER is not modeled: it does not give a form of address, and stays a
 raw line. A card with only FN keeps it whole: splitting it would misfile
