@@ -917,13 +917,13 @@ def test_import_result_gives_the_line_of_a_rejected_row(user):
 
 
 def test_import_result_names_the_skipped_contacts(user):
-    data = b"nom,email\nAda Lovelace,ada@example.org\nAlan Turing,alan@example.org\n"
+    data = b"nom,email\nAda Lovelace,ada@example.org\n,alan@example.org\n"
     import_contacts(user, "csv", data)
 
     result = import_contacts(user, "csv", data)
 
     assert result["skipped"] == 2
-    assert result["skipped_names"] == ["Ada Lovelace", "Alan Turing"]
+    assert result["skipped_names"] == ["Ada Lovelace", "alan@example.org"]
 
 
 def test_import_task_does_not_carry_the_file(client, user, monkeypatch):

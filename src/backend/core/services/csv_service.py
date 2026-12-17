@@ -14,7 +14,7 @@ UTF-8 with optional BOM)::
   ``Mme``). A ``civilite`` column is read as this column. Anything else is
   treated as not stated.
 - ``full_name``: the name as displayed; when empty, the name parts
-  joined. A row needs a name in one of these columns.
+  joined. A row needs a name in one of these columns, or an email.
 - ``email_N``, ``phone_N``, ``address_N``, ``website_N``: as many as the
   export needs, each with an optional ``_type`` column (``work``,
   ``home``, ``cell``, ``other``..., French words accepted). Without one,

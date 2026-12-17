@@ -91,6 +91,12 @@ def _rejection(fields):
     return "", ""
 
 
+def _shown_name(fields: dict) -> str:
+    """The name that the contact of *fields* shows: its first email without a name."""
+    emails = fields.get("emails") or [{}]
+    return fields["full_name"] or emails[0].get("value", "")
+
+
 def _quoted(value):
     """*value* as an error detail quotes it. A long value is cut."""
     if len(value) <= MAX_QUOTED_VALUE_LENGTH:
@@ -266,7 +272,7 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
                 )
         else:
             if outcome == "skipped" and len(skipped_names) < MAX_SKIPPED_NAMES:
-                skipped_names.append(fields["full_name"])
+                skipped_names.append(_shown_name(fields))
             if uid:
                 uids[uid] = contact_id
 
