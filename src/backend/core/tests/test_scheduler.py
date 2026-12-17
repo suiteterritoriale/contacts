@@ -144,7 +144,7 @@ def test_no_task_is_sent_after_the_lease_expires() -> None:
     lease = scheduler._Lease(ttl)
     sched = BackgroundScheduler()
     sched.add_job(
-        scheduler._when_held(lambda: sent.append(time.monotonic()), lease),
+        scheduler._skip_unless_held(lambda: sent.append(time.monotonic()), lease),
         IntervalTrigger(seconds=0.02),
     )
     sched.start(paused=True)

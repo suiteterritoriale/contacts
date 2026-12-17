@@ -104,7 +104,7 @@ class _Lease:
         return time.monotonic() < self._deadline
 
 
-def _when_held(func: Callable[..., Any], lease: _Lease) -> Callable[..., Any]:
+def _skip_unless_held(func: Callable[..., Any], lease: _Lease) -> Callable[..., Any]:
     """Wrap ``func`` so that it skips a run when ``lease`` has ended.
 
     The check occurs before the run. The lease can end while ``func`` runs.
@@ -130,7 +130,7 @@ def _build_scheduler(lease: _Lease | None = None) -> BackgroundScheduler:
     sched = BackgroundScheduler(timezone=timezone.get_default_timezone())
     for trigger, actor in _JOBS.values():
         sched.add_job(
-            _when_held(actor.send, lease) if lease else actor.send,
+            _skip_unless_held(actor.send, lease) if lease else actor.send,
             trigger=trigger,
             id=actor.actor_name,
             name=actor.actor_name,
