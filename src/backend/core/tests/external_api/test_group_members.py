@@ -2,6 +2,8 @@
 
 import uuid
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 import pytest
@@ -91,6 +93,28 @@ def test_an_overlaid_member_is_listed_as_the_overlay(api, user):
     assert [(card_id(row), card_name(row)) for row in rows] == [
         (str(overlay.pk), "Claire D.")
     ]
+
+
+def test_the_members_page_leaves_the_photos_in_the_database(api, user):
+    """The page reads the photo hashes, not the images of members and parents."""
+    image = "data:image/png;base64,iVBORw0KGgo="
+    shared = contact(org=user.organization, full_name="Bob", photo=image)
+    models.Contact.objects.create(
+        owner=user, overlay_of=shared, organization=user.organization
+    )
+    ada = contact(user, full_name="Ada", photo=image)
+    team = group(user, name="Team", members=[ada, shared])
+
+    with CaptureQueriesContext(connection) as queries:
+        response = api.get(_url(team.pk))
+
+    assert response.status_code == 200
+    cards = response.json()["results"]
+    assert len(cards) == 2
+    assert all(
+        "media" in card and "photos/" in card["media"]["m1"]["uri"] for card in cards
+    )
+    assert not any('"photo"' in query["sql"] for query in queries.captured_queries)
 
 
 def test_hidden_and_trashed_members_are_left_out(api, user):

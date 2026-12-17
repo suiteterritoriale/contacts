@@ -7,12 +7,13 @@ properties with their configurable prefix) are added in ``get_fields``.
 """
 
 import uuid
+from typing import Any
 
 from drf_spectacular.utils import PolymorphicProxySerializer
 from rest_framework import serializers
 
 from core.enums import Scope
-from core.models import FormOfAddress
+from core.models import Contact, ContactGroup, Correspondent, FormOfAddress
 from core.services import interactions, jscontact
 from core.services import search as search_service
 
@@ -77,7 +78,11 @@ class TitleSerializer(serializers.Serializer):
 
 
 class MediaSerializer(serializers.Serializer):
-    """A JSContact Media: the photo, as an https URL."""
+    """A JSContact Media: the URL of the photo.
+
+    An https photo keeps its URL. A photo stored in Contacts gets a signed
+    URL to the photo endpoint, under ``APP_URL``.
+    """
 
     kind = serializers.ChoiceField(choices=["photo"])
     uri = serializers.URLField()
@@ -136,7 +141,8 @@ class ContactCardSerializer(_CardSerializer):
             "media": serializers.DictField(
                 child=MediaSerializer(),
                 required=False,
-                help_text="Photos stored inline are left out to keep responses small.",
+                help_text="A photo stored in Contacts has a signed URL that "
+                "expires. To show the photo for longer, get the card again.",
             ),
         }
 
@@ -203,7 +209,7 @@ class GroupCardSerializer(_CardSerializer):
         }
 
 
-def card(kind, row):
+def card(kind: str, row: Contact | Correspondent | ContactGroup) -> dict[str, Any]:
     """One search result, as a card."""
     if kind == search_service.CONTACT:
         return jscontact.contact_card(row)

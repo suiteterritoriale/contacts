@@ -62,6 +62,7 @@ FRONTEND_FEEDBACK_MESSAGES_WIDGET_PATH=
 # docs/resource_server.md). The "drive" client of the dev realm stands for
 # a consumer app.
 OIDC_RESOURCE_SERVER_ENABLED=True
+APP_URL=http://localhost:8971
 OIDC_OP_INTROSPECTION_ENDPOINT=http://keycloak:8080/realms/contacts/protocol/openid-connect/token/introspect
 OIDC_RS_CLIENT_ID=contacts
 OIDC_RS_CLIENT_SECRET=ThisIsAnExampleKeyForDevPurposeOnly

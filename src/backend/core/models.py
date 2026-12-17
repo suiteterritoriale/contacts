@@ -8,6 +8,7 @@ import hashlib
 import secrets
 import uuid
 from logging import getLogger
+from typing import Any
 
 from django.conf import settings
 from django.contrib.auth import models as auth_models
@@ -30,6 +31,7 @@ from core.enums import (
     Scope,
 )
 from core.phones import phone_search_forms
+from core.services import photos
 from core.utils import build_search_text
 from core.validators import validate_photo
 
@@ -452,7 +454,7 @@ class ContactQuerySet(ScopedQuerySet):
         return super().delete()
 
 
-class Contact(BaseModel):
+class Contact(BaseModel):  # pylint: disable=too-many-instance-attributes
     """A contact card.
 
     ``scope`` says whose card it is:
@@ -557,6 +559,21 @@ class Contact(BaseModel):
         default="",
         validators=[validate_photo],
         help_text="Avatar as a base64 image data: URI or an https URL.",
+    )
+    # Denormalized from ``photo`` in clean(), so a card can show the photo
+    # without loading an inline image.
+    photo_hash = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        editable=False,
+        help_text="SHA-256 of an inline photo, in hex; empty for no inline photo.",
+    )
+    photo_url = models.TextField(
+        blank=True,
+        default="",
+        editable=False,
+        help_text="The photo when it is an https URL; else empty.",
     )
 
     labels = models.ManyToManyField(
@@ -681,6 +698,21 @@ class Contact(BaseModel):
 
     def __str__(self):
         return self.display_name
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Save the row. A save of ``photo`` also saves its hash and URL.
+
+        ``clean`` computes the hash and the URL from the photo. A save with
+        ``update_fields`` writes only the given fields. Without this rule,
+        the stored hash and URL would not agree with the photo.
+        """
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            fields = set(update_fields)
+            if "photo" in fields:
+                fields.update({"photo_hash", "photo_url"})
+            kwargs["update_fields"] = fields
+        super().save(*args, **kwargs)
 
     @property
     def is_org_contact(self):
@@ -822,6 +854,16 @@ class Contact(BaseModel):
                     contact=overlay
                 )
 
+    def field_source(self, field: str) -> Contact:
+        """The row that gives *field* in the merged view.
+
+        It is the parent for an overlay that does not override *field*.
+        Else it is this row.
+        """
+        if self.overlay_of_id and field not in (self.overridden_fields or []):
+            return self.overlay_of
+        return self
+
     def merged_value(self, field):
         """Value of *field* in this row's presented (merged) view.
 
@@ -829,9 +871,7 @@ class Contact(BaseModel):
         overlay itself and everything else is read live from the parent; for
         a normal row it is simply the field's own value.
         """
-        if self.overlay_of_id and field not in (self.overridden_fields or []):
-            return getattr(self.overlay_of, field)
-        return getattr(self, field)
+        return getattr(self.field_source(field), field)
 
     @classmethod
     def _normalize_typed_list(cls, value):
@@ -918,7 +958,10 @@ class Contact(BaseModel):
             )
 
     def clean(self):
-        """Validate JSON list fields and refresh denormalized search fields."""
+        """Validate JSON list fields and refresh the denormalized fields.
+
+        These are the search fields, and the hash and URL of the photo.
+        """
         if not self.scope:
             self.scope = Scope.PERSONAL if self.owner_id else Scope.ORGANIZATION
         for field in ("emails", "phones", "addresses", "urls"):
@@ -935,6 +978,10 @@ class Contact(BaseModel):
             self._validate_overlay()
 
         self.search_text, self.sort_key = self.compute_search_fields()
+        # The column is not nullable: a null photo is no photo.
+        self.photo = self.photo or ""
+        self.photo_hash = photos.photo_hash(self.photo)
+        self.photo_url = photos.photo_url(self.photo)
 
     def compute_search_fields(self):
         """Return ``(search_text, sort_key)`` from the merged card.

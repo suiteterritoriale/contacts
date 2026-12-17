@@ -1,9 +1,13 @@
 """Endpoints other Suite apps call on behalf of their user.
 
-Authenticated with the user's own access token, introspected at the
+Most endpoints take the user's own access token, introspected at the
 authorization server (``ResourceServerAuthentication``), and limited to the
 apps listed in ``OIDC_RS_ALLOWED_AUDIENCES``. What a user sees here is what
 they see in Contacts: the same visibility rules apply.
+
+Two exceptions: a service can report interactions with the API key of its
+channel, and the photo endpoint takes no authentication (its signed URL is
+the access control).
 """
 
 import logging
@@ -11,6 +15,9 @@ import logging
 from django.conf import settings
 from django.db import OperationalError, connection, transaction
 from django.db.models import Exists, OuterRef, Q
+from django.http import Http404, HttpRequest, HttpResponse
+from django.utils.cache import get_conditional_response
+from django.views.decorators.http import require_safe
 
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from lasuite.oidc_resource_server.authentication import ResourceServerAuthentication
@@ -24,7 +31,13 @@ from core.authentication.channel import (
     resolve_acting_user,
 )
 from core.enums import ChannelScope, Scope
-from core.services import address_book, correspondents, jscontact, user_transactions
+from core.services import (
+    address_book,
+    correspondents,
+    jscontact,
+    photos,
+    user_transactions,
+)
 from core.services import interactions as interactions_service
 from core.services import search as search_service
 
@@ -208,7 +221,8 @@ class AddContactView(ExternalAPIView):
                     weight=interactions_service.weight("added_as_contact"),
                 )
         return response.Response(
-            jscontact.contact_card(contact), status=status.HTTP_201_CREATED
+            jscontact.contact_card(contact),
+            status=status.HTTP_201_CREATED,
         )
 
 
@@ -279,6 +293,8 @@ class GroupMembersView(ExternalAPIView):
             )
             .exclude(overlays__owner=user)
             .select_related("overlay_of")
+            # A card reads the photo hash and URL, never the inline image.
+            .defer("photo", "overlay_of__photo")
             .order_by("sort_key", "pk")
         )
         paginator = GroupMembersPagination(jscontact.group_card(group))
@@ -286,3 +302,36 @@ class GroupMembersView(ExternalAPIView):
         return paginator.get_paginated_response(
             [jscontact.contact_card(member) for member in page]
         )
+
+
+@require_safe
+def photo(request: HttpRequest, token: str) -> HttpResponse:
+    """The inline photo of a contact, from the signed URL of its card.
+
+    The endpoint takes no authentication: an ``<img>`` element can't send
+    a bearer token. The signature is the access control. A bad or expired
+    token, a trashed contact and a changed photo all get a 404. For an
+    overlay, the photo can come from its parent (``merged_value``).
+    """
+    grant = photos.unsign(token)
+    if grant is None:
+        raise Http404
+    contact = (
+        models.Contact.objects.select_related("overlay_of")
+        .filter(pk=grant.contact_id, deleted_at__isnull=True)
+        .first()
+    )
+    if contact is None:
+        raise Http404
+    # Hash the photo itself: if the stored hash is out of sync (a write
+    # without save()), an old URL still cannot serve a new photo.
+    value = contact.merged_value("photo")
+    if photos.photo_hash(value) != grant.photo_hash:
+        raise Http404
+    content_type, data = photos.decode(value)
+    result = HttpResponse(data, content_type=content_type)
+    result["Cache-Control"] = f"private, max-age={grant.seconds_left}"
+    result["ETag"] = f'"{grant.photo_hash}"'
+    result["X-Content-Type-Options"] = "nosniff"
+    result["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    return get_conditional_response(request, etag=result["ETag"], response=result)
