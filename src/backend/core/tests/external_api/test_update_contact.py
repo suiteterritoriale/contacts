@@ -294,6 +294,85 @@ def test_a_trashed_overlay_is_not_found(api, user):
     assert _patch(api, shared, {"name": {"full": "Robert"}}).status_code == 404
 
 
+def test_a_trashed_overlay_hides_the_contact_from_an_administrator(api, admin):
+    """An administrator does not change a contact that they do not see."""
+    shared = contact(org=admin.organization, full_name="Bob")
+    overlay = shared.overlay_for(admin)
+    overlay.deleted_at = timezone.now()
+    overlay.save()
+
+    assert _patch(api, shared, {"name": {"full": "Robert"}}).status_code == 404
+    shared.refresh_from_db()
+    assert shared.full_name == "Bob"
+
+
+def _bob_martin(user, scope):
+    """Bob Martin, with a stored full name, in *user*'s book or the organization's."""
+    owner = {"org": user.organization} if scope == "organization" else {}
+    return contact(
+        None if owner else user,
+        **owner,
+        full_name="Bob Martin",
+        given_name="Bob",
+        family_name="Martin",
+    )
+
+
+_COMPONENTS = [
+    {"kind": "given", "value": "Bob"},
+    {"kind": "surname", "value": "Martin"},
+]
+
+
+@pytest.mark.parametrize("scope", ["personal", "organization"])
+def test_the_current_name_parts_alone_write_nothing(api, user, scope):
+    """The parts give the stored full name: no save and no overlay."""
+    bob = _bob_martin(user, scope)
+    seq = ContactChange.objects.get(contact_id=bob.pk).seq
+
+    response = _patch(api, bob, {"name": {"components": _COMPONENTS}})
+
+    assert response.status_code == 200
+    assert card_id(response.json()) == str(bob.pk)
+    assert not models.Contact.objects.filter(overlay_of=bob).exists()
+    assert ContactChange.objects.get(contact_id=bob.pk).seq == seq
+
+
+_ROB = [{"kind": "given", "value": "Rob"}, {"kind": "surname", "value": "Martin"}]
+
+
+@pytest.mark.parametrize(
+    ("scope", "body", "name"),
+    [
+        ("personal", {"name": {"components": _ROB}}, "Rob Martin"),
+        ("organization", {"name": {"components": _ROB}}, "Rob Martin"),
+        (
+            "derived",
+            {"name": {"full": "Bob Martin", "components": _ROB}},
+            "Bob Martin",
+        ),
+        (
+            "nameless",
+            {
+                "name": {"full": "bob@example.org"},
+                "emails": {"e1": {"address": "robert@example.org"}},
+            },
+            "robert@example.org",
+        ),
+    ],
+    ids=["parts", "parts-of-a-copy", "full-name-and-parts", "address"],
+)
+def test_a_repeated_patch_gives_the_same_name(api, user, scope, body, name):
+    """The name depends only on the body. A full name wins over the parts."""
+    rows = {"nameless": _nameless, "derived": _org_bob}
+    bob = rows[scope](user) if scope in rows else _bob_martin(user, scope)
+
+    for _ in range(2):
+        response = _patch(api, bob, body)
+        assert response.status_code == 200
+        assert response.json()["name"]["full"] == name
+
+
 def _org_bob(user):
     shared = contact(
         org=user.organization, full_name="", given_name="Bob", family_name="Martin"

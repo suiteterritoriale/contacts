@@ -269,13 +269,17 @@ class UpdateContactView(ExternalAPIView):
         user = request.user
         with user_transactions.serialize_for_user(user):
             contact = parent = self.locked_contact(user, uid)
+            # A trashed overlay hides its parent, also from an administrator.
+            overlay = self.locked_overlay(user, parent)
             writable = parent.is_writable(user)
             if not writable:
-                contact = self.locked_overlay(user, parent) or parent
+                contact = overlay or parent
             card = jscontact.contact_card(contact)
-            fields = jscontact_patch.changed_fields(
-                request.data, fields, card, contact.merged_value("full_name")
-            )
+            current = {
+                field: contact.merged_value(field)
+                for field in ("full_name", *models.NAME_PARTS)
+            }
+            fields = jscontact_patch.changed_fields(request.data, fields, card, current)
             if not fields:
                 return response.Response(card)
             if not writable and contact is parent:

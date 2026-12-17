@@ -401,6 +401,11 @@ properties of [Cards](#cards-jscontact):
   all the addresses. `null` clears the property, if the contact stays
   valid: for example, it keeps a name. The other properties do not
   change. Exception: `name` also sets the form of address.
+- `name.full` is the name that Contacts shows. When it is empty, the name
+  of the components or an email address, Contacts shows the name of the
+  components, else the first address. Another value is the name, also when
+  the components give another name. Thus the same body always gives the
+  same name.
 - Send only the properties that you change. A full card that you got
   before can overwrite changes made since then.
 - You cannot change `phones`, `addresses` and `links` yet: they are

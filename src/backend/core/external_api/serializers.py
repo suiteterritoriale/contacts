@@ -40,7 +40,10 @@ class NamePatchSerializer(NameSerializer):
     """A Name in a contact change. Without ``full``, Contacts composes it."""
 
     full = serializers.CharField(
-        required=False, help_text="Displayed name. Composed from the parts if absent."
+        required=False,
+        help_text="Displayed name. When it is absent, empty, the name of the "
+        "components or an email address, Contacts shows the name of the "
+        "components, else the first address.",
     )
 
 
