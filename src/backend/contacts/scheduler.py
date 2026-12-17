@@ -17,6 +17,7 @@ from typing import Any, NoReturn
 
 from django.utils import timezone
 
+import dramatiq
 import redis
 from apscheduler.schedulers.background import BackgroundScheduler
 from dramatiq_crontab import scheduler as registry
@@ -117,6 +118,22 @@ def _make_lock(url: str, ttl: float) -> Lock:
     return client.lock(LOCK_NAME, timeout=ttl, thread_local=False)
 
 
+def _set_broker_timeouts() -> None:
+    """Set the socket timeouts of the broker client in this process.
+
+    Without a timeout, a send to a Redis that does not answer waits for ever.
+    APScheduler then skips the next runs of this job. The scheduler process
+    has its own copy of the connection pool, so the worker processes keep
+    their settings.
+    """
+    client = getattr(dramatiq.get_broker(), "client", None)
+    if client is None:
+        return
+    client.connection_pool.connection_kwargs.update(
+        socket_timeout=REDIS_TIMEOUT, socket_connect_timeout=REDIS_TIMEOUT
+    )
+
+
 def _resume(sched: BackgroundScheduler) -> None:
     """Resume the scheduler, without the runs of the past.
 
@@ -178,6 +195,7 @@ def run_scheduler() -> NoReturn:
     On SIGTERM, dramatiq raises ``SystemExit`` in this process. The ``finally``
     blocks then try to release the lock. They ignore a Redis error.
     """
+    _set_broker_timeouts()
     conf = get_settings()
     refresh = conf.LOCK_REFRESH_INTERVAL  # pylint: disable=no-member
     ttl = conf.LOCK_TIMEOUT  # pylint: disable=no-member

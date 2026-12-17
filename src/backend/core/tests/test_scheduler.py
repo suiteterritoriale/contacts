@@ -10,6 +10,7 @@ import pytest
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
+from dramatiq.brokers.redis import RedisBroker
 from dramatiq_crontab import scheduler as registry
 from dramatiq_crontab.conf import get_settings
 from redis.exceptions import TimeoutError as RedisTimeoutError
@@ -135,6 +136,17 @@ def test_lock_client_sets_socket_timeouts() -> None:
     lock = scheduler._make_lock("redis://redis:6379/0", ttl=10)
 
     options = lock.redis.connection_pool.connection_kwargs
+    assert options["socket_timeout"] == scheduler.REDIS_TIMEOUT
+    assert options["socket_connect_timeout"] == scheduler.REDIS_TIMEOUT
+
+
+def test_broker_client_gets_socket_timeouts() -> None:
+    """The scheduler sets the socket timeouts of the broker client."""
+    broker = RedisBroker(url="redis://redis:6379/0")
+    with mock.patch("dramatiq.get_broker", return_value=broker):
+        scheduler._set_broker_timeouts()
+
+    options = broker.client.connection_pool.connection_kwargs
     assert options["socket_timeout"] == scheduler.REDIS_TIMEOUT
     assert options["socket_connect_timeout"] == scheduler.REDIS_TIMEOUT
 
