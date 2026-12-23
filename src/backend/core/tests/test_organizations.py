@@ -264,3 +264,20 @@ def test_org_change_moves_the_users_address_book():
     client.force_login(user)
     listed = client.get("/api/v1.0/contacts/").json()["results"]
     assert [row["id"] for row in listed] == [str(own.pk)]
+
+
+@pytest.mark.django_db
+def test_two_first_visits_at_once_keep_the_new_contacts():
+    """A user created ahead has no organization to move from.
+
+    The second visit read the user before the first one completed them. It
+    must not delete what the user added in between.
+    """
+    user = factories.UserFactory(email="alice@ministry.example", organization=None)
+    out_of_date = models.User.objects.get(pk=user.pk)
+    resolve_organization(user, claims={}, entitlements={})
+    added = factories.ContactFactory(owner=user)
+
+    resolve_organization(out_of_date, claims={}, entitlements={})
+
+    assert models.Contact.objects.get(owner=user) == added

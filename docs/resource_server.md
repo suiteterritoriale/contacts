@@ -28,6 +28,7 @@ frontend. The browser only loads the photo URLs of the cards (see
 | --- | --- |
 | `GET  /external_api/v1.0/search/` | contacts **and** groups in one ranked list |
 | `POST /external_api/v1.0/interactions/` | "the user just shared with, wrote to, invited... these": feeds the ranking |
+| `POST /external_api/v1.0/interactions/history/` | the past interactions that another app knows, with a service channel |
 | `GET  /external_api/v1.0/groups/{id}/members/` | expand a group into people, for apps that invite one by one |
 | `POST /external_api/v1.0/contacts/` | "Add as contact": save an address in the user's contacts |
 | `GET  /external_api/v1.0/photos/{token}/` | a photo stored in Contacts, from the signed URL of a card |
@@ -111,13 +112,17 @@ A request is served when all of these hold, in order:
    active, with one of `OIDC_RS_SCOPES`: else **401**.
 2. Its `sub` is an active Contacts user: else **401**. With
    `OIDC_RS_CREATE_USER`, an unknown `sub` from an allowed app gets a new
-   user, created from the userinfo as at a first login.
+   user, created from the userinfo as at a first login. The same goes for a
+   user that another app
+   [created ahead](#users-who-never-came-to-contacts): they are unknown here
+   until their first visit.
 3. The app it was issued to is in `OIDC_RS_ALLOWED_AUDIENCES`: else **403**.
 4. The user passes the `can_access` entitlement: else **403**.
 
 A session cookie is never accepted here, and a channel key (`X-Channel-Id`)
 only on `POST /interactions/` (see
-[Events without a user](#events-without-a-user-service-channels)). If the
+[Events without a user](#events-without-a-user-service-channels)) and
+[`POST /interactions/history/`](#post-interactionshistory). If the
 authorization server is unreachable, the answer is **503**: the caller
 should retry, not refresh its token.
 
@@ -210,7 +215,8 @@ the user's own card. The **collected addresses** of the user (see
 [`POST /interactions/`](#post-interactions)) come with the contacts, with
 `numerique.gouv.fr:isCollected`. Order:
 
-1. what the user picked, by decayed rank (see [Ranking](#ranking));
+1. what the user picked in the last 180 days, by decayed rank (see
+   [Ranking](#ranking));
 2. the user's favorites;
 3. a word starts with the query;
 4. the query inside a word;
@@ -362,6 +368,111 @@ A channel may report `EXTERNAL_API["interactions"]["channel_kinds"]`, up to
 channel only acts for its organization's users. With a user token,
 `on_behalf_of` is ignored.
 
+`on_behalf_of` is the email of the user, or their `sub`. The caller can also
+send both: the email in `on_behalf_of`, and the `sub` at the identity provider
+in `sub`. The `sub` then comes first, as at a login: an email can pass from one
+person to another. Both can be in the query string too, but an address in a URL
+ends up in the access logs: prefer the body.
+
+A `403` has several causes. Its `code` tells them apart:
+
+| `errors[0].code` | Cause | The caller should |
+| --- | --- | --- |
+| `unknown_user` | no active user, or several, for `on_behalf_of` | go on with its next user |
+| `permission_denied` | the channel lacks the scope, may not report this kind, or acts for another organization | stop: the next calls will fail too |
+
+#### Users who never came to Contacts
+
+A user gets an account at their first visit: a login, or the first call with
+their token. Before that, a report for them is refused (`unknown_user`). A
+channel can create the account ahead when all of these hold:
+
+- it is a `global` channel, with the `users:create` scope next to
+  `interactions:write`;
+- the call gives the user's `sub`, and their email in `on_behalf_of`;
+- the kind [collects](#interaction-kinds). `email_received` does not: a spam
+  would be enough to create an account;
+- no user, even inactive, has this `sub` or this email.
+
+```bash
+python manage.py create_channel --name "Messages interactions" \
+  --scope-level global --scopes interactions:write,users:create
+```
+
+This user has no [organization](organizations.md), so they see no directory and
+have no address book: only collected addresses, with their score. CardDAV
+refuses them. Their first visit gives them their organization, their claims and
+the predefined labels. The collected addresses that are in the directory
+then merge into their contact.
+
+**Before you grant `users:create`**, check that the calling app and Contacts
+get the same `sub` for the same person. With different ones, the first login
+finds the account by email only. When
+`OIDC_FALLBACK_TO_EMAIL_FOR_IDENTIFICATION` is off, that login is refused: the
+account created ahead locks the person out of Contacts.
+
+### `POST /interactions/history/`
+
+The whole history of a user with some addresses, for what `/interactions/` did
+not get: the emails sent before the app reported them, those of an imported
+mailbox, the reports lost in an outage. For service channels with
+`interactions:write` only.
+
+```http
+POST /external_api/v1.0/interactions/history/
+X-Channel-Id: <channel id>
+X-API-Key: <key>
+
+{
+  "kind": "email_sent",
+  "on_behalf_of": "alice@brigny.example",
+  "sub": "<sub of the user, optional>",
+  "items": [
+    {"email": "bob@example.org", "name": "Bob Martin",
+     "count": 312,
+     "last_at": "2026-12-01T09:00:00Z",
+     "recent": [{"at": "2026-12-01T09:00:00Z", "people": 2},
+                {"at": "2026-11-20T16:40:00Z", "people": 1}]}
+  ]
+}
+```
+
+| Field | |
+| --- | --- |
+| `kind` | required; the kinds of `channel_kinds`, as for `/interactions/` |
+| `on_behalf_of`, `sub` | as for `/interactions/`, in the body or the query string |
+| `email`, `name` | as for `/interactions/`; no `uid` here |
+| `count` | all the events with the address, whatever their age; up to 4,000,000 |
+| `last_at` | the date of the last one |
+| `recent` | the date and the number of people of the events of the last 12 months. Without any, `last_at` counts as one event with one person |
+
+Answers `204`, up to 500 addresses and 10,000 dates per call. A call is taken
+whole or not at all.
+
+- **The higher value stays, never the sum.** Contacts computes the score of the
+  history, then keeps the higher of its own values and those, apart for the
+  score, the count and the date. Thus the same call can be sent again, an
+  event already reported does not count twice, and the next call makes up for
+  a lost report.
+- Contacts keeps one score per person, for all the kinds and all the apps. The
+  history is compared with that whole score, not with the part of its own kind.
+  When the person already has as many points from elsewhere (a share in Drive,
+  or the `email_received` of the same app), the history adds nothing, and a
+  lost report is not made up for.
+- **Send all the addresses of a person in one call when you can.** The
+  histories of several addresses of one contact add up within a call. Between
+  two calls, the higher one stays.
+- An address that differs only by its case is the same address: its histories
+  add up too.
+- A date in the future counts as now, without an error: the date of an imported
+  email comes from its `Date` header, which can be wrong.
+- Send dates, not a score: the half-life, the weights and the mass threshold
+  are settings of Contacts. With a half-life of 30 days, an event of a year
+  ago weighs 0.0002, so 12 months are enough.
+- The other calls for the same user wait for the end of this one. A call with
+  500 new addresses takes a few seconds: use a long timeout, and send the calls
+  of a user one after the other.
+
 ### `POST /contacts/`
 
 "Add as contact" buttons (a sender in Messages, a share recipient in Drive):
@@ -438,6 +549,11 @@ someone written to every week this month outranks someone shared with often
 a year ago. The decay is applied in SQL when reading: no background
 job. A pick of an overlay is stored on the row it covers, like group
 memberships, so the history survives dropping the overlay.
+
+The search ranks only what the user picked in the last 180 days
+(`MAX_RANKED_AGE` in `core/services/search.py`). An older pick no longer comes
+before a favorite: the row comes in the next steps, in alphabetical order. With
+an empty query, which has no next step, it is not suggested.
 
 The search multiplies the rank of a collected address by
 `CORRESPONDENTS_RANK_WEIGHT` (0.5). So a saved contact comes before a

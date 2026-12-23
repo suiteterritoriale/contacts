@@ -31,12 +31,14 @@ X-API-Key: <raw secret>
 | --------------- | ------------ | ----------------------------------------------- |
 | `contacts:read` | `api_key`    | Read the acting user's contacts (REST).         |
 | `groups:read`   | `api_key`    | Read the acting user's groups (REST).           |
-| `interactions:write` | `api_key` | Report interactions (emails received...) for the acting user on `POST /external_api/v1.0/interactions/`, see [resource_server.md](resource_server.md). |
+| `interactions:write` | `api_key` | Report interactions (emails received...) for the acting user on `POST /external_api/v1.0/interactions/`, and their past ones on `POST /external_api/v1.0/interactions/history/`, see [resource_server.md](resource_server.md). |
+| `users:create`  | `api_key`    | With `interactions:write`, on a `global` channel only: create the user of a report before their first visit, see [Users who never came to Contacts](resource_server.md#users-who-never-came-to-contacts). |
 | `carddav:read`  | `carddav`    | Read over [CardDAV](carddav.md).                |
 | `carddav:write` | `carddav`    | Read and write over CardDAV.                    |
 
 The REST scopes never let an `api_key` channel change an address book:
-`interactions:write` only feeds the acting user's suggestion ranking. Writes are reachable only over CardDAV, with a credential of
+`interactions:write` only feeds the acting user's suggestion ranking, and
+`users:create` only makes an account without an address book. Writes are reachable only over CardDAV, with a credential of
 `type="carddav"`. A device sync password cannot be replayed against the
 REST API: REST authentication only looks up `api_key` channels and CardDAV
 authentication only `carddav` ones. Validation also keeps each type to its

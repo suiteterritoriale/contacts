@@ -4,13 +4,16 @@ import logging
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
+from django.db.models import Q
 
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
+from rest_framework.request import Request
 
 from core import models
 from core.entitlements import EntitlementsUnavailableError, get_user_entitlements
-from core.enums import ChannelScopeLevel, ChannelType
+from core.enums import ChannelScope, ChannelScopeLevel, ChannelType
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +80,67 @@ def _check_entitled(user):
         raise PermissionDenied("User is not entitled to access this app.")
 
 
-def resolve_acting_user(request):
+def _unknown_user() -> PermissionDenied:
+    """The refusal of a user that Contacts does not know, or may not name.
+
+    The caller tells it from the other 403 by its code, and goes on with its
+    next user. An inactive user and an email of several users get the same
+    answer: it does not reveal them.
+    """
+    return PermissionDenied("Unknown on_behalf_of user.", code="unknown_user")
+
+
+def _find_user(on_behalf_of: str, sub: str | None) -> models.User | None:
+    """The active user of *sub*, else the one that *on_behalf_of* names, or None.
+
+    As at a login, the sub comes before the email: an email can pass from one
+    person to another. The user of *sub* is the answer even when inactive:
+    the email never gives someone else in their place.
+    """
+    if sub and (user := models.User.objects.filter(sub=sub).first()) is not None:
+        return user if user.is_active else None
+    active_users = models.User.objects.filter(is_active=True)
+    email_matches = list(active_users.filter(email__iexact=on_behalf_of)[:2])
+    if len(email_matches) > 1:
+        # User.email is not unique: refuse to pick one arbitrarily.
+        return None
+    if email_matches:
+        return email_matches[0]
+    return active_users.filter(sub=on_behalf_of).first()
+
+
+def _create_ahead(
+    channel: models.Channel, email: str, sub: str | None
+) -> models.User | None:
+    """The new user of *sub*, before their first visit, or None.
+
+    Only a global channel with the ``users:create`` scope creates one. They
+    have no organization until they come: their login or token then completes
+    them (``OIDCAuthenticationBackend.post_get_or_create_user``). A known
+    sub or email, even of an inactive user, creates nothing.
+    """
+    if (
+        channel.scope_level != ChannelScopeLevel.GLOBAL
+        or ChannelScope.USERS_CREATE.value not in channel.scopes
+        or not sub
+        or models.User.objects.filter(Q(sub=sub) | Q(email__iexact=email)).exists()
+    ):
+        return None
+    user = models.User(sub=sub, email=email)
+    user.set_unusable_password()
+    try:
+        with transaction.atomic():
+            user.save()
+    except IntegrityError, DjangoValidationError:
+        # Created by a concurrent call, or not a valid sub or email.
+        return models.User.objects.filter(sub=sub, is_active=True).first()
+    logger.info("User %s created ahead by channel %s", user.pk, channel.pk)
+    return user
+
+
+def resolve_acting_user(
+    request: Request, *, sub: str | None = None, create: bool = False
+) -> models.User:
     """Return the User a request acts for, session- or channel-authenticated.
 
     - Session/OIDC requests act as ``request.user``.
@@ -86,7 +149,9 @@ def resolve_acting_user(request):
       ``on_behalf_of`` parameter (email or sub, looked up in that order),
       constrained to the channel's organization when
       scope_level=organization. Only active users resolve, and an email
-      matching several active users is rejected.
+      matching several active users is rejected. The caller can also give
+      the user's *sub*, which then comes first. With *create*, it lets an
+      unknown user be created (see ``_create_ahead``).
 
     Raises PermissionDenied when the acting user cannot be resolved:
     channel calls without a resolvable user are always rejected.
@@ -117,20 +182,11 @@ def resolve_acting_user(request):
             "on_behalf_of is required for organization/global channels."
         )
 
-    active_users = models.User.objects.filter(is_active=True)
-    email_matches = list(active_users.filter(email__iexact=on_behalf_of)[:2])
-    if len(email_matches) > 1:
-        # User.email is not unique: refuse to pick one arbitrarily. Same
-        # message as the unknown case so the response doesn't reveal
-        # which emails are duplicated.
-        raise PermissionDenied("Unknown on_behalf_of user.")
-    user = (
-        email_matches[0]
-        if email_matches
-        else (active_users.filter(sub=on_behalf_of).first())
-    )
+    user = _find_user(on_behalf_of, sub)
+    if user is None and create:
+        user = _create_ahead(channel, on_behalf_of, sub)
     if user is None:
-        raise PermissionDenied("Unknown on_behalf_of user.")
+        raise _unknown_user()
 
     if (
         channel.scope_level == ChannelScopeLevel.ORGANIZATION

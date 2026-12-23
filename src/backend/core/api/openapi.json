@@ -3590,11 +3590,12 @@
                     "contacts:read",
                     "groups:read",
                     "interactions:write",
+                    "users:create",
                     "carddav:read",
                     "carddav:write"
                 ],
                 "type": "string",
-                "description": "* `contacts:read` - contacts:read\n* `groups:read` - groups:read\n* `interactions:write` - interactions:write\n* `carddav:read` - carddav:read\n* `carddav:write` - carddav:write"
+                "description": "* `contacts:read` - contacts:read\n* `groups:read` - groups:read\n* `interactions:write` - interactions:write\n* `users:create` - users:create\n* `carddav:read` - carddav:read\n* `carddav:write` - carddav:write"
             },
             "StatusEnum": {
                 "enum": [

@@ -210,6 +210,21 @@ def test_deactivated_user_loses_carddav_access(user):
     assert dav(Client(), "PROPFIND", ROOT, headers=headers).status_code == 403
 
 
+def test_a_user_created_ahead_has_no_address_book_yet():
+    """Without an organization, a user cannot have contacts: unknown here."""
+    user = factories.UserFactory(email="ahead@example.org", organization=None)
+    channel = factories.ChannelFactory(
+        user=None,
+        organization=None,
+        type="carddav",
+        scope_level="global",
+        settings={"scopes": ["carddav:write"]},
+    )
+    headers = basic(user.email, channel.carddav_password(channel.raw_api_key))
+
+    assert dav(Client(), "PROPFIND", ROOT, headers=headers).status_code == 403
+
+
 def test_carddav_touches_last_used_at(user):
     channel, headers = make_channel(user)
     assert channel.last_used_at is None

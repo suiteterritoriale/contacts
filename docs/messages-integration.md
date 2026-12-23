@@ -26,14 +26,22 @@ It reports what happens to mail with `POST /external_api/v1.0/interactions/`,
 by address (`{"email": …}`), so people rank higher next
 time:
 
-- **Sent** (`email_sent`, each To / Cc recipient), with the user's token;
-- **Received** (`email_received`, the sender), from the server when mail
-  arrives, with a channel holding `interactions:write` and `on_behalf_of`:
+- **Sent** (`email_sent`, each To / Cc recipient);
+- **Received** (`email_received`, the sender), when mail arrives.
 
-  ```bash
-  python manage.py create_channel --name "Messages interactions" \
-    --scope-level global --scopes interactions:write
-  ```
+Messages reports both from its server, with a channel holding
+`interactions:write` and the user in `on_behalf_of`:
+
+```bash
+python manage.py create_channel --name "Messages interactions" \
+  --scope-level global --scopes interactions:write
+```
+
+It can also give the emails sent before, or those of an imported mailbox, with
+[`POST /external_api/v1.0/interactions/history/`](resource_server.md#post-interactionshistory).
+A call can be sent again without any effect. To report for users who never
+came to Contacts, the channel also needs `users:create`: read
+[the conditions](resource_server.md#users-who-never-came-to-contacts) first.
 
 An "Add to contacts" button on a sender calls
 `POST /external_api/v1.0/contacts/`.

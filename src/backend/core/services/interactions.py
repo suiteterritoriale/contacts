@@ -15,7 +15,13 @@ An address that matches no contact or group counts on the user's
 correspondent for it (``core.services.correspondents``). Only the kinds that
 collect (``collects``) create a correspondent. Every kind counts on an
 existing one.
+
+An app can also give the whole history of the user with some addresses
+(``record_history``): the emails sent before it reported them one by one.
 """
+
+import datetime
+from typing import Any
 
 from django.conf import settings
 from django.db.models import Case, IntegerField, Value, When
@@ -199,3 +205,77 @@ def _record(user, kind, items, collected):
     for (target_type, _pk), row in targets.items():
         models.Interaction.record(user, **{target_type: row}, weight=amount, now=now)
     return len(targets)
+
+
+def record_history(user: models.User, kind: str, items: list[dict[str, Any]]) -> int:
+    """Raise the scores of *user* to the history of *kind* they have with *items*.
+
+    Each item is one address with its whole history: ``count``, ``last_at``
+    and ``recent``, the date and the number of people of the latest events.
+    Without ``recent``, ``last_at`` counts as one event with one person. A
+    date in the future counts as now.
+
+    The histories that go to the same row add up: the addresses of one
+    contact, or one address written in two ways. The row then keeps the
+    higher of its values and theirs (``Interaction.raise_to``), so sending a
+    history again changes nothing.
+
+    An address finds its row as in ``record``, under the same lock. Returns
+    how many rows have a history.
+    """
+    collected = []
+    with user_transactions.serialize_for_user(user):
+        now = timezone.now()
+        histories = {}
+        for item in items:
+            address = models.normalize_email(item["email"])
+            if is_own_address(user, address):
+                continue
+            row = resolve_email(user, address) or _correspondent(
+                user,
+                address,
+                item.get("name", ""),
+                create=collects(kind),
+                collected=collected,
+            )
+            if row is None:
+                continue
+            if isinstance(row, models.Contact):
+                # A merge still pending would later add the same history to
+                # the one that the contact gets here.
+                correspondents.merge_address(user, address, row)
+            histories.setdefault(_target(row), (row, []))[1].append(item)
+        for (target_type, _pk), (row, parts) in histories.items():
+            _raise_to_history(user, kind, {target_type: row}, parts, now)
+    if collected:
+        queue_reconciliation(user_id=user.pk, addresses=collected)
+    return len(histories)
+
+
+def _raise_to_history(
+    user: models.User,
+    kind: str,
+    target: dict[str, models.Model],
+    parts: list[dict[str, Any]],
+    now: datetime.datetime,
+) -> None:
+    """Raise the row of *target* to the sum of the histories *parts*."""
+    events = [
+        (min(event["at"], now), event["people"])
+        for part in parts
+        for event in part.get("recent") or [{"at": part["last_at"], "people": 1}]
+    ]
+    last = max(
+        *(min(part["last_at"], now) for part in parts),
+        *(at for at, _people in events),
+    )
+    models.Interaction.raise_to(
+        user,
+        score=sum(
+            models.Interaction.decayed(weight(kind, people), at, last)
+            for at, people in events
+        ),
+        count=sum(max(part["count"], len(part.get("recent", ()))) for part in parts),
+        at=last,
+        **target,
+    )
