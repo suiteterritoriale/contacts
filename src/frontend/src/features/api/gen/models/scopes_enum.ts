@@ -8,6 +8,7 @@
  * * `contacts:read` - contacts:read
  * * `groups:read` - groups:read
  * * `interactions:write` - interactions:write
+ * * `users:create` - users:create
  * * `carddav:read` - carddav:read
  * * `carddav:write` - carddav:write
  */
@@ -17,6 +18,7 @@ export const ScopesEnum = {
   "contacts:read": "contacts:read",
   "groups:read": "groups:read",
   "interactions:write": "interactions:write",
+  "users:create": "users:create",
   "carddav:read": "carddav:read",
   "carddav:write": "carddav:write",
 } as const;

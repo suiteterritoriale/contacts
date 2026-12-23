@@ -4,7 +4,8 @@ The method, before the details: the response has ``limit`` places, filled
 from four queues in priority order. Every queue only holds rows matching
 the query, and the database hands each one over already sorted:
 
-1. rows the user picked before (``/interactions/``), by decayed rank;
+1. rows the user picked in the last ``MAX_RANKED_AGE``
+   (``/interactions/``), by decayed rank;
 2. rows the user starred, alphabetical;
 3. rows where a word *starts with* the query, alphabetical;
 4. rows with the query *inside* a word (words of 3+ characters only),
@@ -40,12 +41,14 @@ The ``kinds`` of a search are card kinds (``core.services.jscontact``):
 these kinds before it applies the limit.
 """
 
+import datetime
 from dataclasses import dataclass
 from functools import cached_property
 
 from django.conf import settings
 from django.db.models import Count, F, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce, Lower
+from django.utils import timezone
 
 from core import models
 from core.enums import Scope
@@ -62,6 +65,10 @@ KINDS = jscontact.KINDS
 # Interactions considered for ranking, most recent first. A pick older
 # than a year weighs under 1/4000 of a fresh one with the default half-life.
 MAX_RANKED = 1000
+# A row that the user last picked before that is not in step 1: apps can give
+# interactions of many years ago, which must not come before the favorites.
+# The next steps still find the row, in alphabetical order.
+MAX_RANKED_AGE = datetime.timedelta(days=180)
 # Extra rows every step asks for. The user's own card is never suggested;
 # it is dropped in Python (``_keep``), since matching it in SQL means
 # comparing normalized addresses inside JSON lists, inherited by overlays.
@@ -338,13 +345,16 @@ class _Search:
         self._keep(rows)
 
     def ranked(self):
-        """Step 1: rows matching the query that the user picked, by rank.
+        """Step 1: rows matching the query that the user picked lately, by rank.
 
         The rank is computed in SQL, so only the rows the response needs
         are loaded, however many the user ever picked.
         """
         size = self.missing + SELF_MARGIN
-        interactions = models.Interaction.objects.filter(user=self.user)
+        interactions = models.Interaction.objects.filter(
+            user=self.user,
+            last_interaction_at__gte=timezone.now() - MAX_RANKED_AGE,
+        )
         # A pick ranks a row higher; it never makes a row match. An empty
         # query has no filter: the "people you share with" list.
         match = self.query.anywhere() if self.query else Q()

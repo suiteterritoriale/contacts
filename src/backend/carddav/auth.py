@@ -126,6 +126,10 @@ def _resolve_user(channel, email):
     if len(matches) != 1:
         raise ForbiddenError("unknown user")
     user = matches[0]
+    if user.organization_id is None:
+        # Another app created them ahead (channel scope users:create). A
+        # contact needs an organization: unknown here until their first visit.
+        raise ForbiddenError("unknown user")
 
     if (
         channel.scope_level == ChannelScopeLevel.ORGANIZATION

@@ -5,9 +5,9 @@ authorization server (``ResourceServerAuthentication``), and limited to the
 apps listed in ``OIDC_RS_ALLOWED_AUDIENCES``. What a user sees here is what
 they see in Contacts: the same visibility rules apply.
 
-Two exceptions: a service can report interactions with the API key of its
-channel, and the photo endpoint takes no authentication (its signed URL is
-the access control).
+Two exceptions: a service can report interactions, one by one or a whole
+history, with the API key of its channel, and the photo endpoint takes no
+authentication (its signed URL is the access control).
 """
 
 import logging
@@ -22,6 +22,7 @@ from django.views.decorators.http import require_safe
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from lasuite.oidc_resource_server.authentication import ResourceServerAuthentication
 from rest_framework import exceptions, response, status, views
+from rest_framework.request import Request
 
 from core import models
 from core.api.permissions import IsEntitledToAccess, channel_scope
@@ -150,14 +151,29 @@ class InteractionsView(ExternalAPIView):
         )
         body.is_valid(raise_exception=True)
         kind = body.validated_data["kind"]
+        user = self.reported_user(request, kind, body.validated_data.get("sub"))
+        interactions_service.record(user, kind, body.validated_data["items"])
+        return response.Response(status=status.HTTP_204_NO_CONTENT)
+
+    def reported_user(
+        self, request: Request, kind: str, sub: str | None
+    ) -> models.User:
+        """The user of a report of *kind*: the token's, or the on_behalf_of user.
+
+        Refuses a kind that the caller may not report. *sub* is the one of the
+        body. An unknown user can be created only for a kind that collects:
+        anyone can send an email to anyone, so an email received must not
+        create an account.
+        """
         if kind not in self.allowed_kinds(request):
             raise exceptions.PermissionDenied(
                 f"This application may not report {kind!r} interactions."
             )
-        # The token's user, or the channel's on_behalf_of user.
-        user = resolve_acting_user(request)
-        interactions_service.record(user, kind, body.validated_data["items"])
-        return response.Response(status=status.HTTP_204_NO_CONTENT)
+        return resolve_acting_user(
+            request,
+            sub=request.query_params.get("sub") or sub,
+            create=interactions_service.collects(kind),
+        )
 
     @staticmethod
     def allowed_kinds(request):
@@ -167,6 +183,38 @@ class InteractionsView(ExternalAPIView):
             return config.get("channel_kinds", [])
         audience = getattr(request, "resource_server_token_audience", None)
         return config.get("kinds", {}).get(audience, [])
+
+
+class InteractionsHistoryView(InteractionsView):
+    """Take the past interactions of a user that another app knows.
+
+    For service channels only: an app does it for all its users, without
+    their session.
+    """
+
+    authentication_classes = [ChannelApiKeyAuthentication]
+    permission_classes = [channel_scope(ChannelScope.INTERACTIONS_WRITE.value)]
+
+    @extend_schema(
+        operation_id="external_interactions_history",
+        request=serializers.HistoryRequestSerializer,
+        responses={204: None},
+        tags=["external"],
+    )
+    def post(self, request: Request) -> response.Response:
+        """Give the whole history of the user with each address.
+
+        For the events that ``/interactions/`` did not get: those before the
+        app reported them, those of an import, the lost reports. Contacts
+        keeps the higher of what it has and what it gets, never the sum, so
+        the same call can be sent again.
+        """
+        body = serializers.HistoryRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        kind = body.validated_data["kind"]
+        user = self.reported_user(request, kind, body.validated_data.get("sub"))
+        interactions_service.record_history(user, kind, body.validated_data["items"])
+        return response.Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AddContactView(ExternalAPIView):

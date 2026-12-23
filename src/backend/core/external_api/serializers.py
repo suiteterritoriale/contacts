@@ -314,27 +314,47 @@ class InteractionItemSerializer(serializers.Serializer):
         return {"type": interactions.UID, "id": row_id}
 
 
-class InteractionsRequestSerializer(serializers.Serializer):
+KIND_HELP = (
+    "What happened: share, email_sent, email_received, event_invite, "
+    "mention... (see INTERACTION_KINDS). Each app may report its own kinds only."
+)
+
+
+class ReportSerializer(serializers.Serializer):
+    """What the reports of interactions have in common: a kind and a user."""
+
+    kind = serializers.CharField(help_text=KIND_HELP)
+    on_behalf_of = serializers.CharField(
+        required=False,
+        help_text="Service channels only: the email or sub of the user the "
+        "interaction is for.",
+    )
+    sub = serializers.CharField(
+        required=False,
+        help_text="Service channels only: the sub of the on_behalf_of user at "
+        "the identity provider. It comes before their email. A channel with "
+        "the users:create scope needs it to create an unknown user.",
+    )
+
+    def validate_kind(self, value):
+        """A kind this instance knows."""
+        if value not in interactions.kinds():
+            raise serializers.ValidationError(
+                f"Unknown kind. Use one of: {', '.join(interactions.kinds())}."
+            )
+        return value
+
+
+class InteractionsRequestSerializer(ReportSerializer):
     """Body of the interactions endpoint: one event and the people in it."""
 
-    kind = serializers.CharField(
-        required=False,
-        default="share",
-        help_text="What happened: share, email_sent, email_received, "
-        "event_invite, mention... (see INTERACTION_KINDS). Each app may "
-        "report its own kinds only.",
-    )
+    kind = serializers.CharField(required=False, default="share", help_text=KIND_HELP)
     items = InteractionItemSerializer(
         many=True,
         min_length=1,
         max_length=MAX_CHANNEL_ITEMS,
         help_text=f"Up to {MAX_TOKEN_ITEMS} with a user token, "
         f"{MAX_CHANNEL_ITEMS} with a service channel.",
-    )
-    on_behalf_of = serializers.CharField(
-        required=False,
-        help_text="Service channels only: the email or sub of the user the "
-        "interaction is for.",
     )
 
     def validate_items(self, value):
@@ -344,11 +364,65 @@ class InteractionsRequestSerializer(serializers.Serializer):
             raise serializers.ValidationError(f"Send at most {limit} items.")
         return value
 
-    def validate_kind(self, value):
-        """A kind this instance knows."""
-        if value not in interactions.kinds():
+
+# Dates per history call, all addresses together.
+MAX_HISTORY_EVENTS = 10_000
+# Far above any real history. The counts of MAX_CHANNEL_ITEMS addresses can go
+# to one row, and their sum must fit in its integer column.
+MAX_HISTORY_COUNT = 4_000_000
+
+
+class HistoryEventSerializer(serializers.Serializer):
+    """One past event with the address, and how many people it had."""
+
+    at = serializers.DateTimeField(help_text="A date in the future counts as now.")
+    people = serializers.IntegerField(
+        required=False, default=1, min_value=1, max_value=1_000_000
+    )
+
+
+class HistoryItemSerializer(serializers.Serializer):
+    """The whole history of the user with one address."""
+
+    email = serializers.EmailField(max_length=254)
+    name = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=255,
+        help_text="The name the app shows for the address, as in /interactions/.",
+    )
+    count = serializers.IntegerField(
+        min_value=1,
+        max_value=MAX_HISTORY_COUNT,
+        help_text="All the events with the address, whatever their age.",
+    )
+    last_at = serializers.DateTimeField(
+        help_text="The date of the last event. A date in the future counts as now."
+    )
+    recent = HistoryEventSerializer(
+        many=True,
+        required=False,
+        help_text="The events of the last 12 months. Without any, last_at "
+        "counts as one event with one person.",
+    )
+
+
+class HistoryRequestSerializer(ReportSerializer):
+    """Body of the history endpoint: addresses, each with its whole history."""
+
+    items = HistoryItemSerializer(
+        many=True,
+        min_length=1,
+        max_length=MAX_CHANNEL_ITEMS,
+        help_text=f"Up to {MAX_CHANNEL_ITEMS} addresses, and "
+        f"{MAX_HISTORY_EVENTS} dates in all.",
+    )
+
+    def validate_items(self, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """No more dates than one call may send."""
+        if sum(len(item.get("recent", ())) for item in value) > MAX_HISTORY_EVENTS:
             raise serializers.ValidationError(
-                f"Unknown kind. Use one of: {', '.join(interactions.kinds())}."
+                f"Send at most {MAX_HISTORY_EVENTS} dates."
             )
         return value
 
