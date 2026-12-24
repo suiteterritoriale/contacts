@@ -85,8 +85,8 @@ def test_the_endpoint_refuses_a_wrong_key(client, authorization):
 
 
 def test_the_endpoint_refuses_all_requests_without_a_key(client, settings):
-    """Unlike Messages, a missing key does not open the endpoint, because the
-    frontend proxy makes it public."""
+    """The frontend proxy makes the endpoint public, so a missing key does not
+    open it."""
     settings.ENABLE_PROMETHEUS = True
     settings.PROMETHEUS_API_KEY = None
     assert _scrape(client, "Bearer None").status_code == 401
@@ -259,7 +259,7 @@ def test_the_import_task_counts_its_result(data, result):
 
 
 def test_nothing_counts_when_the_metrics_are_off():
-    """The counters also stay at zero in memory."""
+    """Disabled metrics leave existing counter values unchanged."""
     user = factories.UserFactory()
     cache.set("import-file", SAMPLE_CSV)
     before = _imports("success")

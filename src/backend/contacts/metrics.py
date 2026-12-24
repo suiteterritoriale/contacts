@@ -73,7 +73,7 @@ class QueueCollector:
     def collect(self) -> Iterator[GaugeMetricFamily]:
         """Yield the number of messages that wait for a worker, and of dead ones."""
         broker = dramatiq.get_broker()
-        # Only the Redis broker has these queues.
+        # This collector reads Redis-specific queue data.
         if not isinstance(broker, RedisBroker):
             return
         queues = sorted(broker.get_declared_queues())
