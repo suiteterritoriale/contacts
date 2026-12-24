@@ -5,6 +5,7 @@ import runpy
 import subprocess
 import sys
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
@@ -19,14 +20,16 @@ BACKEND = Path(__file__).resolve().parents[2]
 def fixture_metrics_dir(monkeypatch, tmp_path):
     """A metrics directory with a metric file and another file.
 
-    The fixture also restores the variables that the entry points set.
+    The entry points set environment variables: the fixture restores the
+    environment at the end of the test.
     """
     monkeypatch.setattr(multiprocess_metrics, "METRICS_DIR", str(tmp_path))
-    monkeypatch.delenv("PROMETHEUS_MULTIPROC_DIR", raising=False)
-    monkeypatch.delenv("dramatiq_prom_db", raising=False)
     (tmp_path / "counter_123.db").write_bytes(b"")
     (tmp_path / "notes.txt").write_text("not a metric file")
-    return tmp_path
+    with mock.patch.dict(os.environ):
+        os.environ.pop("PROMETHEUS_MULTIPROC_DIR", None)
+        os.environ.pop("dramatiq_prom_db", None)
+        yield tmp_path
 
 
 def _gunicorn_config() -> dict:
@@ -44,7 +47,7 @@ def test_the_flag_is_read_as_the_settings_read_it(monkeypatch, value, enabled):
 
 
 def test_gunicorn_does_nothing_when_the_metrics_are_off(monkeypatch, metrics_dir):
-    """Without the flag, gunicorn keeps the single-process mode and the files."""
+    """gunicorn keeps the single-process mode, and keeps all the files."""
     monkeypatch.delenv("ENABLE_PROMETHEUS", raising=False)
 
     config = _gunicorn_config()
@@ -79,7 +82,7 @@ def test_the_worker_removes_the_metric_files_when_it_starts(monkeypatch, metrics
 
 
 def test_the_worker_keeps_the_files_when_the_metrics_are_off(monkeypatch, metrics_dir):
-    """Without the flag, the worker does not touch the directory."""
+    """The worker keeps even the metric files."""
     monkeypatch.delenv("ENABLE_PROMETHEUS", raising=False)
 
     run_main()

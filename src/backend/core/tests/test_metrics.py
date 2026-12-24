@@ -71,7 +71,7 @@ def _scrape_queues(client, counts):
 
 
 def test_the_endpoint_is_off_by_default(client):
-    """Without ENABLE_PROMETHEUS, the endpoint does not exist."""
+    """The address answers 404, as if it did not exist."""
     assert _scrape(client).status_code == 404
 
 
@@ -85,7 +85,8 @@ def test_the_endpoint_refuses_a_wrong_key(client, authorization):
 
 
 def test_the_endpoint_refuses_all_requests_without_a_key(client, settings):
-    """Without PROMETHEUS_API_KEY, no key opens the endpoint."""
+    """Unlike Messages, a missing key does not open the endpoint, because the
+    frontend proxy makes it public."""
     settings.ENABLE_PROMETHEUS = True
     settings.PROMETHEUS_API_KEY = None
     assert _scrape(client, "Bearer None").status_code == 401
@@ -144,8 +145,8 @@ def test_the_endpoint_answers_when_redis_does_not(client):
     assert _value(response, "contacts_users") == 0
 
 
-def test_the_queue_client_waits_one_second_at_most(settings):
-    """A Redis that does not answer cannot hold a gunicorn worker."""
+def test_the_queue_client_has_one_second_timeouts(settings):
+    """The Redis client uses one-second connection and socket timeouts."""
     settings.DRAMATIQ_BROKER = {"OPTIONS": {"url": "redis://redis:6379/0"}}
     endpoint._redis.cache_clear()  # pylint: disable=protected-access
     try:
@@ -159,7 +160,7 @@ def test_the_queue_client_waits_one_second_at_most(settings):
 
 @pytest.mark.usefixtures("enabled")
 def test_the_user_query_has_a_time_limit(client):
-    """A database that does not answer cannot hold a gunicorn worker."""
+    """The user count query runs with a local statement timeout."""
     with CaptureQueriesContext(connection) as queries:
         _scrape(client)
 
@@ -183,8 +184,9 @@ def test_the_endpoint_answers_when_the_database_does_not(client):
 
 @pytest.mark.usefixtures("enabled")
 def test_the_endpoint_adds_up_the_files_of_the_processes(client, monkeypatch, tmp_path):
-    """In multiprocess mode, the endpoint adds up the counts of all the
-    processes, and gives no metric of the process that answers."""
+    """In multiprocess mode, the endpoint adds up the counters of all the
+    processes, and leaves out the collectors that are local to one process
+    (python_info)."""
     for _ in range(2):
         subprocess.run(
             [
@@ -214,7 +216,7 @@ def test_the_endpoint_adds_up_the_files_of_the_processes(client, monkeypatch, tm
     [("PROPFIND", "PROPFIND"), ("REPORT", "REPORT"), ("GET", "GET"), ("FOO", None)],
 )
 def test_the_carddav_methods_count_under_their_name(method, label):
-    """django-prometheus counts the methods that HTTP does not define as
+    """django-prometheus counts the methods that are not in its own list as
     "<invalid method>". The CardDAV methods keep their name."""
     after = endpoint.PrometheusAfterMiddleware(lambda request: None)
     request = RequestFactory().generic(method, "/carddav/")
@@ -245,7 +247,7 @@ SAMPLE_CSV = b"Name,Email\nAda Lovelace,ada@example.org\n"
 )
 @pytest.mark.usefixtures("enabled")
 def test_the_import_task_counts_its_result(data, result):
-    """Each run of the import task counts once, with its result."""
+    """Each run counts once, under the result that the user sees."""
     user = factories.UserFactory()
     if data is not None:
         cache.set("import-file", data)
@@ -257,7 +259,7 @@ def test_the_import_task_counts_its_result(data, result):
 
 
 def test_nothing_counts_when_the_metrics_are_off():
-    """Without ENABLE_PROMETHEUS, the counters do not change."""
+    """The counters also stay at zero in memory."""
     user = factories.UserFactory()
     cache.set("import-file", SAMPLE_CSV)
     before = _imports("success")

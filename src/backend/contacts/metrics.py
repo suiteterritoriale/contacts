@@ -5,6 +5,7 @@ import logging
 import os
 from collections.abc import Iterator
 from datetime import timedelta
+from itertools import batched
 from secrets import compare_digest
 
 from django.conf import settings
@@ -34,11 +35,10 @@ from carddav.views import ALLOWED_METHODS as CARDDAV_METHODS
 
 logger = logging.getLogger(__name__)
 
-# The label of each period of contacts_active_users, and its length in days.
-ACTIVE_PERIODS = {"1d": 1, "7d": 7, "30d": 30}
+ACTIVE_PERIOD_DAYS = (1, 7, 30)
 
 # Limits of the Redis calls (seconds) and of the SQL query (milliseconds) of a
-# scrape. Without them, a Redis or a database that does not answer holds a
+# scrape. Without them, a Redis that does not answer, or a slow query, holds a
 # gunicorn worker until its timeout.
 REDIS_TIMEOUT = 1
 STATEMENT_TIMEOUT = 1000
@@ -47,8 +47,8 @@ STATEMENT_TIMEOUT = 1000
 class PrometheusAfterMiddleware(middleware.PrometheusAfterMiddleware):
     """Count the CardDAV requests under the name of their method.
 
-    django-prometheus counts the methods that HTTP does not define (PROPFIND,
-    REPORT...) as "<invalid method>".
+    django-prometheus counts the methods that are not in its own list
+    (PROPFIND, REPORT...) as "<invalid method>".
     """
 
     def _method(self, request: HttpRequest) -> str:
@@ -73,7 +73,7 @@ class QueueCollector:
     def collect(self) -> Iterator[GaugeMetricFamily]:
         """Yield the number of messages that wait for a worker, and of dead ones."""
         broker = dramatiq.get_broker()
-        # The eager broker of the tests has no queue.
+        # Only the Redis broker has these queues.
         if not isinstance(broker, RedisBroker):
             return
         queues = sorted(broker.get_declared_queues())
@@ -88,11 +88,12 @@ class QueueCollector:
             return
         gauge = GaugeMetricFamily(
             "dramatiq_queue_messages",
-            "Messages in a queue: ready (they wait for a worker) or dead "
-            "(rejected, kept for a week).",
+            "Messages in a queue: ready (they wait for a worker) or dead (rejected).",
             labels=["queue_name", "state"],
         )
-        for queue, ready, dead in zip(queues, counts[::2], counts[1::2], strict=True):
+        for queue, (ready, dead) in zip(
+            queues, batched(counts, 2, strict=True), strict=True
+        ):
             gauge.add_metric([queue, "ready"], ready)
             gauge.add_metric([queue, "dead"], dead)
         yield gauge
@@ -117,7 +118,7 @@ class UsersCollector:
                         f"active_{days}": Count(
                             "pk", filter=Q(last_login__gte=now - timedelta(days=days))
                         )
-                        for days in ACTIVE_PERIODS.values()
+                        for days in ACTIVE_PERIOD_DAYS
                     },
                 )
         except DatabaseError:
@@ -131,8 +132,8 @@ class UsersCollector:
             "Users who logged in to Contacts during the period.",
             labels=["period"],
         )
-        for period, days in ACTIVE_PERIODS.items():
-            active.add_metric([period], counts[f"active_{days}"])
+        for days in ACTIVE_PERIOD_DAYS:
+            active.add_metric([f"{days}d"], counts[f"active_{days}"])
         yield active
 
 

@@ -1,4 +1,4 @@
-"""The external API counts each request with the application that sends it."""
+"""Tests for the counters of the external API answers and their client labels."""
 
 from unittest import mock
 

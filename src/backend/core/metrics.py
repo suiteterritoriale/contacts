@@ -1,9 +1,4 @@
-"""Prometheus counters of the application.
-
-Each process counts. The ``/api/<version>/prometheus/metrics`` endpoint
-exposes the counts of the web processes, and the dramatiq exporter those of
-the worker processes.
-"""
+"""Prometheus counters of the application."""
 
 import logging
 
@@ -27,10 +22,9 @@ IMPORTS = Counter(
 
 
 def count(counter: Counter, **labels: object) -> None:
-    """Add one to *counter*, when ENABLE_PROMETHEUS is set.
+    """Increment *counter* when the metrics are enabled.
 
-    A failure only logs a warning: a count never changes the result of the
-    operation that it counts.
+    Log a failure, so that it cannot interrupt the operation that it counts.
     """
     if not settings.ENABLE_PROMETHEUS:
         return
