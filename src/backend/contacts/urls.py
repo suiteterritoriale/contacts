@@ -16,6 +16,8 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 
+from contacts.metrics import metrics
+
 logger = logging.getLogger(__name__)
 
 
@@ -44,6 +46,11 @@ urlpatterns = [
     # Both paths are listed in Production.SECURE_REDIRECT_EXEMPT.
     path("__lbheartbeat__/", lbheartbeat, name="lbheartbeat"),
     path("__heartbeat__/", heartbeat, name="heartbeat"),
+    path(
+        f"api/{settings.API_VERSION}/prometheus/metrics",
+        metrics,
+        name="prometheus-metrics",
+    ),
 ]
 
 # API for other Suite apps, called with their user's access token

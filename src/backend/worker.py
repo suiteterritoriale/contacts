@@ -21,10 +21,12 @@ container (see contacts/health.py). ``--ping`` does not start a worker.
 """
 
 import argparse
+import glob
 import logging
 import multiprocessing
 import os
 import sys
+import tempfile
 
 # Workaround for Dramatiq + Python 3.14: forkserver (the new default) breaks
 # Dramatiq's Canteen shared-memory mechanism, causing worker processes to never
@@ -38,6 +40,19 @@ os.environ.setdefault("DJANGO_CONFIGURATION", "Development")
 
 # Unset $APP if set by the host (e.g. Scalingo)
 os.environ.pop("APP", None)
+
+# prometheus_client uses its multiprocess mode when this variable is set at its
+# first import, in django.setup(). Each worker process then writes its metrics
+# to files in this directory, and the dramatiq exporter (dramatiq_prom_db)
+# adds them up. The healthcheck also runs this script: it writes no metrics.
+if __name__ == "__main__" and "--ping" not in sys.argv[1:]:
+    METRICS_DIR = os.environ.setdefault(
+        "PROMETHEUS_MULTIPROC_DIR", os.path.join(tempfile.gettempdir(), "prometheus")
+    )
+    os.environ.setdefault("dramatiq_prom_db", METRICS_DIR)
+    # The metric files of the previous run.
+    for path in glob.glob(os.path.join(METRICS_DIR, "*.db")):
+        os.remove(path)
 
 from configurations.importer import install  # pylint: disable=wrong-import-position
 

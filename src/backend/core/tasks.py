@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import transaction
 
+from core import metrics
 from core.enums import Scope
 from core.task_utils import register_task, set_task_progress
 from core.validators import broken_value_rule, validate_photo
@@ -429,16 +430,20 @@ def import_contacts_task(user_id, file_format, file_key, scope=Scope.PERSONAL.va
     data = cache.get(file_key)
     cache.delete(file_key)
     if data is None:
+        metrics.IMPORTS.labels(file_format, "expired").inc()
         return _failure("The uploaded file expired before it was processed.")
 
     user = User.objects.get(pk=user_id)
     try:
         result = import_contacts(user, file_format, data, Scope(scope))
     except NoKnownColumnError:
+        metrics.IMPORTS.labels(file_format, "no_known_column").inc()
         return _failure("The file has no known column.", "no_known_column")
     except Exception:  # pylint: disable=broad-exception-caught
         logger.exception("Import of a %s file failed", file_format)
+        metrics.IMPORTS.labels(file_format, "unreadable").inc()
         return _failure("The file could not be read.")
+    metrics.IMPORTS.labels(file_format, "success").inc()
     return {"status": "SUCCESS", "result": result, "error": None}
 
 
