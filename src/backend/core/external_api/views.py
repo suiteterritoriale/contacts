@@ -23,14 +23,14 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from lasuite.oidc_resource_server.authentication import ResourceServerAuthentication
 from rest_framework import exceptions, response, status, views
 
-from core import models
+from core import metrics, models
 from core.api.permissions import IsEntitledToAccess, channel_scope
 from core.api.viewsets import Pagination
 from core.authentication.channel import (
     ChannelApiKeyAuthentication,
     resolve_acting_user,
 )
-from core.enums import ChannelScope, Scope
+from core.enums import ChannelScope, ChannelScopeLevel, Scope
 from core.services import (
     address_book,
     correspondents,
@@ -62,6 +62,39 @@ class ExternalAPIView(views.APIView):
     authentication_classes = [ResourceServerAuthentication]
     permission_classes = [ResourceServerClientPermission, IsEntitledToAccess]
     throttle_classes = [ExternalRateThrottle]
+
+    # The caller in the metrics, once its authentication succeeds.
+    metrics_client = "unknown"
+
+    def perform_authentication(self, request):
+        super().perform_authentication(request)
+        self.metrics_client = _metrics_client(request)
+
+    def dispatch(self, request, *args, **kwargs):
+        answer = super().dispatch(request, *args, **kwargs)
+        metrics.count(
+            metrics.EXTERNAL_API_REQUESTS,
+            client=self.metrics_client,
+            endpoint=type(self).__name__,
+            status=answer.status_code,
+        )
+        return answer
+
+
+def _metrics_client(request) -> str:
+    """Name the authenticated caller of an external API request in the metrics.
+
+    The name is the audience of an allowed token, or the name of a service
+    channel. Users name their own channels, so these share one name.
+    """
+    if isinstance(request.auth, models.Channel):
+        if request.auth.scope_level == ChannelScopeLevel.USER:
+            return "channel"
+        return f"channel:{request.auth.name}"
+    audience = getattr(request, "resource_server_token_audience", None)
+    if audience in settings.OIDC_RS_ALLOWED_AUDIENCES:
+        return audience
+    return "unknown"
 
 
 class SearchView(ExternalAPIView):

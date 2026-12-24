@@ -1,5 +1,7 @@
 """Gunicorn configuration for the Contacts backend."""
 
+from contacts import multiprocess_metrics
+
 # pylint: disable=invalid-name
 bind = ["0.0.0.0:8000"]
 name = "contacts"
@@ -20,3 +22,25 @@ accesslog = "-"
 # Using '-' for the error log file makes gunicorn log errors to stderr
 errorlog = "-"
 loglevel = "info"
+
+# The workers inherit the multiprocess mode. gunicorn puts its working
+# directory (/app) on the Python path before it loads this file.
+if multiprocess_metrics.is_enabled():
+    multiprocess_metrics.enable()
+
+
+def on_starting(_server):
+    """Remove the metric files of the previous run."""
+    if multiprocess_metrics.is_enabled():
+        multiprocess_metrics.clear()
+
+
+def child_exit(_server, worker):
+    """Remove the live gauges of a worker that stopped."""
+    if not multiprocess_metrics.is_enabled():
+        return
+    from prometheus_client import (  # noqa: PLC0415  # pylint: disable=import-outside-toplevel
+        multiprocess,
+    )
+
+    multiprocess.mark_process_dead(worker.pid)

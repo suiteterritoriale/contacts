@@ -39,12 +39,23 @@ os.environ.setdefault("DJANGO_CONFIGURATION", "Development")
 # Unset $APP if set by the host (e.g. Scalingo)
 os.environ.pop("APP", None)
 
-from configurations.importer import install  # pylint: disable=wrong-import-position
-
-install(check_options=True)
-
 import django  # pylint: disable=wrong-import-position
 
+from configurations.importer import install  # pylint: disable=wrong-import-position
+
+from contacts import multiprocess_metrics  # pylint: disable=wrong-import-position
+
+# prometheus_client selects its mode at its first import, in django.setup().
+# The worker processes inherit the mode. The healthcheck also runs this
+# script: it writes no metrics.
+if (
+    __name__ == "__main__"
+    and "--ping" not in sys.argv[1:]
+    and multiprocess_metrics.is_enabled()
+):
+    multiprocess_metrics.enable()
+
+install(check_options=True)
 django.setup()
 
 from contacts.health import (  # pylint: disable=wrong-import-position
@@ -230,6 +241,9 @@ def main():
     sys.argv = build_argv(args, queues, discover_tasks_modules())
 
     logger.info("Starting worker with queues: %s", ", ".join(queues))
+
+    if multiprocess_metrics.is_enabled():
+        multiprocess_metrics.clear()
 
     import dramatiq.cli  # noqa: PLC0415  # pylint: disable=wrong-import-position
 

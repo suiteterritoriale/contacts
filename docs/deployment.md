@@ -100,6 +100,27 @@ to end. Docker marks the container unhealthy only after `retries` failed
 probes in a row (3 by default). With the default retry count, one isolated
 failed probe does not mark the container unhealthy.
 
+## Metrics
+
+Contacts gives Prometheus metrics. Set the variables on the backend and on
+the worker.
+
+| Variable | Default | Description |
+| -------- | ------- | ----------- |
+| `ENABLE_PROMETHEUS` | `False` | Turns the metrics on. |
+| `PROMETHEUS_API_KEY` | _(unset)_ | Key of the backend endpoint. Without it, the endpoint refuses all requests. |
+
+The backend serves `/api/v1.0/prometheus/metrics`. The scraper sends the key
+in an `Authorization: Bearer <PROMETHEUS_API_KEY>` header. The queue and
+user metrics come from Redis and from the database. Thus, all backend
+containers give the same values.
+
+The worker serves its metrics on port `9191`, without authentication. Do not
+publish this port.
+
+The processes write their metrics to files in `/tmp`. A container with a
+read-only file system needs a writable `/tmp`.
+
 ## Legal pages
 
 Contacts does not host the legal pages. A deployment sets their URLs.

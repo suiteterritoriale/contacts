@@ -157,3 +157,37 @@ def test_silent_login_no_warning(caplog, silent_login_enabled, logout_endpoint):
     TestSettings().post_setup()
 
     assert "FRONTEND_SILENT_LOGIN_ENABLED" not in caplog.text
+
+
+def test_prometheus_instruments_the_requests_the_tasks_and_the_database():
+    """ENABLE_PROMETHEUS adds the middlewares and the database wrapper."""
+
+    class TestSettings(Base):
+        """Fake test settings."""
+
+        ENABLE_PROMETHEUS = True
+
+    settings = TestSettings()
+
+    assert settings.MIDDLEWARE == [
+        "django_prometheus.middleware.PrometheusBeforeMiddleware",
+        *Base.MIDDLEWARE,
+        "contacts.metrics.PrometheusAfterMiddleware",
+    ]
+    assert settings.DRAMATIQ_BROKER["MIDDLEWARE"] == [
+        "dramatiq.middleware.Prometheus",
+        *Base.DRAMATIQ_BROKER["MIDDLEWARE"],
+    ]
+    assert (
+        settings.DATABASES["default"]["ENGINE"]
+        == "django_prometheus.db.backends.postgresql"
+    )
+
+
+def test_prometheus_is_off_by_default():
+    """Without ENABLE_PROMETHEUS, the settings stay as they are."""
+    settings = Base()
+
+    assert settings.MIDDLEWARE is Base.MIDDLEWARE
+    assert settings.DRAMATIQ_BROKER is Base.DRAMATIQ_BROKER
+    assert settings.DATABASES is Base.DATABASES

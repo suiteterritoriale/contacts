@@ -431,6 +431,16 @@ class Base(Configuration):
     # Sentry
     SENTRY_DSN = values.Value(None, environ_name="SENTRY_DSN", environ_prefix=None)
 
+    # Prometheus
+    ENABLE_PROMETHEUS = values.BooleanValue(
+        False, environ_name="ENABLE_PROMETHEUS", environ_prefix=None
+    )
+    # The scraper sends it in an "Authorization: Bearer" header. Without it,
+    # the metrics endpoint refuses all requests.
+    PROMETHEUS_API_KEY = SecretFileValue(
+        None, environ_name="PROMETHEUS_API_KEY", environ_prefix=None
+    )
+
     # Frontend
     FRONTEND_THEME = values.Value(
         None, environ_name="FRONTEND_THEME", environ_prefix=None
@@ -861,6 +871,32 @@ class Base(Configuration):
             "url"
         )
 
+    def __init__(self) -> None:
+        # pylint: disable=invalid-name
+        if not self.ENABLE_PROMETHEUS:
+            return
+        self.MIDDLEWARE = [
+            "django_prometheus.middleware.PrometheusBeforeMiddleware",
+            *self.MIDDLEWARE,
+            "contacts.metrics.PrometheusAfterMiddleware",
+        ]
+        self.DRAMATIQ_BROKER = {
+            **self.DRAMATIQ_BROKER,
+            "MIDDLEWARE": [
+                "dramatiq.middleware.Prometheus",
+                *self.DRAMATIQ_BROKER["MIDDLEWARE"],
+            ],
+        }
+        database = self.DATABASES["default"]
+        if database["ENGINE"] == "django.db.backends.postgresql":
+            self.DATABASES = {
+                **self.DATABASES,
+                "default": {
+                    **database,
+                    "ENGINE": "django_prometheus.db.backends.postgresql",
+                },
+            }
+
     # pylint: disable=invalid-name
     @property
     def RELEASE(self):
@@ -1003,6 +1039,7 @@ class Development(Base):
     }
 
     def __init__(self):
+        super().__init__()
         # pylint: disable=invalid-name
         self.MIDDLEWARE += ["debug_toolbar.middleware.DebugToolbarMiddleware"]
         # pylint: disable=invalid-name
@@ -1068,6 +1105,7 @@ class Test(Base):
     OIDC_RS_INTROSPECTION_CACHE_TIMEOUT = 60
 
     def __init__(self):
+        super().__init__()
         # pylint: disable=invalid-name
         self.INSTALLED_APPS += ["drf_spectacular_sidecar"]
 
