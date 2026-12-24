@@ -430,20 +430,20 @@ def import_contacts_task(user_id, file_format, file_key, scope=Scope.PERSONAL.va
     data = cache.get(file_key)
     cache.delete(file_key)
     if data is None:
-        metrics.IMPORTS.labels(file_format, "expired").inc()
+        metrics.count(metrics.IMPORTS, format=file_format, result="expired")
         return _failure("The uploaded file expired before it was processed.")
 
     user = User.objects.get(pk=user_id)
     try:
         result = import_contacts(user, file_format, data, Scope(scope))
     except NoKnownColumnError:
-        metrics.IMPORTS.labels(file_format, "no_known_column").inc()
+        metrics.count(metrics.IMPORTS, format=file_format, result="no_known_column")
         return _failure("The file has no known column.", "no_known_column")
     except Exception:  # pylint: disable=broad-exception-caught
         logger.exception("Import of a %s file failed", file_format)
-        metrics.IMPORTS.labels(file_format, "unreadable").inc()
+        metrics.count(metrics.IMPORTS, format=file_format, result="unreadable")
         return _failure("The file could not be read.")
-    metrics.IMPORTS.labels(file_format, "success").inc()
+    metrics.count(metrics.IMPORTS, format=file_format, result="success")
     return {"status": "SUCCESS", "result": result, "error": None}
 
 

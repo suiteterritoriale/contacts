@@ -1,9 +1,17 @@
 """Tests for the Prometheus endpoint and the counters of the worker tasks."""
 
+import logging
+import os
+import subprocess
+import sys
 from datetime import timedelta
+from pathlib import Path
 from unittest import mock
 
 from django.core.cache import cache
+from django.db import OperationalError, connection
+from django.test import RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 import pytest
@@ -12,8 +20,10 @@ from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY
 from prometheus_client.parser import text_string_to_metric_families
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from core import factories
+from core import factories, metrics, models
 from core.tasks import import_contacts_task
+
+from contacts import metrics as endpoint
 
 pytestmark = pytest.mark.django_db
 
@@ -41,19 +51,23 @@ def _value(response, name, **labels):
     return None
 
 
-def _redis_broker(counts):
-    """A Redis broker with the queues default and import, whose pipeline
-    returns *counts*."""
-    client = mock.MagicMock()
-    pipe = client.pipeline.return_value.__enter__.return_value
+def _scrape_queues(client, counts):
+    """Scrape with the queues default and import, and a Redis pipeline that
+    returns *counts*. Return the response and the pipeline."""
+    redis_client = mock.MagicMock()
+    pipe = redis_client.pipeline.return_value.__enter__.return_value
     if isinstance(counts, Exception):
         pipe.execute.side_effect = counts
     else:
         pipe.execute.return_value = counts
-    broker = RedisBroker(client=client, middleware=[])
+    broker = RedisBroker(client=mock.MagicMock(), middleware=[])
     broker.declare_queue("import")
     broker.declare_queue("default")
-    return broker, pipe
+    with (
+        mock.patch("dramatiq.get_broker", return_value=broker),
+        mock.patch.object(endpoint, "_redis", return_value=redis_client),
+    ):
+        return _scrape(client), pipe
 
 
 def test_the_endpoint_is_off_by_default(client):
@@ -101,10 +115,7 @@ def test_the_endpoint_counts_the_users(client):
 @pytest.mark.usefixtures("enabled")
 def test_the_endpoint_counts_the_queued_messages(client):
     """The ready messages are in a list, the dead ones in a sorted set."""
-    broker, pipe = _redis_broker([3, 1, 0, 2])
-
-    with mock.patch("dramatiq.get_broker", return_value=broker):
-        response = _scrape(client)
+    response, pipe = _scrape_queues(client, [3, 1, 0, 2])
 
     assert response.status_code == 200
     labels = {"queue_name": "default"}
@@ -126,28 +137,90 @@ def test_the_endpoint_counts_the_queued_messages(client):
 @pytest.mark.usefixtures("enabled")
 def test_the_endpoint_answers_when_redis_does_not(client):
     """Without Redis, the endpoint gives the other metrics."""
-    broker, _pipe = _redis_broker(RedisConnectionError("down"))
-
-    with mock.patch("dramatiq.get_broker", return_value=broker):
-        response = _scrape(client)
+    response, _pipe = _scrape_queues(client, RedisConnectionError("down"))
 
     assert response.status_code == 200
     assert b"dramatiq_queue_messages" not in response.content
     assert _value(response, "contacts_users") == 0
 
 
+def test_the_queue_client_waits_one_second_at_most(settings):
+    """A Redis that does not answer cannot hold a gunicorn worker."""
+    settings.DRAMATIQ_BROKER = {"OPTIONS": {"url": "redis://redis:6379/0"}}
+    endpoint._redis.cache_clear()  # pylint: disable=protected-access
+    try:
+        client = endpoint._redis()  # pylint: disable=protected-access
+        options = client.connection_pool.connection_kwargs
+        assert options["socket_timeout"] == endpoint.REDIS_TIMEOUT == 1
+        assert options["socket_connect_timeout"] == endpoint.REDIS_TIMEOUT
+    finally:
+        endpoint._redis.cache_clear()  # pylint: disable=protected-access
+
+
+@pytest.mark.usefixtures("enabled")
+def test_the_user_query_has_a_time_limit(client):
+    """A database that does not answer cannot hold a gunicorn worker."""
+    with CaptureQueriesContext(connection) as queries:
+        _scrape(client)
+
+    sql = [query["sql"] for query in queries]
+    limit = sql.index(f"SET LOCAL statement_timeout = {endpoint.STATEMENT_TIMEOUT}")
+    assert sql[limit + 1].startswith("SELECT COUNT(")
+
+
+@pytest.mark.usefixtures("enabled")
+def test_the_endpoint_answers_when_the_database_does_not(client):
+    """When the user query fails (a timeout), the endpoint gives the other
+    metrics."""
+    with mock.patch.object(
+        models.User.objects, "filter", side_effect=OperationalError("timeout")
+    ):
+        response = _scrape(client)
+
+    assert response.status_code == 200
+    assert b"contacts_users" not in response.content
+
+
 @pytest.mark.usefixtures("enabled")
 def test_the_endpoint_adds_up_the_files_of_the_processes(client, monkeypatch, tmp_path):
-    """In multiprocess mode, the endpoint reads the metric files, not the
-    metrics of the process that answers."""
-    assert b"python_info" in _scrape(client).content
+    """In multiprocess mode, the endpoint adds up the counts of all the
+    processes, and gives no metric of the process that answers."""
+    for _ in range(2):
+        subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "from core.metrics import IMPORTS; "
+                "IMPORTS.labels(format='vcf', result='success').inc()",
+            ],
+            cwd=Path(__file__).resolve().parents[2],
+            env={**os.environ, "PROMETHEUS_MULTIPROC_DIR": str(tmp_path)},
+            check=True,
+        )
+    assert len(list(tmp_path.glob("counter_*.db"))) == 2
 
     monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(tmp_path))
     response = _scrape(client)
 
     assert response.status_code == 200
+    labels = {"format": "vcf", "result": "success"}
+    assert _value(response, "contacts_imports_total", **labels) == 2
     assert b"python_info" not in response.content
     assert _value(response, "contacts_users") == 0
+
+
+@pytest.mark.parametrize(
+    ("method", "label"),
+    [("PROPFIND", "PROPFIND"), ("REPORT", "REPORT"), ("GET", "GET"), ("FOO", None)],
+)
+def test_the_carddav_methods_count_under_their_name(method, label):
+    """django-prometheus counts the methods that HTTP does not define as
+    "<invalid method>". The CardDAV methods keep their name."""
+    after = endpoint.PrometheusAfterMiddleware(lambda request: None)
+    request = RequestFactory().generic(method, "/carddav/")
+
+    # pylint: disable-next=protected-access
+    assert after._method(request) == (label or "<invalid method>")
 
 
 def _imports(result):
@@ -159,14 +232,18 @@ def _imports(result):
     )
 
 
+SAMPLE_CSV = b"Name,Email\nAda Lovelace,ada@example.org\n"
+
+
 @pytest.mark.parametrize(
     ("data", "result"),
     [
         (None, "expired"),
-        (b"Name,Email\nAda Lovelace,ada@example.org\n", "success"),
+        (SAMPLE_CSV, "success"),
         (b"foo,bar\n1,2\n", "no_known_column"),
     ],
 )
+@pytest.mark.usefixtures("enabled")
 def test_the_import_task_counts_its_result(data, result):
     """Each run of the import task counts once, with its result."""
     user = factories.UserFactory()
@@ -177,3 +254,32 @@ def test_the_import_task_counts_its_result(data, result):
     import_contacts_task(str(user.pk), "csv", "import-file")
 
     assert _imports(result) == before + 1
+
+
+def test_nothing_counts_when_the_metrics_are_off():
+    """Without ENABLE_PROMETHEUS, the counters do not change."""
+    user = factories.UserFactory()
+    cache.set("import-file", SAMPLE_CSV)
+    before = _imports("success")
+
+    import_contacts_task(str(user.pk), "csv", "import-file")
+
+    assert _imports("success") == before
+
+
+@pytest.mark.usefixtures("enabled")
+def test_a_count_that_fails_keeps_the_result_of_the_import(caplog, monkeypatch):
+    """The contacts are saved: a metrics failure does not fail the task."""
+    # The "core" logger does not propagate to the handler of caplog.
+    monkeypatch.setattr(logging.getLogger("core"), "propagate", True)
+    user = factories.UserFactory()
+    cache.set("import-file", SAMPLE_CSV)
+
+    with mock.patch.object(
+        metrics.IMPORTS, "labels", side_effect=OSError("No space left on device")
+    ):
+        result = import_contacts_task(str(user.pk), "csv", "import-file")
+
+    assert result["status"] == "SUCCESS"
+    assert models.Contact.objects.filter(owner=user).count() == 1
+    assert "Could not update a metric." in caplog.text

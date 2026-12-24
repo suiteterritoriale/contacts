@@ -1,18 +1,26 @@
 """The external API counts each request with the application that sends it."""
 
+from unittest import mock
+
 import pytest
 import responses
 from prometheus_client import REGISTRY
 from rest_framework.test import APIClient
 
-from core import factories
+from core import factories, metrics, models
 
-from .conftest import mock_introspection
+from .conftest import contact, mock_introspection
 
 pytestmark = pytest.mark.django_db
 
 SEARCH = "/external_api/v1.0/search/"
 INTERACTIONS = "/external_api/v1.0/interactions/"
+
+
+@pytest.fixture(autouse=True)
+def fixture_enabled(settings):
+    """Turn the metrics on."""
+    settings.ENABLE_PROMETHEUS = True
 
 
 def _count(client, endpoint, status):
@@ -90,3 +98,21 @@ def test_the_channels_of_users_share_one_client(user):
     assert response.status_code == 204
     assert _count("channel", "InteractionsView", 204) == before + 1
     assert _count("channel:my phone", "InteractionsView", 204) == 0
+
+
+def test_a_count_that_fails_keeps_the_answer(user):
+    """The interaction is saved: a metrics failure does not change the answer."""
+    contact(user, full_name="Bob", emails=("bob@example.org",))
+    channel = factories.ChannelFactory(
+        user=user, settings={"scopes": ["interactions:write"]}
+    )
+
+    with mock.patch.object(
+        metrics.EXTERNAL_API_REQUESTS,
+        "labels",
+        side_effect=OSError("No space left on device"),
+    ):
+        response = _report(channel, user)
+
+    assert response.status_code == 204
+    assert models.Interaction.objects.filter(user=user).exists()

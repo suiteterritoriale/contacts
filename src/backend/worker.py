@@ -21,12 +21,10 @@ container (see contacts/health.py). ``--ping`` does not start a worker.
 """
 
 import argparse
-import glob
 import logging
 import multiprocessing
 import os
 import sys
-import tempfile
 
 # Workaround for Dramatiq + Python 3.14: forkserver (the new default) breaks
 # Dramatiq's Canteen shared-memory mechanism, causing worker processes to never
@@ -41,18 +39,24 @@ os.environ.setdefault("DJANGO_CONFIGURATION", "Development")
 # Unset $APP if set by the host (e.g. Scalingo)
 os.environ.pop("APP", None)
 
-# prometheus_client uses its multiprocess mode when this variable is set at its
-# first import, in django.setup(). Each worker process then writes its metrics
-# to files in this directory, and the dramatiq exporter (dramatiq_prom_db)
-# adds them up. The healthcheck also runs this script: it writes no metrics.
-if __name__ == "__main__" and "--ping" not in sys.argv[1:]:
-    METRICS_DIR = os.environ.setdefault(
-        "PROMETHEUS_MULTIPROC_DIR", os.path.join(tempfile.gettempdir(), "prometheus")
+
+def enable_multiprocess_metrics() -> None:
+    """Select the multiprocess mode of the metrics, when they are on.
+
+    The worker processes inherit it. It must come before django.setup()
+    imports prometheus_client. The healthcheck also runs this script: it
+    writes no metrics.
+    """
+    from contacts import (  # noqa: PLC0415  # pylint: disable=import-outside-toplevel
+        multiprocess_metrics,
     )
-    os.environ.setdefault("dramatiq_prom_db", METRICS_DIR)
-    # The metric files of the previous run.
-    for path in glob.glob(os.path.join(METRICS_DIR, "*.db")):
-        os.remove(path)
+
+    if "--ping" not in sys.argv[1:] and multiprocess_metrics.is_enabled():
+        multiprocess_metrics.enable()
+
+
+if __name__ == "__main__":
+    enable_multiprocess_metrics()
 
 from configurations.importer import install  # pylint: disable=wrong-import-position
 
@@ -245,6 +249,13 @@ def main():
     sys.argv = build_argv(args, queues, discover_tasks_modules())
 
     logger.info("Starting worker with queues: %s", ", ".join(queues))
+
+    from contacts import (  # noqa: PLC0415  # pylint: disable=import-outside-toplevel
+        multiprocess_metrics,
+    )
+
+    if multiprocess_metrics.is_enabled():
+        multiprocess_metrics.clear()
 
     import dramatiq.cli  # noqa: PLC0415  # pylint: disable=wrong-import-position
 

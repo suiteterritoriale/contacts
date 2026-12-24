@@ -1,8 +1,6 @@
 """Gunicorn configuration for the Contacts backend."""
 
-import glob
-import os
-import tempfile
+from contacts import multiprocess_metrics
 
 # pylint: disable=invalid-name
 bind = ["0.0.0.0:8000"]
@@ -25,25 +23,22 @@ accesslog = "-"
 errorlog = "-"
 loglevel = "info"
 
-# prometheus_client uses its multiprocess mode when this variable is set at
-# its first import. Each worker then writes its metrics to files in this
-# directory, and the metrics endpoint adds them up. The workers inherit the
-# variable.
-os.environ.setdefault(
-    "PROMETHEUS_MULTIPROC_DIR", os.path.join(tempfile.gettempdir(), "prometheus")
-)
+# The workers inherit the multiprocess mode. gunicorn puts its working
+# directory (/app) on the Python path before it loads this file.
+if multiprocess_metrics.is_enabled():
+    multiprocess_metrics.enable()
 
 
 def on_starting(_server):
     """Remove the metric files of the previous run."""
-    directory = os.environ["PROMETHEUS_MULTIPROC_DIR"]
-    os.makedirs(directory, exist_ok=True)
-    for path in glob.glob(os.path.join(directory, "*.db")):
-        os.remove(path)
+    if multiprocess_metrics.is_enabled():
+        multiprocess_metrics.clear()
 
 
 def child_exit(_server, worker):
     """Remove the live gauges of a worker that stopped."""
+    if not multiprocess_metrics.is_enabled():
+        return
     from prometheus_client import (  # noqa: PLC0415  # pylint: disable=import-outside-toplevel
         multiprocess,
     )

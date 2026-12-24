@@ -1,0 +1,105 @@
+"""Tests for the multiprocess metrics of gunicorn and of the worker."""
+
+import os
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from contacts import multiprocess_metrics
+
+from .test_worker import run_main
+
+BACKEND = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(name="metrics_dir")
+def fixture_metrics_dir(monkeypatch, tmp_path):
+    """A metrics directory with a metric file and another file.
+
+    The fixture also restores the variables that the entry points set.
+    """
+    monkeypatch.setattr(multiprocess_metrics, "METRICS_DIR", str(tmp_path))
+    monkeypatch.delenv("PROMETHEUS_MULTIPROC_DIR", raising=False)
+    monkeypatch.delenv("dramatiq_prom_db", raising=False)
+    (tmp_path / "counter_123.db").write_bytes(b"")
+    (tmp_path / "notes.txt").write_text("not a metric file")
+    return tmp_path
+
+
+def _gunicorn_config() -> dict:
+    return runpy.run_path(str(BACKEND / "gunicorn.conf.py"))
+
+
+@pytest.mark.parametrize(
+    ("value", "enabled"),
+    [("True", True), (" yes ", True), ("1", True), ("False", False), ("", False)],
+)
+def test_the_flag_is_read_as_the_settings_read_it(monkeypatch, value, enabled):
+    """The entry points read ENABLE_PROMETHEUS before the settings load."""
+    monkeypatch.setenv("ENABLE_PROMETHEUS", value)
+    assert multiprocess_metrics.is_enabled() is enabled
+
+
+def test_gunicorn_does_nothing_when_the_metrics_are_off(monkeypatch, metrics_dir):
+    """Without the flag, gunicorn keeps the single-process mode and the files."""
+    monkeypatch.delenv("ENABLE_PROMETHEUS", raising=False)
+
+    config = _gunicorn_config()
+    config["on_starting"](None)
+
+    assert "PROMETHEUS_MULTIPROC_DIR" not in os.environ
+    assert sorted(p.name for p in metrics_dir.iterdir()) == [
+        "counter_123.db",
+        "notes.txt",
+    ]
+
+
+def test_gunicorn_removes_only_the_metric_files_at_start(monkeypatch, metrics_dir):
+    """With the flag, the workers inherit the directory, emptied of the metric
+    files of the previous run."""
+    monkeypatch.setenv("ENABLE_PROMETHEUS", "True")
+
+    config = _gunicorn_config()
+    config["on_starting"](None)
+
+    assert os.environ["PROMETHEUS_MULTIPROC_DIR"] == str(metrics_dir)
+    assert [p.name for p in metrics_dir.iterdir()] == ["notes.txt"]
+
+
+def test_the_worker_removes_the_metric_files_when_it_starts(monkeypatch, metrics_dir):
+    """The worker removes the files when it starts, after it reads its options."""
+    monkeypatch.setenv("ENABLE_PROMETHEUS", "True")
+
+    run_main()
+
+    assert [p.name for p in metrics_dir.iterdir()] == ["notes.txt"]
+
+
+def test_the_worker_keeps_the_files_when_the_metrics_are_off(monkeypatch, metrics_dir):
+    """Without the flag, the worker does not touch the directory."""
+    monkeypatch.delenv("ENABLE_PROMETHEUS", raising=False)
+
+    run_main()
+
+    assert len(list(metrics_dir.iterdir())) == 2
+
+
+def test_the_worker_help_keeps_the_files(tmp_path):
+    """``worker.py --help`` starts no worker, so it removes no file."""
+    metrics_dir = tmp_path / "contacts-prometheus"
+    metrics_dir.mkdir()
+    (metrics_dir / "counter_123.db").write_bytes(b"")
+
+    result = subprocess.run(
+        [sys.executable, "worker.py", "--help"],
+        cwd=BACKEND,
+        env={**os.environ, "ENABLE_PROMETHEUS": "True", "TMPDIR": str(tmp_path)},
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert (metrics_dir / "counter_123.db").exists()

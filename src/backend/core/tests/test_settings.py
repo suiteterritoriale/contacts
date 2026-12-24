@@ -172,7 +172,7 @@ def test_prometheus_instruments_the_requests_the_tasks_and_the_database():
     assert settings.MIDDLEWARE == [
         "django_prometheus.middleware.PrometheusBeforeMiddleware",
         *Base.MIDDLEWARE,
-        "django_prometheus.middleware.PrometheusAfterMiddleware",
+        "contacts.metrics.PrometheusAfterMiddleware",
     ]
     assert settings.DRAMATIQ_BROKER["MIDDLEWARE"] == [
         "dramatiq.middleware.Prometheus",

@@ -878,7 +878,7 @@ class Base(Configuration):
         self.MIDDLEWARE = [
             "django_prometheus.middleware.PrometheusBeforeMiddleware",
             *self.MIDDLEWARE,
-            "django_prometheus.middleware.PrometheusAfterMiddleware",
+            "contacts.metrics.PrometheusAfterMiddleware",
         ]
         self.DRAMATIQ_BROKER = {
             **self.DRAMATIQ_BROKER,

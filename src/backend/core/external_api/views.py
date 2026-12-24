@@ -72,11 +72,12 @@ class ExternalAPIView(views.APIView):
 
     def dispatch(self, request, *args, **kwargs):
         answer = super().dispatch(request, *args, **kwargs)
-        metrics.EXTERNAL_API_REQUESTS.labels(
+        metrics.count(
+            metrics.EXTERNAL_API_REQUESTS,
             client=self.metrics_client,
             endpoint=type(self).__name__,
             status=answer.status_code,
-        ).inc()
+        )
         return answer
 
 

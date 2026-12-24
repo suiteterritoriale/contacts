@@ -116,9 +116,10 @@ gives:
 
 - the requests and the database queries of the gunicorn workers
   (`django_http_*`, `django_db_*`);
-- the external API requests, by client: the audience of the token, or
-  `channel:<name>` for a service channel
-  (`contacts_external_api_requests_total`);
+- the answers of the external API views, by client: the audience of the
+  token, or `channel:<name>` for a service channel
+  (`contacts_external_api_requests_total`). The photo address has no client,
+  so this metric does not count it. `django_http_*` counts all the answers;
 - the messages that wait in each queue, and the dead messages
   (`dramatiq_queue_messages`);
 - the users, and the users who logged in during the last 1, 7 and 30 days
@@ -134,8 +135,8 @@ imports (`contacts_imports_total`). The variables `dramatiq_prom_host` and
 `dramatiq_prom_port` change the address.
 
 The processes of a container write their metrics to files in
-`/tmp/prometheus`. A container with a read-only file system needs a writable
-`/tmp`.
+`/tmp/contacts-prometheus`. The application owns this directory. A container
+with a read-only file system needs a writable `/tmp`.
 
 ## Legal pages
 
