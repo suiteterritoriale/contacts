@@ -111,32 +111,15 @@ the worker.
 | `PROMETHEUS_API_KEY` | _(unset)_ | Key of the backend endpoint. Without it, the endpoint refuses all requests. |
 
 The backend serves `/api/v1.0/prometheus/metrics`. The scraper sends the key
-in an `Authorization: Bearer <PROMETHEUS_API_KEY>` header. The endpoint
-gives:
-
-- the requests and the database queries of the gunicorn workers
-  (`django_http_*`, `django_db_*`);
-- the answers of the external API views, by client: the audience of the
-  token, or `channel:<name>` for a service channel
-  (`contacts_external_api_requests_total`). The photo address has no client,
-  so this metric does not count it. `django_http_*` counts all the answers;
-- the messages that wait in each queue, and the dead messages
-  (`dramatiq_queue_messages`);
-- the users, and the users who logged in during the last 1, 7 and 30 days
-  (`contacts_users`, `contacts_active_users`).
-
-The queue and user metrics come from Redis and from the database, so all
-backend containers give the same values.
+in an `Authorization: Bearer <PROMETHEUS_API_KEY>` header. The queue and
+user metrics come from Redis and from the database. Thus, all backend
+containers give the same values.
 
 The worker serves its metrics on port `9191`, without authentication. Do not
-publish this port. The worker metrics are the tasks with their errors and
-durations (`dramatiq_*`), the database queries, and the results of the
-imports (`contacts_imports_total`). The variables `dramatiq_prom_host` and
-`dramatiq_prom_port` change the address.
+publish this port.
 
-The processes of a container write their metrics to files in
-`/tmp/contacts-prometheus`. The application owns this directory. A container
-with a read-only file system needs a writable `/tmp`.
+The processes write their metrics to files in `/tmp`. A container with a
+read-only file system needs a writable `/tmp`.
 
 ## Legal pages
 
