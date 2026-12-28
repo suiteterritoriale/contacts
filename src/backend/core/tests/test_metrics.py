@@ -10,7 +10,6 @@ from unittest import mock
 
 from django.core.cache import cache
 from django.db import OperationalError, connection
-from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -29,6 +28,8 @@ pytestmark = pytest.mark.django_db
 
 URL = "/api/v1.0/prometheus/metrics"
 KEY = "scraper-key"
+LATENCY = "django_http_requests_latency_seconds_by_view_method_count"
+RESPONSES = "django_http_responses_total_by_status_view_method_total"
 
 
 @pytest.fixture(name="enabled")
@@ -211,18 +212,65 @@ def test_the_endpoint_adds_up_the_files_of_the_processes(client, monkeypatch, tm
     assert _value(response, "contacts_users") == 0
 
 
+@pytest.fixture(name="instrumented")
+def fixture_instrumented(settings):
+    """Add the request middlewares of django-prometheus."""
+    settings.MIDDLEWARE = [
+        "django_prometheus.middleware.PrometheusBeforeMiddleware",
+        *settings.MIDDLEWARE,
+        "contacts.metrics.PrometheusAfterMiddleware",
+    ]
+
+
+def _increase(client, request, *samples):
+    """Send *request*, and return the increase of each of the *samples*: a
+    name and its labels."""
+    before = _scrape(client)
+    request()
+    after = _scrape(client)
+    return [
+        (_value(after, name, **labels) or 0) - (_value(before, name, **labels) or 0)
+        for name, labels in samples
+    ]
+
+
+@pytest.mark.usefixtures("enabled", "instrumented")
 @pytest.mark.parametrize(
     ("method", "label"),
-    [("PROPFIND", "PROPFIND"), ("REPORT", "REPORT"), ("GET", "GET"), ("FOO", None)],
+    [
+        ("PROPFIND", "PROPFIND"),
+        ("REPORT", "REPORT"),
+        ("GET", "GET"),
+        ("FOO", "<invalid method>"),
+    ],
 )
-def test_the_carddav_methods_count_under_their_name(method, label):
+def test_the_request_metrics_name_the_method(client, method, label):
     """django-prometheus counts the methods that are not in its own list as
-    "<invalid method>". The CardDAV methods keep their name."""
-    after = endpoint.PrometheusAfterMiddleware(lambda request: None)
-    request = RequestFactory().generic(method, "/carddav/")
+    "<invalid method>". The CardDAV methods keep their name. The latency
+    histogram has the same names, so an unknown method adds no series."""
+    increases = _increase(
+        client,
+        lambda: client.generic(method, "/carddav/"),
+        (LATENCY, {"view": "carddav", "method": label}),
+    )
 
-    # pylint: disable-next=protected-access
-    assert after._method(request) == (label or "<invalid method>")
+    assert increases == [1]
+    assert b'method="FOO"' not in _scrape(client).content
+
+
+@pytest.mark.usefixtures("enabled", "instrumented")
+def test_an_exception_of_a_view_is_timed_once(client):
+    """Django turns the exception of a view into a response. The request
+    has one latency, and the exception is counted."""
+    increases = _increase(
+        client,
+        lambda: client.get("/external_api/v1.0/photos/bad-token/"),
+        (LATENCY, {"view": "external-photo", "method": "GET"}),
+        (RESPONSES, {"view": "external-photo", "method": "GET", "status": "404"}),
+        ("django_http_exceptions_total_by_view_total", {"view": "external-photo"}),
+    )
+
+    assert increases == [1, 1, 1]
 
 
 def _imports(result):

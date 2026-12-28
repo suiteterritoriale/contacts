@@ -26,6 +26,7 @@ from prometheus_client import (
     generate_latest,
 )
 from prometheus_client.core import GaugeMetricFamily
+from prometheus_client.metrics import MetricWrapperBase
 from prometheus_client.multiprocess import MultiProcessCollector
 from redis.exceptions import RedisError
 
@@ -45,16 +46,47 @@ STATEMENT_TIMEOUT = 1000
 
 
 class PrometheusAfterMiddleware(middleware.PrometheusAfterMiddleware):
-    """Count the CardDAV requests under the name of their method.
+    """Count the requests with a known set of methods, and time each one once.
 
     django-prometheus counts the methods that are not in its own list
-    (PROPFIND, REPORT...) as "<invalid method>".
+    (PROPFIND, REPORT...) as "<invalid method>". The CardDAV methods keep
+    their name.
     """
 
     def _method(self, request: HttpRequest) -> str:
         if request.method in CARDDAV_METHODS:
             return request.method
         return super()._method(request)
+
+    def label_metric(
+        self,
+        metric: MetricWrapperBase,
+        request: HttpRequest,
+        response: HttpResponse | None = None,
+        **labels: str,
+    ) -> MetricWrapperBase:
+        """Return *metric* with *labels*. A method label gets the name that
+        _method() gives.
+
+        django-prometheus gives the latency histogram the method of the
+        request as is, so each new method would add a series.
+        """
+        if "method" in labels:
+            labels["method"] = self._method(request)
+        return super().label_metric(metric, request, response, **labels)
+
+    def process_exception(self, request: HttpRequest, exception: Exception) -> None:
+        """Count the exception of a view.
+
+        Django turns the exception into a response, and process_response
+        records the latency of the request.
+        """
+        self.label_metric(
+            self.metrics.exceptions_by_type, request, type=type(exception).__name__
+        ).inc()
+        if hasattr(request, "resolver_match"):
+            name = request.resolver_match.view_name or "<unnamed view>"
+            self.label_metric(self.metrics.exceptions_by_view, request, view=name).inc()
 
 
 @functools.cache
