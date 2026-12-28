@@ -9,6 +9,7 @@ from unittest import mock
 
 from django.core.cache import cache
 from django.db import OperationalError, connection
+from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -66,6 +67,7 @@ def _scrape_queues(client, counts):
     with (
         mock.patch("dramatiq.get_broker", return_value=broker),
         mock.patch.object(endpoint, "_redis", return_value=redis_client),
+        override_settings(DRAMATIQ_BROKER={"OPTIONS": {"url": "redis://redis"}}),
     ):
         return _scrape(client), pipe
 
@@ -145,17 +147,12 @@ def test_the_endpoint_answers_when_redis_does_not(client):
     assert _value(response, "contacts_users") == 0
 
 
-def test_the_queue_client_has_one_second_timeouts(settings):
+def test_the_queue_client_has_one_second_timeouts():
     """The Redis client uses one-second connection and socket timeouts."""
-    settings.DRAMATIQ_BROKER = {"OPTIONS": {"url": "redis://redis:6379/0"}}
-    endpoint._redis.cache_clear()  # pylint: disable=protected-access
-    try:
-        client = endpoint._redis()  # pylint: disable=protected-access
-        options = client.connection_pool.connection_kwargs
-        assert options["socket_timeout"] == endpoint.REDIS_TIMEOUT == 1
-        assert options["socket_connect_timeout"] == endpoint.REDIS_TIMEOUT
-    finally:
-        endpoint._redis.cache_clear()  # pylint: disable=protected-access
+    client = endpoint._redis("redis://redis:6379/0")  # pylint: disable=protected-access
+    options = client.connection_pool.connection_kwargs
+    assert options["socket_timeout"] == endpoint.REDIS_TIMEOUT == 1
+    assert options["socket_connect_timeout"] == endpoint.REDIS_TIMEOUT
 
 
 @pytest.mark.usefixtures("enabled")
@@ -301,6 +298,22 @@ def test_the_import_task_counts_its_result(data, result):
     import_contacts_task(str(user.pk), "csv", "import-file")
 
     assert _imports(result) == before + 1
+
+
+@pytest.mark.usefixtures("enabled")
+def test_a_parser_error_counts_as_an_unreadable_file():
+    """An error of the parser counts as an unreadable file."""
+    user = factories.UserFactory()
+    cache.set("import-file", SAMPLE_CSV)
+    before = _imports("unreadable")
+
+    with mock.patch(
+        "core.services.csv_service.parse_csv_file", side_effect=ValueError("bad")
+    ):
+        result = import_contacts_task(str(user.pk), "csv", "import-file")
+
+    assert result["status"] == "FAILURE"
+    assert _imports("unreadable") == before + 1
 
 
 def test_nothing_counts_when_the_metrics_are_off():

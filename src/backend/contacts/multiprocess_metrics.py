@@ -8,12 +8,12 @@ entry points call ``enable()`` before they load Django.
 This module imports neither Django nor prometheus_client.
 """
 
-import glob
 import os
 import tempfile
+from pathlib import Path
 
 # The application owns this directory, and removes the metric files in it.
-METRICS_DIR = os.path.join(tempfile.gettempdir(), "contacts-prometheus")
+METRICS_DIR = Path(tempfile.gettempdir()) / "contacts-prometheus"
 
 
 def is_enabled() -> bool:
@@ -27,12 +27,12 @@ def enable() -> None:
 
     The dramatiq exporter reads the same directory.
     """
-    os.environ["PROMETHEUS_MULTIPROC_DIR"] = METRICS_DIR
-    os.environ["dramatiq_prom_db"] = METRICS_DIR
+    os.environ["PROMETHEUS_MULTIPROC_DIR"] = str(METRICS_DIR)
+    os.environ["dramatiq_prom_db"] = str(METRICS_DIR)
 
 
 def clear() -> None:
     """Create METRICS_DIR, or remove the metric files of the previous run."""
-    os.makedirs(METRICS_DIR, exist_ok=True)
-    for path in glob.glob(os.path.join(METRICS_DIR, "*.db")):
-        os.remove(path)
+    METRICS_DIR.mkdir(exist_ok=True)
+    for path in METRICS_DIR.glob("*.db"):
+        path.unlink()

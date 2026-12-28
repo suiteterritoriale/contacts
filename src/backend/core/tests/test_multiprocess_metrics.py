@@ -23,7 +23,7 @@ def fixture_metrics_dir(monkeypatch, tmp_path):
     The entry points set environment variables: the fixture restores the
     environment at the end of the test.
     """
-    monkeypatch.setattr(multiprocess_metrics, "METRICS_DIR", str(tmp_path))
+    monkeypatch.setattr(multiprocess_metrics, "METRICS_DIR", tmp_path)
     (tmp_path / "counter_123.db").write_bytes(b"")
     (tmp_path / "notes.txt").write_text("not a metric file")
     with mock.patch.dict(os.environ):

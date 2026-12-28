@@ -47,12 +47,12 @@ def _report(channel, user):
 
 def test_a_token_counts_for_its_application(messages_api):
     """The client of a token is its audience."""
-    before = _count("messages", "SearchView", 200)
+    before = _count("messages", "external-search", 200)
 
     response = messages_api.get(SEARCH, {"q": "bob"})
 
     assert response.status_code == 200
-    assert _count("messages", "SearchView", 200) == before + 1
+    assert _count("messages", "external-search", 200) == before + 1
 
 
 @responses.activate
@@ -61,13 +61,13 @@ def test_an_application_that_is_not_allowed_counts_as_unknown(user):
     mock_introspection(user, audience="mallory")
     api = APIClient()
     api.credentials(HTTP_AUTHORIZATION="Bearer mallory-access-token")
-    before = _count("unknown", "SearchView", 403)
+    before = _count("unknown", "external-search", 403)
 
     response = api.get(SEARCH, {"q": "bob"})
 
     assert response.status_code == 403
-    assert _count("unknown", "SearchView", 403) == before + 1
-    assert _count("mallory", "SearchView", 403) == 0
+    assert _count("unknown", "external-search", 403) == before + 1
+    assert _count("mallory", "external-search", 403) == 0
 
 
 def test_a_service_channel_counts_with_its_name(user):
@@ -79,12 +79,12 @@ def test_a_service_channel_counts_with_its_name(user):
         scope_level="organization",
         settings={"scopes": ["interactions:write"]},
     )
-    before = _count("channel:calendars", "InteractionsView", 204)
+    before = _count("channel:calendars", "external-interactions", 204)
 
     response = _report(channel, user)
 
     assert response.status_code == 204
-    assert _count("channel:calendars", "InteractionsView", 204) == before + 1
+    assert _count("channel:calendars", "external-interactions", 204) == before + 1
 
 
 def test_the_channels_of_users_share_one_client(user):
@@ -92,13 +92,13 @@ def test_the_channels_of_users_share_one_client(user):
     channel = factories.ChannelFactory(
         name="my phone", user=user, settings={"scopes": ["interactions:write"]}
     )
-    before = _count("channel", "InteractionsView", 204)
+    before = _count("channel", "external-interactions", 204)
 
     response = _report(channel, user)
 
     assert response.status_code == 204
-    assert _count("channel", "InteractionsView", 204) == before + 1
-    assert _count("channel:my phone", "InteractionsView", 204) == 0
+    assert _count("channel", "external-interactions", 204) == before + 1
+    assert _count("channel:my phone", "external-interactions", 204) == 0
 
 
 def test_a_count_that_fails_keeps_the_answer(user):

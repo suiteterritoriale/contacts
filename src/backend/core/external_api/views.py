@@ -82,7 +82,7 @@ class ExternalAPIView(views.APIView):
         metrics.count(
             EXTERNAL_API_REQUESTS,
             client=self.metrics_client,
-            endpoint=type(self).__name__,
+            endpoint=request.resolver_match.view_name,
             status=answer.status_code,
         )
         return answer

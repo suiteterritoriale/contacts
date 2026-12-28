@@ -188,6 +188,6 @@ def test_prometheus_is_off_by_default():
     """Without ENABLE_PROMETHEUS, the settings stay as they are."""
     settings = Base()
 
-    assert settings.MIDDLEWARE is Base.MIDDLEWARE
-    assert settings.DRAMATIQ_BROKER is Base.DRAMATIQ_BROKER
-    assert settings.DATABASES is Base.DATABASES
+    assert settings.MIDDLEWARE == Base.MIDDLEWARE
+    assert settings.DRAMATIQ_BROKER == Base.DRAMATIQ_BROKER
+    assert settings.DATABASES == Base.DATABASES

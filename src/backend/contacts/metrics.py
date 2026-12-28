@@ -32,7 +32,7 @@ from redis.exceptions import RedisError
 
 from core import models
 
-from carddav.views import ALLOWED_METHODS as CARDDAV_METHODS
+from carddav.constants import ALLOWED_METHODS as CARDDAV_METHODS
 
 logger = logging.getLogger(__name__)
 
@@ -46,17 +46,11 @@ STATEMENT_TIMEOUT = 1000
 
 
 class PrometheusAfterMiddleware(middleware.PrometheusAfterMiddleware):
-    """Count the requests with a known set of methods, and time each one once.
+    """Label the requests with a known set of methods, and time each one once.
 
-    django-prometheus counts the methods that are not in its own list
-    (PROPFIND, REPORT...) as "<invalid method>". The CardDAV methods keep
-    their name.
+    The overrides change the behavior of django-prometheus 2.5.0. When you
+    install a new version of django-prometheus, examine them again.
     """
-
-    def _method(self, request: HttpRequest) -> str:
-        if request.method in CARDDAV_METHODS:
-            return request.method
-        return super()._method(request)
 
     def label_metric(
         self,
@@ -65,21 +59,29 @@ class PrometheusAfterMiddleware(middleware.PrometheusAfterMiddleware):
         response: HttpResponse | None = None,
         **labels: str,
     ) -> MetricWrapperBase:
-        """Return *metric* with *labels*. A method label gets the name that
-        _method() gives.
+        """Return *metric* with *labels*. A method label gets a name from a
+        known set.
 
-        django-prometheus gives the latency histogram the method of the
-        request as is, so each new method would add a series.
+        django-prometheus gives "<invalid method>" to the methods that are not
+        in its own list (PROPFIND, REPORT...), but it gives the latency
+        histogram the method of the request as is. This method keeps the name
+        of the CardDAV methods, and gives the other methods the name that
+        django-prometheus gives. Thus, a new method adds no series.
         """
         if "method" in labels:
-            labels["method"] = self._method(request)
+            labels["method"] = (
+                request.method
+                if request.method in CARDDAV_METHODS
+                else self._method(request)
+            )
         return super().label_metric(metric, request, response, **labels)
 
     def process_exception(self, request: HttpRequest, exception: Exception) -> None:
         """Count the exception of a view.
 
-        Django turns the exception into a response, and process_response
-        records the latency of the request.
+        This method is a copy of the method of django-prometheus, without the
+        latency. Django turns the exception into a response, and
+        process_response records the latency of the request.
         """
         self.label_metric(
             self.metrics.exceptions_by_type, request, type=type(exception).__name__
@@ -90,10 +92,10 @@ class PrometheusAfterMiddleware(middleware.PrometheusAfterMiddleware):
 
 
 @functools.cache
-def _redis() -> redis.Redis:
-    """Return a client of the broker Redis, with short timeouts."""
+def _redis(url: str) -> redis.Redis:
+    """Return a client of the Redis at *url*, with short timeouts."""
     return redis.Redis.from_url(
-        settings.DRAMATIQ_BROKER["OPTIONS"]["url"],
+        url,
         socket_timeout=REDIS_TIMEOUT,
         socket_connect_timeout=REDIS_TIMEOUT,
     )
@@ -110,7 +112,8 @@ class QueueCollector:
             return
         queues = sorted(broker.get_declared_queues())
         try:
-            with _redis().pipeline(transaction=False) as pipe:
+            client = _redis(settings.DRAMATIQ_BROKER["OPTIONS"]["url"])
+            with client.pipeline(transaction=False) as pipe:
                 for queue in queues:
                     pipe.llen(f"{broker.namespace}:{queue}")
                     pipe.zcard(f"{broker.namespace}:{xq_name(queue)}")
