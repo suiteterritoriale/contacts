@@ -21,6 +21,7 @@ from django.views.decorators.http import require_safe
 
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from lasuite.oidc_resource_server.authentication import ResourceServerAuthentication
+from prometheus_client import Counter
 from rest_framework import exceptions, response, status, views
 
 from core import metrics, models
@@ -46,6 +47,12 @@ from .permissions import ResourceServerClientPermission
 from .throttles import ExternalRateThrottle
 
 logger = logging.getLogger(__name__)
+
+EXTERNAL_API_REQUESTS = Counter(
+    "contacts_external_api_requests_total",
+    "Answers of the external API views, by client application, endpoint and status.",
+    ["client", "endpoint", "status"],
+)
 
 
 class SearchTimeout(exceptions.APIException):
@@ -73,7 +80,7 @@ class ExternalAPIView(views.APIView):
     def dispatch(self, request, *args, **kwargs):
         answer = super().dispatch(request, *args, **kwargs)
         metrics.count(
-            metrics.EXTERNAL_API_REQUESTS,
+            EXTERNAL_API_REQUESTS,
             client=self.metrics_client,
             endpoint=type(self).__name__,
             status=answer.status_code,

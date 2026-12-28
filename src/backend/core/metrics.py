@@ -1,4 +1,4 @@
-"""Prometheus counters of the application."""
+"""Increment of the Prometheus counters of the application."""
 
 import logging
 
@@ -7,18 +7,6 @@ from django.conf import settings
 from prometheus_client import Counter
 
 logger = logging.getLogger(__name__)
-
-EXTERNAL_API_REQUESTS = Counter(
-    "contacts_external_api_requests_total",
-    "Answers of the external API views, by client application, endpoint and status.",
-    ["client", "endpoint", "status"],
-)
-
-IMPORTS = Counter(
-    "contacts_imports_total",
-    "Contact file imports, by file format and result.",
-    ["format", "result"],
-)
 
 
 def count(counter: Counter, **labels: object) -> None:

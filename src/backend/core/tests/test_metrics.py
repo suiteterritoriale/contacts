@@ -5,7 +5,6 @@ import os
 import subprocess
 import sys
 from datetime import timedelta
-from pathlib import Path
 from unittest import mock
 
 from django.core.cache import cache
@@ -19,8 +18,8 @@ from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY
 from prometheus_client.parser import text_string_to_metric_families
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from core import factories, metrics, models
-from core.tasks import import_contacts_task
+from core import factories, models
+from core.tasks import IMPORTS, import_contacts_task
 
 from contacts import metrics as endpoint
 
@@ -193,10 +192,9 @@ def test_the_endpoint_adds_up_the_files_of_the_processes(client, monkeypatch, tm
             [
                 sys.executable,
                 "-c",
-                "from core.metrics import IMPORTS; "
-                "IMPORTS.labels(format='vcf', result='success').inc()",
+                "from prometheus_client import Counter; "
+                "Counter('increments', 'One increment by each process.').inc()",
             ],
-            cwd=Path(__file__).resolve().parents[2],
             env={**os.environ, "PROMETHEUS_MULTIPROC_DIR": str(tmp_path)},
             check=True,
         )
@@ -206,8 +204,7 @@ def test_the_endpoint_adds_up_the_files_of_the_processes(client, monkeypatch, tm
     response = _scrape(client)
 
     assert response.status_code == 200
-    labels = {"format": "vcf", "result": "success"}
-    assert _value(response, "contacts_imports_total", **labels) == 2
+    assert _value(response, "increments_total") == 2
     assert b"python_info" not in response.content
     assert _value(response, "contacts_users") == 0
 
@@ -326,7 +323,7 @@ def test_a_count_that_fails_keeps_the_result_of_the_import(caplog, monkeypatch):
     cache.set("import-file", SAMPLE_CSV)
 
     with mock.patch.object(
-        metrics.IMPORTS, "labels", side_effect=OSError("No space left on device")
+        IMPORTS, "labels", side_effect=OSError("No space left on device")
     ):
         result = import_contacts_task(str(user.pk), "csv", "import-file")
 

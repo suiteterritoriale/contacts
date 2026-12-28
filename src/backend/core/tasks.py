@@ -9,6 +9,8 @@ from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import transaction
 
+from prometheus_client import Counter
+
 from core import metrics
 from core.enums import Scope
 from core.task_utils import register_task, set_task_progress
@@ -36,6 +38,12 @@ IMPORT_FILE_TTL = 60 * 60
 
 # Hard limit on one import run (milliseconds).
 IMPORT_TIME_LIMIT = 15 * 60 * 1000
+
+IMPORTS = Counter(
+    "contacts_imports_total",
+    "Contact file imports, by file format and result.",
+    ["format", "result"],
+)
 
 
 def dedup_keys(card, uid=""):
@@ -430,20 +438,20 @@ def import_contacts_task(user_id, file_format, file_key, scope=Scope.PERSONAL.va
     data = cache.get(file_key)
     cache.delete(file_key)
     if data is None:
-        metrics.count(metrics.IMPORTS, format=file_format, result="expired")
+        metrics.count(IMPORTS, format=file_format, result="expired")
         return _failure("The uploaded file expired before it was processed.")
 
     user = User.objects.get(pk=user_id)
     try:
         result = import_contacts(user, file_format, data, Scope(scope))
     except NoKnownColumnError:
-        metrics.count(metrics.IMPORTS, format=file_format, result="no_known_column")
+        metrics.count(IMPORTS, format=file_format, result="no_known_column")
         return _failure("The file has no known column.", "no_known_column")
     except Exception:  # pylint: disable=broad-exception-caught
         logger.exception("Import of a %s file failed", file_format)
-        metrics.count(metrics.IMPORTS, format=file_format, result="unreadable")
+        metrics.count(IMPORTS, format=file_format, result="unreadable")
         return _failure("The file could not be read.")
-    metrics.count(metrics.IMPORTS, format=file_format, result="success")
+    metrics.count(IMPORTS, format=file_format, result="success")
     return {"status": "SUCCESS", "result": result, "error": None}
 
 

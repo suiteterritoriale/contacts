@@ -7,7 +7,8 @@ import responses
 from prometheus_client import REGISTRY
 from rest_framework.test import APIClient
 
-from core import factories, metrics, models
+from core import factories, models
+from core.external_api.views import EXTERNAL_API_REQUESTS
 
 from .conftest import contact, mock_introspection
 
@@ -108,7 +109,7 @@ def test_a_count_that_fails_keeps_the_answer(user):
     )
 
     with mock.patch.object(
-        metrics.EXTERNAL_API_REQUESTS,
+        EXTERNAL_API_REQUESTS,
         "labels",
         side_effect=OSError("No space left on device"),
     ):
