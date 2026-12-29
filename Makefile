@@ -316,7 +316,7 @@ install-frozen-front: ## install frontend deps strictly from the committed lockf
 
 update-api-front: ## regenerate the orval client from core/api/openapi.json
 # Runs in the `node` service, not `frontend-dev`: orval reads the backend
-# schema through a relative path, and only `node` mounts the whole repo.
+# schema through a relative path, and only `node` mounts it.
 # Stops the dev server first: orval empties the output dir before writing,
 # and vite's watcher racing that produces sporadic EACCES failures.
 	@$(COMPOSE) stop frontend-dev >/dev/null 2>&1 || true
