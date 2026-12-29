@@ -259,8 +259,8 @@ const useCardMenu = (contact: Contact): DropdownMenuItem[] => {
               keepOpen: true,
               callback: () =>
                 memberOf.has(group.id)
-                  ? removeFromGroup.mutate({ id: group.id, data: { contact_id: contact.id } })
-                  : addToGroup.mutate({ id: group.id, data: { contact_id: contact.id } }),
+                  ? removeFromGroup.mutate({ id: group.id, contactId: contact.id })
+                  : addToGroup.mutate({ id: group.id, data: { contacts: [{ id: contact.id }] } }),
             })),
           },
         ]

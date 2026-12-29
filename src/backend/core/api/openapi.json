@@ -1340,51 +1340,6 @@
                 }
             }
         },
-        "/api/v1.0/groups/{id}/add-contact/": {
-            "post": {
-                "operationId": "groups_add_contact_create",
-                "description": "Add a contact to the group. Body: {\"contact_id\": <uuid>}.\n\nAn overlay is added through its parent, the canonical row. A shared\ngroup only takes contacts the whole organization sees: a personal\ncontact would be an invisible member to everyone else.",
-                "parameters": [
-                    {
-                        "in": "path",
-                        "name": "id",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid",
-                            "description": "primary key for the record as UUID"
-                        },
-                        "required": true
-                    }
-                ],
-                "tags": [
-                    "groups"
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/GroupMemberRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "security": [
-                    {
-                        "channelId": [],
-                        "channelApiKey": []
-                    },
-                    {
-                        "cookieAuth": []
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No response body"
-                    }
-                }
-            }
-        },
         "/api/v1.0/groups/{id}/add-me/": {
             "get": {
                 "operationId": "groups_add_me_retrieve",
@@ -1503,6 +1458,93 @@
                         "description": ""
                     }
                 }
+            },
+            "post": {
+                "operationId": "groups_contacts_create",
+                "description": "Add contacts to the group. Nothing is added when one is refused.\n\nAn overlay is added through its parent, the canonical row. A shared\ngroup only takes contacts the whole organization sees: a personal\ncontact would be an invisible member to everyone else.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GroupContactsRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/v1.0/groups/{id}/contacts/{contact_id}/": {
+            "delete": {
+                "operationId": "groups_contacts_destroy",
+                "description": "Remove a contact from the group.\n\nGiven an overlay, removes its parent's membership and its own.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "contact_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "primary key for the record as UUID"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "groups"
+                ],
+                "security": [
+                    {
+                        "channelId": [],
+                        "channelApiKey": []
+                    },
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
             }
         },
         "/api/v1.0/groups/{id}/favorite/": {
@@ -1557,51 +1599,6 @@
                 "tags": [
                     "groups"
                 ],
-                "security": [
-                    {
-                        "channelId": [],
-                        "channelApiKey": []
-                    },
-                    {
-                        "cookieAuth": []
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No response body"
-                    }
-                }
-            }
-        },
-        "/api/v1.0/groups/{id}/remove-contact/": {
-            "post": {
-                "operationId": "groups_remove_contact_create",
-                "description": "Remove a contact from the group. Body: {\"contact_id\": <uuid>}.\n\nGiven an overlay, removes its parent's membership and its own.",
-                "parameters": [
-                    {
-                        "in": "path",
-                        "name": "id",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid",
-                            "description": "primary key for the record as UUID"
-                        },
-                        "required": true
-                    }
-                ],
-                "tags": [
-                    "groups"
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/GroupMemberRequest"
-                            }
-                        }
-                    },
-                    "required": true
-                },
                 "security": [
                     {
                         "channelId": [],
@@ -3149,17 +3146,32 @@
                 "type": "string",
                 "description": "* `mr` - Mr\n* `ms` - Ms\n* `` - Not stated"
             },
-            "GroupMemberRequest": {
+            "GroupContactRequest": {
                 "type": "object",
-                "description": "Payload of group member management actions.",
+                "description": "A contact to add to a group.",
                 "properties": {
-                    "contact_id": {
+                    "id": {
                         "type": "string",
                         "format": "uuid"
                     }
                 },
                 "required": [
-                    "contact_id"
+                    "id"
+                ]
+            },
+            "GroupContactsRequest": {
+                "type": "object",
+                "description": "The contacts to add to a group.",
+                "properties": {
+                    "contacts": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/GroupContactRequest"
+                        }
+                    }
+                },
+                "required": [
+                    "contacts"
                 ]
             },
             "ImportErrorDetail": {

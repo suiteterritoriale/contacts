@@ -10,6 +10,9 @@ from core.entitlements import EntitlementsUnavailableError, get_user_entitlement
 from core.enums import ChannelScope, ChannelScopeLevel, ChannelType, Scope
 from core.services import address_book
 
+# The most contacts one request can add to a group.
+MAX_GROUP_CONTACTS = 1000
+
 
 def _acting_user(context):
     """Resolve the user a request acts for (session user or on_behalf_of).
@@ -706,10 +709,18 @@ class ChannelUpdateSerializer(serializers.Serializer):  # pylint: disable=abstra
         return attrs
 
 
-class GroupMemberSerializer(serializers.Serializer):  # pylint: disable=abstract-method
-    """Payload of group member management actions."""
+class GroupContactSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """A contact to add to a group."""
 
-    contact_id = serializers.UUIDField()
+    id = serializers.UUIDField()
+
+
+class GroupContactsSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """The contacts to add to a group."""
+
+    contacts = GroupContactSerializer(
+        many=True, allow_empty=False, max_length=MAX_GROUP_CONTACTS
+    )
 
 
 class AddMeSerializer(serializers.Serializer):  # pylint: disable=abstract-method
