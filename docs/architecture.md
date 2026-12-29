@@ -103,6 +103,11 @@ The REST paths on this page are relative to `/api/v1.0/`.
   the trash, or an overlay of a card in the trash, counts as no card.
   "Add me" in a group uses the own card first. When the user has no own
   card, "add me" makes the card it adds the own card.
+- **Adding to a group**: `POST /groups/{id}/contacts/` takes contacts by id
+  or by email address. An address gives the contact that the user sees
+  under it. A personal group creates the contact when there is none. A
+  shared group takes only contacts of the organization, so an address with
+  no card in the directory is not added.
 - **Address books in the list**: `GET /contacts/?book=personal` lists
   the user's own contacts, `?book=organization` the organization's. An
   overlay goes with the contact it overlays: the `address_book` field of

@@ -139,6 +139,48 @@ def resolve_or_create_me_card(
     )
 
 
+def resolve_or_create(
+    user: models.User, address: str, *, name: str = "", directory_only: bool = False
+) -> tuple[models.Contact | None, bool]:
+    """The card *user* knows under the email *address*, and if it is new.
+
+    Without such a card, a personal card is created. Its name is *name*,
+    else the name of the correspondent of *user* with this address. The
+    user's own address gives the card that stands for them, which becomes
+    their own card if they have none. With *directory_only*, only a card of
+    the organization directory fits, and no card is created. Call it under
+    the lock of *user* (see ``user_transactions``).
+    """
+    address = address.strip()
+    if models.normalize_email(address) == models.normalize_email(user.email):
+        user.refresh_from_db(fields=["me_card"])
+        known = add_me_candidate(user, directory_only=directory_only)
+        card = known or resolve_or_create_me_card(user, directory_only=directory_only)
+        if card is not None:
+            adopt_if_missing(user, card.overlay_of or card)
+        return card, known is None and card is not None
+    card = find(user, address, directory_only=directory_only, skip_trashed_parents=True)
+    if card is not None or directory_only:
+        return card, False
+    if not name.strip():
+        correspondent = models.Correspondent.objects.filter(
+            user=user,
+            kind=models.CorrespondentKind.EMAIL,
+            value=models.normalize_email(address),
+        ).first()
+        name = correspondent.name if correspondent else ""
+    card = models.Contact.objects.create(
+        owner=user,
+        organization_id=user.organization_id,
+        scope=Scope.PERSONAL,
+        full_name=name.strip(),
+        emails=[{"type": "", "value": address}],
+        created_by=user,
+        updated_by=user,
+    )
+    return card, True
+
+
 def adopt_if_missing(user: models.User, card: models.Contact) -> None:
     """Make the canonical row *card* the own card of *user* if they have none.
 

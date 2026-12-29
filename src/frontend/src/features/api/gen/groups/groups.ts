@@ -24,6 +24,7 @@ import type {
   ContactGroup,
   ContactGroupRequest,
   ContactList,
+  GroupAddResults,
   GroupContactsRequest,
   PatchedContactGroupRequest,
 } from "../models";
@@ -1150,12 +1151,12 @@ export function useGroupsContactsList<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
-export type groupsContactsCreateResponse204 = {
-  data: void;
-  status: 204;
+export type groupsContactsCreateResponse200 = {
+  data: GroupAddResults;
+  status: 200;
 };
 
-export type groupsContactsCreateResponseSuccess = groupsContactsCreateResponse204 & {
+export type groupsContactsCreateResponseSuccess = groupsContactsCreateResponse200 & {
   headers: Headers;
 };
 
@@ -1166,11 +1167,16 @@ export const getGroupsContactsCreateUrl = (id: string) => {
 };
 
 /**
- * Add contacts to the group. Nothing is added when one is refused.
+ * Add contacts to the group, by id or by email address.
  *
- * An overlay is added through its parent, the canonical row. A shared
- * group only takes contacts the whole organization sees: a personal
- * contact would be an invisible member to everyone else.
+ * An address gives the contact the user knows under it. A personal
+ * group creates the contact when there is none. A shared group only
+ * takes contacts the whole organization sees, as a personal contact
+ * would be an invisible member to everyone else: an address with no
+ * card in the directory is not added.
+ *
+ * An overlay is added through its parent, the canonical row. Nothing
+ * is added when an id is refused.
  */
 export const groupsContactsCreate = async (
   id: string,

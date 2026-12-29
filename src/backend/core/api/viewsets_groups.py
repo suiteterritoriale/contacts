@@ -23,7 +23,7 @@ from core.api.viewsets import (
     visible_contacts,
 )
 from core.entitlements import user_is_admin
-from core.enums import ChannelScope
+from core.enums import ChannelScope, GroupAddOutcome
 from core.services import address_book, user_transactions
 
 # pylint: disable=too-many-ancestors
@@ -136,30 +136,79 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
         )
         return response.Response(serializer.data)
 
-    @extend_schema(request=serializers.GroupContactsSerializer, responses={204: None})
+    @extend_schema(
+        request=serializers.GroupContactsSerializer,
+        responses=serializers.GroupAddResultsSerializer,
+    )
     @list_contacts.mapping.post
     def add_contacts(
         self,
         request: Request,
         pk: str | None = None,  # pylint: disable=unused-argument
     ) -> response.Response:
-        """Add contacts to the group. Nothing is added when one is refused.
+        """Add contacts to the group, by id or by email address.
 
-        An overlay is added through its parent, the canonical row. A shared
-        group only takes contacts the whole organization sees: a personal
-        contact would be an invisible member to everyone else.
+        An address gives the contact the user knows under it. A personal
+        group creates the contact when there is none. A shared group only
+        takes contacts the whole organization sees, as a personal contact
+        would be an invisible member to everyone else: an address with no
+        card in the directory is not added.
+
+        An overlay is added through its parent, the canonical row. Nothing
+        is added when an id is refused.
         """
         group = self.get_object()
         self._check_writable(group)
         payload = serializers.GroupContactsSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        ids = {item["id"] for item in payload.validated_data["contacts"]}
-        contacts = list(self._member_candidates().filter(pk__in=ids))
+        entries = payload.validated_data["contacts"]
+        user = self.acting_user
+        with user_transactions.serialize_for_user(user):
+            contacts = self._get_member_candidates(
+                group, {entry["id"] for entry in entries if "id" in entry}
+            )
+            results = []
+            for entry in entries:
+                created = False
+                if "id" in entry:
+                    contact = contacts[entry["id"]]
+                else:
+                    contact, created = address_book.resolve_or_create(
+                        user,
+                        entry["email"],
+                        name=entry.get("name", ""),
+                        directory_only=group.is_org_group,
+                    )
+                results.append(self._add_member(group, contact, created))
+        serializer = serializers.GroupAddResultsSerializer({"results": results})
+        return response.Response(serializer.data)
+
+    def _add_member(
+        self, group: models.ContactGroup, contact: models.Contact | None, created: bool
+    ) -> dict:
+        """Add *contact* to *group*, and give the result of the entry."""
+        if contact is None:
+            outcome = GroupAddOutcome.NOT_IN_DIRECTORY
+        elif self._ensure_membership(group, contact.overlay_of or contact):
+            outcome = GroupAddOutcome.ADDED
+        else:
+            outcome = GroupAddOutcome.ALREADY_MEMBER
+        return {
+            "outcome": outcome,
+            "contact_id": contact.pk if contact else None,
+            "created": created,
+        }
+
+    def _get_member_candidates(
+        self, group: models.ContactGroup, ids: set[UUID]
+    ) -> dict[UUID, models.Contact]:
+        """The contacts *ids*, by id. Refuse them all when one cannot join."""
+        contacts = self._member_candidates().in_bulk(ids)
         if len(contacts) != len(ids):
             raise drf_exceptions.NotFound("Contact not found.")
-        canonicals = {contact.overlay_of or contact for contact in contacts}
         if group.is_org_group and any(
-            canonical.owner_id is not None for canonical in canonicals
+            (contact.overlay_of or contact).owner_id is not None
+            for contact in contacts.values()
         ):
             raise drf_exceptions.ValidationError(
                 {
@@ -169,10 +218,7 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
                     )
                 }
             )
-        with transaction.atomic():
-            for canonical in canonicals:
-                self._ensure_membership(group, canonical)
-        return response.Response(status=status.HTTP_204_NO_CONTENT)
+        return contacts
 
     @extend_schema(
         parameters=[OpenApiParameter("contact_id", UUID, OpenApiParameter.PATH)],
@@ -229,16 +275,17 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
         return response.Response(status=status.HTTP_204_NO_CONTENT)
 
     @staticmethod
-    def _ensure_membership(group, contact):
-        """Add *contact* to *group*. Do nothing when it is already a member."""
+    def _ensure_membership(group: models.ContactGroup, contact: models.Contact) -> bool:
+        """Add *contact* to *group*. False when it is already a member."""
         try:
             with transaction.atomic():
-                models.ContactGroupMembership.objects.get_or_create(
+                _, added = models.ContactGroupMembership.objects.get_or_create(
                     group=group, contact=contact
                 )
+                return added
         except IntegrityError, DjangoValidationError:
             # A concurrent request added it: the membership exists.
-            pass
+            return False
 
     @extend_schema(methods=["GET"], responses=serializers.AddMeSerializer)
     @extend_schema(methods=["POST"], request=None, responses={204: None})

@@ -16,6 +16,14 @@ class Scope(StrEnum):
     ORGANIZATION = "organization"
 
 
+class GroupAddOutcome(StrEnum):
+    """What a request to add a contact to a group did with it."""
+
+    ADDED = "added"
+    ALREADY_MEMBER = "already_member"
+    NOT_IN_DIRECTORY = "not_in_directory"
+
+
 class ChannelType(StrEnum):
     """Kind of credential a Channel holds.
 
