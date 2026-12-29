@@ -7,6 +7,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { ContactFormModal } from "./components/contact-form/ContactFormModal";
 import { DeleteContactModal } from "./components/contact-detail/DeleteContactModal";
 import { ShareContactModal } from "./components/contact-detail/ShareContactModal";
+import { AddMembersModal } from "./components/groups/AddMembersModal";
 import { DeleteGroupModal } from "./components/groups/DeleteGroupModal";
 import { GroupFormModal } from "./components/groups/GroupFormModal";
 import { ImportContactsModal } from "./components/import/ImportContactsModal";
@@ -18,20 +19,17 @@ type ModalState =
   /**
    * `forkSourceId`: edit a local copy of that read-only contact.
    * `promote`: the correspondent that the new contact replaces.
-   * `draft`: the first values of a new contact.
-   * `onSaved`: replaces the default, which opens the saved contact.
    */
   | {
       kind: "contact-form";
       contact: Contact | null;
       forkSourceId?: string;
       promote?: Correspondent;
-      draft?: Partial<Contact>;
-      onSaved?: (contact: Contact) => void;
     }
   | { kind: "delete-contact"; contact: Contact | ContactListItem; permanent: boolean }
   | { kind: "share-contact"; contact: Contact }
   | { kind: "group-form"; group?: ContactGroup }
+  | { kind: "add-members"; group: ContactGroup }
   | { kind: "delete-group"; group: ContactGroup }
   | { kind: "import" }
   | { kind: "settings" };
@@ -59,16 +57,13 @@ export const ContactsModalsProvider = ({ children }: PropsWithChildren) => {
           contact={modal.contact}
           forkSourceId={modal.forkSourceId}
           promote={modal.promote}
-          draft={modal.draft}
           onClose={close}
-          onSaved={
-            modal.onSaved ??
-            ((saved) =>
-              void navigate({
-                to: "/contacts/{-$contactId}",
-                params: { contactId: saved.id },
-                search: (prev) => prev,
-              }))
+          onSaved={(saved) =>
+            void navigate({
+              to: "/contacts/{-$contactId}",
+              params: { contactId: saved.id },
+              search: (prev) => prev,
+            })
           }
         />
       )}
@@ -112,6 +107,9 @@ export const ContactsModalsProvider = ({ children }: PropsWithChildren) => {
             void navigate({ to: "/groups/{-$groupId}", params: { groupId: saved.id } })
           }
         />
+      )}
+      {modal?.kind === "add-members" && (
+        <AddMembersModal isOpen group={modal.group} onClose={close} />
       )}
       {modal?.kind === "delete-group" && (
         <DeleteGroupModal

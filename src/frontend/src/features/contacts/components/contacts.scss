@@ -906,10 +906,6 @@ $radius: 4px;
   }
 }
 
-.member-picker {
-  position: relative;
-}
-
 .member-search {
   display: flex;
   align-items: center;
@@ -944,54 +940,6 @@ $radius: 4px;
   font-weight: normal;
 }
 
-// The suggestions hang from the search field, as one dropdown.
-.member-search:has(+ .member-candidates, + .pasted-list) {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-// It covers the content below, which does not move.
-.member-candidates,
-.pasted-list {
-  position: absolute;
-  z-index: 1;
-  top: 100%;
-  left: 0;
-  right: 0;
-  border: 1px solid $border;
-  border-top: none;
-  border-radius: 0 0 $radius $radius;
-  background: $surface;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
-}
-
-.member-candidates {
-  padding: var(--c--globals--spacings--3xs);
-
-  &__title {
-    margin: 0;
-    padding: var(--c--globals--spacings--3xs) var(--c--globals--spacings--xs);
-    font-size: var(--c--globals--font--sizes--xs);
-    color: $text-muted;
-  }
-
-  &__item {
-    @include reset-button;
-    display: flex;
-    align-items: center;
-    gap: var(--c--globals--spacings--xs);
-    width: 100%;
-    padding: var(--c--globals--spacings--3xs) var(--c--globals--spacings--xs);
-    border-radius: $radius;
-    text-align: left;
-    color: $brand;
-
-    &:hover {
-      background: $hover;
-    }
-  }
-}
-
 .member-list {
   margin: var(--c--globals--spacings--sm) 0 0;
   padding: 0;
@@ -1004,69 +952,178 @@ $radius: 4px;
   }
 }
 
-.pasted-list {
+.add-members {
   display: flex;
   flex-direction: column;
   gap: var(--c--globals--spacings--xs);
-  padding: var(--c--globals--spacings--xs);
+  // Room for the suggestions under the field.
+  min-height: 55vh;
 
   p {
     margin: 0;
   }
 
-  &__lines {
-    display: flex;
-    flex-direction: column;
-    gap: var(--c--globals--spacings--xs);
+  &__group,
+  &__note {
+    font-size: var(--c--globals--font--sizes--sm);
+    color: $text-muted;
+  }
+
+  &__missing {
     max-height: 40vh;
-    margin: 0;
+    margin: var(--c--globals--spacings--xs) 0 0;
     padding: 0;
     overflow-y: auto;
     list-style: none;
+    overflow-wrap: anywhere;
+  }
+}
+
+.people-picker {
+  &__label {
+    display: block;
+    margin-bottom: var(--c--globals--spacings--4xs);
+    font-size: var(--c--globals--font--sizes--sm);
+    color: $text-muted;
   }
 
-  &__line {
+  &__anchor {
+    position: relative;
+  }
+
+  // It grows with the chips, then scrolls.
+  &__field {
+    max-height: 35vh;
+    overflow-y: auto;
+    border: 1px solid var(--c--contextuals--border--semantic--neutral--tertiary);
+    border-radius: $radius;
+    cursor: text;
+
+    &:focus-within {
+      border-color: var(--c--contextuals--border--semantic--brand--primary);
+    }
+  }
+
+  &__chips {
     display: flex;
+    flex-wrap: wrap;
+    gap: var(--c--globals--spacings--3xs);
+    margin: 0;
+    padding: var(--c--globals--spacings--2xs);
+    list-style: none;
+  }
+
+  &__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--c--globals--spacings--4xs);
+    max-width: 100%;
+    height: 28px;
+    box-sizing: border-box;
+    padding: 0 var(--c--globals--spacings--4xs) 0 var(--c--globals--spacings--2xs);
+    border-radius: $radius;
+    background: var(--c--contextuals--background--semantic--brand--tertiary);
+    font-size: var(--c--globals--font--sizes--sm);
+    color: $text;
+    cursor: default;
+
+    button {
+      @include reset-button;
+      display: inline-flex;
+      padding: 2px;
+      border-radius: $radius;
+      color: $text-muted;
+
+      &:hover {
+        color: $text;
+      }
+    }
+  }
+
+  &__chip-label {
+    @include ellipsis;
+  }
+
+  &__entry {
+    display: flex;
+    flex: 1;
+    min-width: 160px;
+
+    input {
+      width: 100%;
+      height: 28px;
+      padding: 0;
+      border: none;
+      outline: none;
+      background: none;
+      font: inherit;
+      font-size: var(--c--globals--font--sizes--md);
+      color: $text;
+    }
+  }
+
+  // It covers the content below, which does not move.
+  &__suggestions {
+    position: absolute;
+    z-index: 1;
+    top: 100%;
+    left: 0;
+    right: 0;
+    padding: var(--c--globals--spacings--3xs);
+    border: 1px solid $border;
+    border-radius: 0 0 $radius $radius;
+    background: $surface;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+
+    ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+
+  &__suggestion {
+    display: flex;
+    align-items: center;
     gap: var(--c--globals--spacings--xs);
+    padding: var(--c--globals--spacings--3xs) var(--c--globals--spacings--xs);
+    border-radius: $radius;
+    color: $brand;
+    cursor: pointer;
+
+    &[aria-selected="true"] {
+      background: $hover;
+    }
+  }
+
+  &__empty {
+    padding: var(--c--globals--spacings--3xs) var(--c--globals--spacings--xs);
+    font-size: var(--c--globals--font--sizes--sm);
+    color: $text-muted;
+  }
+
+  &__notes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--c--globals--spacings--3xs) var(--c--globals--spacings--base);
+    margin-top: var(--c--globals--spacings--xs);
+    font-size: var(--c--globals--font--sizes--sm);
+    color: $text;
+    overflow-wrap: anywhere;
+
+    p {
+      display: flex;
+      gap: var(--c--globals--spacings--3xs);
+    }
 
     svg {
       flex-shrink: 0;
       color: $text-muted;
     }
-
-    > div {
-      min-width: 0;
-    }
-
-    &--add svg {
-      color: var(--c--contextuals--content--semantic--success--tertiary);
-    }
-
-    &--warning svg {
-      color: var(--c--contextuals--content--semantic--warning--tertiary);
-    }
   }
 
-  &__title {
-    font-size: var(--c--globals--font--sizes--sm);
-    color: $text;
-  }
-
-  &__line--add &__title {
-    font-weight: 600;
-  }
-
-  &__detail,
-  &__note {
-    font-size: var(--c--globals--font--sizes--xs);
-    color: $text-muted;
-    overflow-wrap: anywhere;
-  }
-
-  &__actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--c--globals--spacings--2xs);
+  &__warning svg {
+    color: var(--c--contextuals--content--semantic--warning--tertiary);
   }
 }
 
