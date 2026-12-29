@@ -1166,8 +1166,14 @@ $radius: 4px;
   &__body {
     display: flex;
     flex-direction: column;
+    justify-content: center;
     flex: 1;
     min-width: 0;
+    // The height of a name and an email, so a row without an email is as tall.
+    line-height: 1.5;
+    min-height: calc(
+      1.5 * (var(--c--globals--font--sizes--ml) + var(--c--globals--font--sizes--xs))
+    );
   }
 
   &__name {
