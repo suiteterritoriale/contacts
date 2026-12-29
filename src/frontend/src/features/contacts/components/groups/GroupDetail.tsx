@@ -45,8 +45,10 @@ import {
   hasEmail,
   isEmail,
 } from "../../utils";
+import { type EmailList, isEmailList, parseEmailList } from "../../emailList";
 import { ContactAvatar } from "../avatar/ContactAvatar";
 import { GroupIcon } from "./GroupIcon";
+import { PastedList } from "./PastedList";
 
 const MAX_CANDIDATES = 5;
 
@@ -154,11 +156,13 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [pastedList, setPastedList] = useState<EmailList | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [searchFocused, setSearchFocused] = useState(false);
 
   useEffect(() => {
     setQuery("");
+    setPastedList(null);
   }, [group.id]);
 
   useEffect(() => {
@@ -353,7 +357,17 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
             aria-label={t("contacts.groups.searchMember")}
             value={query}
             data-testid="group-member-search"
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPastedList(null);
+            }}
+            onPaste={(event) => {
+              const text = event.clipboardData.getData("text");
+              if (!group.is_writable || !isEmailList(text)) return;
+              event.preventDefault();
+              setQuery("");
+              setPastedList(parseEmailList(text));
+            }}
             onKeyDown={(event) => {
               // The server finds the contact, so there is no need to wait
               // for the search.
@@ -364,7 +378,19 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
           />
         </div>
 
-        {(showMe || candidates.length > 0 || showNewEmail || showNewContact) && (
+        {pastedList && (
+          <PastedList
+            group={group}
+            members={members}
+            list={pastedList}
+            onClose={() => {
+              setPastedList(null);
+              inputRef.current?.focus();
+            }}
+          />
+        )}
+
+        {!pastedList && (showMe || candidates.length > 0 || showNewEmail || showNewContact) && (
           <div className="member-candidates" aria-label={t("contacts.groups.addCandidates")}>
             <p className="member-candidates__title">
               {showNewContact

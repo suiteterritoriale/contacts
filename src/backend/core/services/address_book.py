@@ -9,6 +9,9 @@ matches a card when the card shows it: an overlay shows the addresses it
 inherits, or the ones it overrides them with.
 """
 
+from collections.abc import Iterable, Sequence
+from itertools import batched
+
 from django.db.models import Q
 
 from core import models
@@ -18,6 +21,9 @@ from core.utils import fold
 
 # Number of candidates fetched per batch during an email lookup.
 CANDIDATE_BATCH_SIZE = 20
+
+# Number of addresses looked up per query.
+ADDRESS_BATCH_SIZE = 100
 
 
 def find(
@@ -38,18 +44,10 @@ def find(
     address = models.normalize_email(address)
     if not address:
         return None
-    personal = models.Contact.objects.personal_book(user)
-    if directory_only:
-        personal = personal.filter(
-            overlay_of__organization_id=user.organization_id,
-            overlay_of__scope=Scope.ORGANIZATION.value,
-            overlay_of__owner__isnull=True,
-        )
-    organization = models.Contact.objects.organization_book(user)
-    if skip_trashed_parents:
-        personal = personal.exclude(overlay_of__deleted_at__isnull=False)
-        organization = organization.exclude(overlay_of__deleted_at__isnull=False)
-    for book in (personal.select_related("overlay_of"), organization):
+    books = _books(
+        user, directory_only=directory_only, skip_trashed_parents=skip_trashed_parents
+    )
+    for book in books:
         # Every address the card shows is a word of its search_text (an
         # overlay's includes what it inherits), so the trigram index finds
         # the candidates. The filter also matches a longer address
@@ -63,6 +61,56 @@ def find(
             if address in contact.email_values:
                 return contact
     return None
+
+
+def _books(
+    user: models.User, *, directory_only: bool, skip_trashed_parents: bool
+) -> tuple[models.ContactQuerySet, models.ContactQuerySet]:
+    """The two books of ``find``, in the order it reads them."""
+    personal = models.Contact.objects.personal_book(user)
+    if directory_only:
+        personal = personal.filter(
+            overlay_of__organization_id=user.organization_id,
+            overlay_of__scope=Scope.ORGANIZATION.value,
+            overlay_of__owner__isnull=True,
+        )
+    organization = models.Contact.objects.organization_book(user)
+    if skip_trashed_parents:
+        personal = personal.exclude(overlay_of__deleted_at__isnull=False)
+        organization = organization.exclude(overlay_of__deleted_at__isnull=False)
+    return personal.select_related("overlay_of"), organization
+
+
+def find_many(
+    user: models.User, addresses: Iterable[str], *, directory_only: bool = False
+) -> dict[str, models.Contact]:
+    """The cards *user* knows under *addresses*, by normalized address.
+
+    Each address gives the card of ``find`` with ``skip_trashed_parents``.
+    An address without a card is left out. The photo of the cards is not
+    loaded.
+    """
+    missing = {models.normalize_email(address) for address in addresses} - {""}
+    found: dict[str, models.Contact] = {}
+    books = _books(user, directory_only=directory_only, skip_trashed_parents=True)
+    for book in books:
+        for batch in batched(
+            sorted(missing - found.keys()), ADDRESS_BATCH_SIZE, strict=False
+        ):
+            words = [
+                ("search_text__contains", f" {fold(address)}") for address in batch
+            ]
+            candidates = (
+                book.filter(Q(*words, _connector=Q.OR))
+                .defer("photo", "overlay_of__photo")
+                .order_by("created_at", "pk")
+            )
+            # A candidate can also show an address of another batch. That
+            # batch reads all the cards with it, the oldest first.
+            for contact in candidates:
+                for address in set(batch).intersection(contact.email_values):
+                    found.setdefault(address, contact)
+    return found
 
 
 def me_card(user: models.User) -> models.Contact | None:
@@ -140,45 +188,66 @@ def resolve_or_create_me_card(
 
 
 def resolve_or_create(
-    user: models.User, address: str, *, name: str = "", directory_only: bool = False
-) -> tuple[models.Contact | None, bool]:
-    """The card *user* knows under the email *address*, and if it is new.
+    user: models.User,
+    people: Sequence[tuple[str, str]],
+    *,
+    directory_only: bool = False,
+) -> list[tuple[models.Contact | None, bool]]:
+    """The card *user* knows for each of *people*, and if it is new.
 
-    Without such a card, a personal card is created. Its name is *name*,
-    else the name of the correspondent of *user* with this address. The
-    user's own address gives the card that stands for them, which becomes
-    their own card if they have none. With *directory_only*, only a card of
-    the organization directory fits, and no card is created. Call it under
-    the lock of *user* (see ``user_transactions``).
+    *people* are pairs of an email address and a name. Without a card with
+    the address, a personal card is created. Its name is the one given, else
+    the name of the correspondent of *user* with this address. The user's
+    own address gives the card that stands for them, which becomes their own
+    card if they have none. With *directory_only*, only a card of the
+    organization directory fits, and no card is created. Call it under the
+    lock of *user* (see ``user_transactions``).
     """
-    address = address.strip()
-    if models.normalize_email(address) == models.normalize_email(user.email):
-        user.refresh_from_db(fields=["me_card"])
-        known = add_me_candidate(user, directory_only=directory_only)
-        card = known or resolve_or_create_me_card(user, directory_only=directory_only)
-        if card is not None:
-            adopt_if_missing(user, card.overlay_of or card)
-        return card, known is None and card is not None
-    card = find(user, address, directory_only=directory_only, skip_trashed_parents=True)
-    if card is not None or directory_only:
-        return card, False
-    if not name.strip():
-        correspondent = models.Correspondent.objects.filter(
-            user=user,
-            kind=models.CorrespondentKind.EMAIL,
-            value=models.normalize_email(address),
-        ).first()
-        name = correspondent.name if correspondent else ""
-    card = models.Contact.objects.create(
-        owner=user,
-        organization_id=user.organization_id,
-        scope=Scope.PERSONAL,
-        full_name=name.strip(),
-        emails=[{"type": "", "value": address}],
-        created_by=user,
-        updated_by=user,
+    own_address = models.normalize_email(user.email)
+    cards = find_many(
+        user, [address for address, _ in people], directory_only=directory_only
     )
-    return card, True
+    names = {}
+    if not directory_only:
+        names = dict(
+            models.Correspondent.objects.filter(
+                user=user,
+                kind=models.CorrespondentKind.EMAIL,
+                value__in={models.normalize_email(address) for address, _ in people}
+                - cards.keys(),
+            ).values_list("value", "name")
+        )
+    results: list[tuple[models.Contact | None, bool]] = []
+    for address, name in people:
+        key = models.normalize_email(address)
+        if key == own_address:
+            results.append(_resolve_or_create_own(user, directory_only=directory_only))
+            continue
+        created = key not in cards and not directory_only
+        if created:
+            cards[key] = models.Contact.objects.create(
+                owner=user,
+                organization_id=user.organization_id,
+                scope=Scope.PERSONAL,
+                full_name=name.strip() or names.get(key, ""),
+                emails=[{"type": "", "value": address.strip()}],
+                created_by=user,
+                updated_by=user,
+            )
+        results.append((cards.get(key), created))
+    return results
+
+
+def _resolve_or_create_own(
+    user: models.User, *, directory_only: bool
+) -> tuple[models.Contact | None, bool]:
+    """The card that stands for *user*, and if it is new. They adopt it."""
+    user.refresh_from_db(fields=["me_card"])
+    known = add_me_candidate(user, directory_only=directory_only)
+    card = known or resolve_or_create_me_card(user, directory_only=directory_only)
+    if card is not None:
+        adopt_if_missing(user, card.overlay_of or card)
+    return card, known is None and card is not None
 
 
 def adopt_if_missing(user: models.User, card: models.Contact) -> None:

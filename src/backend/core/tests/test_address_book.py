@@ -2,6 +2,8 @@
 
 # pylint: disable=missing-function-docstring
 
+from django.utils import timezone
+
 import pytest
 
 from core import factories, models
@@ -123,3 +125,53 @@ def test_an_exact_address_after_many_longer_ones_is_found(user):
     sam = factories.ContactFactory(owner=user, emails=_emails(ADDRESS))
 
     assert address_book.find(user, ADDRESS) == sam
+
+
+@pytest.mark.parametrize("batch_size", [1, 100])
+@pytest.mark.parametrize("directory_only", [False, True])
+def test_find_many_gives_the_cards_of_find(
+    user, monkeypatch, batch_size, directory_only
+):
+    monkeypatch.setattr(address_book, "ADDRESS_BATCH_SIZE", batch_size)
+    shared = _parent(user, Scope.ORGANIZATION)
+    _overlay(user, shared, _emails("nick@example.org", "zoe@example.org"))
+    trashed = _parent(user, Scope.PERSONAL)
+    _overlay(user, trashed, _emails("gone@example.org"))
+    trashed.deleted_at = timezone.now()
+    trashed.save()
+    for addresses in (
+        ["zoe@example.org"],
+        ["amy@example.org", "zoe@example.org"],
+        ["amy@example.org"],
+        ["bob@example.org.uk"],
+    ):
+        factories.ContactFactory(owner=user, emails=_emails(*addresses))
+    factories.ContactFactory(
+        owner=None,
+        organization=user.organization,
+        scope=Scope.ORGANIZATION,
+        emails=_emails("amy@example.org", "ben@example.org"),
+    )
+    addresses = [
+        ADDRESS,
+        *(f"{name}@example.org" for name in ("amy", "ben", "bob", "gone", "nick")),
+        "zoe@example.org",
+    ]
+
+    expected = {
+        address: card
+        for address in addresses
+        if (
+            card := address_book.find(
+                user,
+                address,
+                directory_only=directory_only,
+                skip_trashed_parents=True,
+            )
+        )
+    }
+
+    asked = [*(address.upper() for address in addresses), "", "amy@example.org"]
+    found = address_book.find_many(user, asked, directory_only=directory_only)
+    assert found == expected
+    assert {"amy@example.org", "ben@example.org", "nick@example.org"} <= found.keys()
