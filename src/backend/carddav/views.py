@@ -44,17 +44,14 @@ from core.services.vcf import (
     OrgLines,
     parse_one_card,
 )
+from core.throttling import retry_after
 
 from carddav import groups, me_card, storage
 from carddav.auth import AuthError, ForbiddenError, authenticate, check_scope
 from carddav.models import CardName
 from carddav.organizations import read_update
 from carddav.query import UnsupportedFilterError, compile_filter
-from carddav.throttling import (
-    CardDAVAuthFailureThrottle,
-    CardDAVRequestThrottle,
-    retry_after,
-)
+from carddav.throttling import CardDAVAuthFailureThrottle, CardDAVRequestThrottle
 from carddav.xml import (
     CARD,
     CS,
