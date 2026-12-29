@@ -301,7 +301,10 @@
             "added_other": "{{count}} people added to the group.",
             "close": "Close",
             "noneAdded": "These people are already in the group.",
-            "confirmNone": "Add"
+            "confirmNone": "Add",
+            "createdNote": "People who are not in your contacts yet will be added to them.",
+            "created_one": "{{count}} new contact created.",
+            "created_other": "{{count}} new contacts created."
           },
           "roleMember": "Member",
           "memberActions": "Actions for {{name}}",
@@ -833,7 +836,10 @@
             "added_other": "{{count}} personnes ajoutées au groupe.",
             "close": "Fermer",
             "noneAdded": "Ces personnes sont déjà dans le groupe.",
-            "confirmNone": "Ajouter"
+            "confirmNone": "Ajouter",
+            "createdNote": "Les personnes absentes de vos contacts y seront aussi ajoutées.",
+            "created_one": "{{count}} nouveau contact créé.",
+            "created_other": "{{count}} nouveaux contacts créés."
           },
           "roleMember": "Membre",
           "memberActions": "Actions pour {{name}}",
@@ -1365,7 +1371,10 @@
             "added_other": "{{count}} personen toegevoegd aan de groep.",
             "close": "Sluiten",
             "noneAdded": "Deze personen zitten al in de groep.",
-            "confirmNone": "Toevoegen"
+            "confirmNone": "Toevoegen",
+            "createdNote": "Personen die nog niet in uw contacten staan, worden daar ook aan toegevoegd.",
+            "created_one": "{{count}} nieuw contact aangemaakt.",
+            "created_other": "{{count}} nieuwe contacten aangemaakt."
           },
           "roleMember": "Lid",
           "memberActions": "Acties voor {{name}}",

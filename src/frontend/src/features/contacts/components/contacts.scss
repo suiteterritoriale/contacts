@@ -952,12 +952,27 @@ $radius: 4px;
   }
 }
 
+// The top stays in place, so the field does not move when the modal grows.
+.c__modal:has(.add-members) {
+  top: 12vh;
+  max-height: 84vh;
+  transform: translateX(-50%);
+}
+
+// The suggestions can go past the bottom of the modal. On a short screen, the
+// modal scrolls instead.
+@media (min-height: 700px) {
+  .c__modal__scroller:has(.people-picker) {
+    overflow: visible;
+  }
+}
+
 .add-members {
   display: flex;
   flex-direction: column;
   gap: var(--c--globals--spacings--xs);
-  // Room for the suggestions under the field.
-  min-height: 55vh;
+  // Room for the first suggestion, so it does not cover the buttons.
+  min-height: 150px;
 
   p {
     margin: 0;

@@ -54,11 +54,14 @@ export const AddMembersModal = ({ isOpen, group, onClose }: AddMembersModalProps
     me = me ? { ...me, entry: { email: user.email } } : account;
   }
 
-  const notifyAdded = (addedCount: number, createdId: string | null) => {
+  const notifyAdded = (addedCount: number, createdCount: number, createdId: string | null) => {
     const { label } = people[0];
     let message = t("contacts.groups.addPeople.added", { count: addedCount });
     if (addedCount === 0) message = t("contacts.groups.addPeople.noneAdded");
     else if (people.length === 1) message = t("contacts.groups.added", { name: label });
+    if (createdCount > 0) {
+      message += ` ${t("contacts.groups.addPeople.created", { count: createdCount })}`;
+    }
     addToast(
       <ToasterItem type={addedCount > 0 ? "success" : "info"}>
         <span>{message}</span>
@@ -92,7 +95,9 @@ export const AddMembersModal = ({ isOpen, group, onClose }: AddMembersModalProps
         .map(({ emails }) => emails[0]);
       const [first] = data.results;
       if (addedCount > 0 || missing.length === 0) {
-        notifyAdded(addedCount, people.length === 1 && first.created ? first.contact_id : null);
+        const createdCount = data.results.filter(({ created }) => created).length;
+        const createdId = people.length === 1 && first.created ? first.contact_id : null;
+        notifyAdded(addedCount, createdCount, createdId);
       }
       if (missing.length > 0) setNotInDirectory(missing);
       else onClose();
@@ -173,6 +178,12 @@ export const AddMembersModal = ({ isOpen, group, onClose }: AddMembersModalProps
                 isOrgGroup={!!group.is_org_group}
                 onCreateContact={setNewContactQuery}
               />
+              {/* Only the server knows which addresses have a contact. */}
+              {!group.is_org_group && people.some(({ contactId }) => !contactId) && (
+                <p className="add-members__note" role="status">
+                  {t("contacts.groups.addPeople.createdNote")}
+                </p>
+              )}
               {group.is_org_group && (
                 <p className="add-members__note">{t("contacts.groups.addPeople.sharedNote")}</p>
               )}
