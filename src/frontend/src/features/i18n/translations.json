@@ -276,7 +276,7 @@
           "completeCard": "Complete the card",
           "noContactFound": "No contact found",
           "createContact": "Create the contact “{{name}}”",
-          "createContactHint": "Opens the form, to add an address or a phone number",
+          "createContactHint": "You can complete the card afterwards",
           "addPeople": {
             "label": "Name, email address or list of addresses",
             "picked": "People to add",
@@ -811,7 +811,7 @@
           "completeCard": "Compléter la fiche",
           "noContactFound": "Aucun contact trouvé",
           "createContact": "Créer le contact « {{name}} »",
-          "createContactHint": "Ouvre la fiche pour ajouter une adresse ou un téléphone",
+          "createContactHint": "Vous pourrez compléter sa fiche ensuite",
           "addPeople": {
             "label": "Nom, adresse e-mail ou liste d'adresses",
             "picked": "Personnes à ajouter",
@@ -1346,7 +1346,7 @@
           "completeCard": "Kaart aanvullen",
           "noContactFound": "Geen contact gevonden",
           "createContact": "Contact “{{name}}” aanmaken",
-          "createContactHint": "Opent het formulier om een adres of telefoonnummer toe te voegen",
+          "createContactHint": "U kunt de kaart daarna aanvullen",
           "addPeople": {
             "label": "Naam, e-mailadres of lijst met adressen",
             "picked": "Toe te voegen personen",

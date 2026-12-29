@@ -9,9 +9,16 @@ import { useTranslation } from "react-i18next";
 import { Minus, UserAdd, Warning, XMark } from "@gouvfr-lasuite/ui-components/icons";
 import { isEmailList, parseEmailList } from "../../emailList";
 import { useContactsList } from "../../hooks/useContactsQueries";
-import { isAmong, newPeople, personOfContact, personOfEmail, type Person } from "../../people";
+import {
+  isAmong,
+  newPeople,
+  personOfContact,
+  personOfEmail,
+  personOfName,
+  type Person,
+} from "../../people";
 import type { ContactListItem } from "../../types";
-import { canJoinGroup, contactMatches, hasEmail, isEmail } from "../../utils";
+import { canJoinGroup, contactMatches, hasEmail, isEmail, isPhoneQuery } from "../../utils";
 import { ContactAvatar } from "../avatar/ContactAvatar";
 
 const MAX_CANDIDATES = 5;
@@ -25,8 +32,6 @@ interface PeoplePickerProps {
   /** The user, offered first. Null when they cannot join. */
   me: Person | null;
   isOrgGroup: boolean;
-  /** Offers to create the contact for a name or a phone number nobody has. */
-  onCreateContact: (query: string) => void;
 }
 
 interface Suggestion {
@@ -44,14 +49,7 @@ interface LeftOut {
   unreadable: string[];
 }
 
-export const PeoplePicker = ({
-  people,
-  onChange,
-  members,
-  me,
-  isOrgGroup,
-  onCreateContact,
-}: PeoplePickerProps) => {
+export const PeoplePicker = ({ people, onChange, members, me, isOrgGroup }: PeoplePickerProps) => {
   const { t } = useTranslation();
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -159,19 +157,17 @@ export const PeoplePicker = ({
       if (isFree(person) && !results.some((contact) => hasEmail(contact, typed))) {
         suggestions.push(suggestionOf(person));
       }
-    } else if (results.length === 0 && !typed.includes("@")) {
-      suggestions.push({
-        key: "create",
-        avatar: <UserAdd size={32} />,
-        title: t("contacts.groups.createContact", { name: typed }),
-        detail: t("contacts.groups.createContactHint"),
-        testId: "person-create",
-        pick: () => {
-          onCreateContact(typed);
-          setQuery("");
-          setIsOpen(false);
-        },
-      });
+    } else if (results.length === 0 && !typed.includes("@") && !isPhoneQuery(typed)) {
+      const newcomer = personOfName(typed);
+      if (isFree(newcomer)) {
+        suggestions.push(
+          suggestionOf(newcomer, {
+            avatar: <UserAdd size={32} />,
+            title: t("contacts.groups.createContact", { name: typed }),
+            detail: t("contacts.groups.createContactHint"),
+          }),
+        );
+      }
     }
   }
   const isEmpty = !!typed && isSettled && suggestions.length === 0;
@@ -295,7 +291,7 @@ export const PeoplePicker = ({
           >
             {isEmpty && (
               <p className="people-picker__empty" role="status">
-                {results.length > 0
+                {results.length > 0 || isPicked(personOfName(typed))
                   ? t("contacts.groups.addPeople.noOtherContact")
                   : t("contacts.groups.noContactFound")}
               </p>

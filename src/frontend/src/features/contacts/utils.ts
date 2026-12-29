@@ -89,6 +89,8 @@ const fold = (text: string) =>
 
 const PHONE_QUERY = /^\+?[\d\s().\-/]*\d[\d\s().\-/]*$/;
 
+export const isPhoneQuery = (query: string) => PHONE_QUERY.test(query.trim());
+
 /**
  * Local search over loaded contacts: every word in the name or emails, or
  * for a phone-like query, its digits in a phone number. Phone numbers are
@@ -99,7 +101,7 @@ export const contactMatches = (
   contact: { display_name: string; emails?: { value: string }[]; phones?: { value: string }[] },
   query: string,
 ) => {
-  if (PHONE_QUERY.test(query.trim())) {
+  if (isPhoneQuery(query)) {
     const digits = query.replace(/\D/g, "");
     const national = digits.replace(/^0/, "");
     return (contact.phones ?? []).some((phone) => {
@@ -125,13 +127,6 @@ export const hasEmail = (contact: { emails?: { value: string }[] }, email: strin
   (contact.emails ?? []).some(
     ({ value }) => value.trim().toLowerCase() === email.trim().toLowerCase(),
   );
-
-/** The first values of a new contact, from a search that found nobody. */
-export const contactDraftOf = (query: string) => {
-  const text = query.trim();
-  if (PHONE_QUERY.test(text)) return { phones: [{ type: "work", value: text }] };
-  return { full_name: text };
-};
 
 /** Initial letter a contact is filed under, accents folded ("É" → "E"). */
 export const sectionLetterOf = (name: string) => {

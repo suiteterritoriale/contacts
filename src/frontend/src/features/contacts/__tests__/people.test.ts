@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newPeople, personOfContact, personOfEmail } from "../people";
+import { newPeople, personOfContact, personOfEmail, personOfName } from "../people";
 
 const contact = (id: string, ...emails: string[]) => ({
   id,
@@ -27,6 +27,12 @@ describe("newPeople", () => {
   it("knows an address when its contact is picked next", () => {
     const picked = [personOfEmail({ email: "a@x.fr" })];
     expect(newPeople([personOfContact(contact("a", "a@x.fr"))], picked, []).pickedCount).toBe(1);
+  });
+
+  it("takes a name once, even when a member has it", () => {
+    const roger = personOfName("Roger Hamilton");
+    expect(newPeople([roger], [], [contact("Roger Hamilton")]).people).toEqual([roger]);
+    expect(newPeople([personOfName("roger hamilton")], [roger], []).pickedCount).toBe(1);
   });
 
   it("takes two contacts that share an address", () => {

@@ -38,12 +38,21 @@ export const personOfEmail = ({ email, name }: ListedPerson): Person => ({
   entry: { email, name },
 });
 
+/** Someone known by a name only. The server creates their contact. */
+export const personOfName = (name: string): Person => ({
+  key: `name:${name.toLowerCase()}`,
+  label: name,
+  emails: [],
+  entry: { name },
+});
+
 /**
  * A test of whether a person is among *others*. Two contacts can share an address, such
  * as the one of a service. Someone known by an address only is anyone with it.
  */
 export const isAmong = (others: Person[]) => {
   const ids = new Set(others.map(({ contactId }) => contactId));
+  const keys = new Set(others.map(({ key }) => key));
   const emails = new Set(others.flatMap((person) => person.emails));
   const bareEmails = new Set(
     others.filter(({ contactId }) => !contactId).flatMap((person) => person.emails),
@@ -51,7 +60,7 @@ export const isAmong = (others: Person[]) => {
   return (person: Person) =>
     person.contactId
       ? ids.has(person.contactId) || person.emails.some((email) => bareEmails.has(email))
-      : person.emails.some((email) => emails.has(email));
+      : keys.has(person.key) || person.emails.some((email) => emails.has(email));
 };
 
 /** The people of *added* to append to *picked*, and how many are left out. */

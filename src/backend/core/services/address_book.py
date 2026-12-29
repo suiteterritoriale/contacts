@@ -199,9 +199,10 @@ def resolve_or_create(
     the address, a personal card is created. Its name is the one given, else
     the name of the correspondent of *user* with this address. The user's
     own address gives the card that stands for them, which becomes their own
-    card if they have none. With *directory_only*, only a card of the
-    organization directory fits, and no card is created. Call it under the
-    lock of *user* (see ``user_transactions``).
+    card if they have none. A blank address always creates a card. With
+    *directory_only*, only a card of the organization directory fits, and no
+    card is created. Call it under the lock of *user* (see
+    ``user_transactions``).
     """
     own_address = models.normalize_email(user.email)
     cards = find_many(
@@ -220,21 +221,24 @@ def resolve_or_create(
     results: list[tuple[models.Contact | None, bool]] = []
     for address, name in people:
         key = models.normalize_email(address)
-        if key == own_address:
+        if key and key == own_address:
             results.append(_resolve_or_create_own(user, directory_only=directory_only))
             continue
         created = key not in cards and not directory_only
+        card = cards.get(key)
         if created:
-            cards[key] = models.Contact.objects.create(
+            card = models.Contact.objects.create(
                 owner=user,
                 organization_id=user.organization_id,
                 scope=Scope.PERSONAL,
                 full_name=name.strip() or names.get(key, ""),
-                emails=[{"type": "", "value": address.strip()}],
+                emails=[{"type": "", "value": address.strip()}] if key else [],
                 created_by=user,
                 updated_by=user,
             )
-        results.append((cards.get(key), created))
+            if key:
+                cards[key] = card
+        results.append((card, created))
     return results
 
 

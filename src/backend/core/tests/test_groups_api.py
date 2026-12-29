@@ -511,6 +511,37 @@ def test_add_by_email_creates_the_contact_once(client, user):
     assert list(group.members.all()) == [contact]
 
 
+def test_add_by_name_always_creates_a_contact(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    known = factories.ContactFactory(owner=user, full_name="Roger Hamilton")
+
+    results = _add(
+        client, group, {"name": "Roger Hamilton"}, {"name": "Roger Hamilton"}
+    )
+
+    assert [(r["outcome"], r["created"]) for r in results] == [("added", True)] * 2
+    members = list(group.members.all())
+    assert len(members) == 2
+    assert known not in members
+    assert {(c.owner, c.full_name, tuple(c.emails)) for c in members} == {
+        (user, "Roger Hamilton", ())
+    }
+
+
+def test_add_by_name_to_a_shared_group(client, user, admins):
+    admins.add(user.sub)
+    group = factories.ContactGroupFactory(owner=None, organization=user.organization)
+
+    (result,) = _add(client, group, {"name": "Roger Hamilton"})
+
+    assert result == {
+        "outcome": "not_in_directory",
+        "contact_id": None,
+        "created": False,
+    }
+    assert not models.Contact.objects.exists()
+
+
 def test_add_by_email_uses_the_known_contact(client, user):
     group = factories.ContactGroupFactory(owner=user)
     parent = _org_row(user)
@@ -580,7 +611,7 @@ def test_add_by_email_to_a_shared_group(client, user, admins):
     "entry",
     [
         {},
-        {"name": "Claire"},
+        {"name": " "},
         {"email": "nope"},
         {"id": "7e0c1c0e-55f2-4b0e-9f5c-6a3b1e4f0a11", "email": "a@example.org"},
     ],

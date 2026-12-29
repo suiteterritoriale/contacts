@@ -4,7 +4,6 @@ import { colorOf, initialsOf } from "../components/avatar/ContactAvatar";
 import { deleteModalPrefix } from "../components/contact-detail/DeleteContactModal";
 import { filtersFromSearch, parseContactsSearch, replaceListFilter } from "../navigation";
 import {
-  contactDraftOf,
   honorificOf,
   composedNameOf,
   contactMatches,
@@ -31,15 +30,6 @@ describe("hasEmail", () => {
     expect(hasEmail(contact, "claire@example.org")).toBe(true);
     expect(hasEmail(contact, "claire@example.or")).toBe(false);
     expect(hasEmail({}, "claire@example.org")).toBe(false);
-  });
-});
-
-describe("contactDraftOf", () => {
-  it("reads a phone number or a name", () => {
-    expect(contactDraftOf("06 12 34 56 78")).toEqual({
-      phones: [{ type: "work", value: "06 12 34 56 78" }],
-    });
-    expect(contactDraftOf(" Claire Morel ")).toEqual({ full_name: "Claire Morel" });
   });
 });
 

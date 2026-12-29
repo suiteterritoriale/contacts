@@ -27,7 +27,6 @@ describe("PeoplePicker", () => {
   let container: HTMLDivElement;
   let root: Root;
   let picked: Person[];
-  const onCreateContact = vi.fn();
 
   const Harness = ({ isOrgGroup }: { isOrgGroup: boolean }) => {
     const [people, setPeople] = useState<Person[]>([]);
@@ -39,7 +38,6 @@ describe("PeoplePicker", () => {
         members={[]}
         me={null}
         isOrgGroup={isOrgGroup}
-        onCreateContact={onCreateContact}
       />
     );
   };
@@ -74,7 +72,6 @@ describe("PeoplePicker", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    onCreateContact.mockReset();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -130,16 +127,22 @@ describe("PeoplePicker", () => {
   });
 
   it("offers to create a contact that nobody has", () => {
-    search("hugo");
+    search("Hugo Nouvel");
     press("Enter");
-    expect(onCreateContact).toHaveBeenCalledWith("hugo");
+    expect(picked.map(({ entry }) => entry)).toEqual([{ name: "Hugo Nouvel" }]);
+  });
+
+  it("does not take a phone number for a name", () => {
+    search("06 12 34 56 78");
+    press("Enter");
+    expect(picked).toEqual([]);
   });
 
   it("creates no contact for a shared group", () => {
     render(true);
     search("hugo");
     press("Enter");
-    expect(onCreateContact).not.toHaveBeenCalled();
+    expect(picked).toEqual([]);
     expect(container.textContent).toContain("noContactFound");
   });
 });

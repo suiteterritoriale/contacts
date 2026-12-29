@@ -146,13 +146,16 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
         request: Request,
         pk: str | None = None,  # pylint: disable=unused-argument
     ) -> response.Response:
-        """Add contacts to the group, by id or by email address.
+        """Add contacts to the group, by id, by email address or by name.
 
         An address gives the contact the user knows under it. A personal
         group creates the contact when there is none. A shared group only
         takes contacts the whole organization sees, as a personal contact
         would be an invisible member to everyone else: an address with no
         card in the directory is not added.
+
+        A name alone always creates a contact in a personal group, as two
+        people can have the same name. A shared group does not add it.
 
         An overlay is added through its parent, the canonical row. Nothing
         is added when an id is refused.
@@ -168,9 +171,9 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
                 group, {entry["id"] for entry in entries if "id" in entry}
             )
             people = [
-                (entry["email"], entry.get("name", ""))
+                (entry.get("email", ""), entry.get("name", ""))
                 for entry in entries
-                if "email" in entry
+                if "id" not in entry
             ]
             resolved = iter(
                 address_book.resolve_or_create(
