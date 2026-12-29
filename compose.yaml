@@ -138,8 +138,11 @@ services:
     user: "${DOCKER_USER:-1000}"
     environment:
       HOME: /tmp
+    # Not the whole repo: a dependency script must not reach .git or bin/,
+    # whose files run on the host. orval reads the OpenAPI schema.
     volumes:
-      - ".:/app"
+      - ./src/frontend:/app/src/frontend
+      - ./src/backend/core/api/openapi.json:/app/src/backend/core/api/openapi.json:ro
 
   # Keycloak - using shared PostgreSQL
   keycloak:

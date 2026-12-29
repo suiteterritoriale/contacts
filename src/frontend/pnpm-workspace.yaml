@@ -22,3 +22,7 @@ nodeLinker: hoisted
 # least this long (in MINUTES) before it may be installed, so a freshly
 # compromised release can't land instantly. 1440 = 1 day.
 minimumReleaseAge: 1440
+
+# Recreate node_modules without a prompt when its metadata is outdated, for
+# example after a move of the store. The prompt fails without a terminal.
+confirmModulesPurge: false
