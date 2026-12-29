@@ -1,16 +1,18 @@
 """Web API for the contact groups."""
 
 from enum import StrEnum
+from uuid import UUID
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Count, Exists, OuterRef, Q, QuerySet
 from django.db.models.functions import Coalesce
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import exceptions as drf_exceptions
 from rest_framework import response, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.request import Request
 
 from core import models
 from core.api import permissions, serializers
@@ -134,6 +136,83 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
         )
         return response.Response(serializer.data)
 
+    @extend_schema(request=serializers.GroupContactsSerializer, responses={204: None})
+    @list_contacts.mapping.post
+    def add_contacts(
+        self,
+        request: Request,
+        pk: str | None = None,  # pylint: disable=unused-argument
+    ) -> response.Response:
+        """Add contacts to the group. Nothing is added when one is refused.
+
+        An overlay is added through its parent, the canonical row. A shared
+        group only takes contacts the whole organization sees: a personal
+        contact would be an invisible member to everyone else.
+        """
+        group = self.get_object()
+        self._check_writable(group)
+        payload = serializers.GroupContactsSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        ids = {item["id"] for item in payload.validated_data["contacts"]}
+        contacts = list(self._member_candidates().filter(pk__in=ids))
+        if len(contacts) != len(ids):
+            raise drf_exceptions.NotFound("Contact not found.")
+        canonicals = {contact.overlay_of or contact for contact in contacts}
+        if group.is_org_group and any(
+            canonical.owner_id is not None for canonical in canonicals
+        ):
+            raise drf_exceptions.ValidationError(
+                {
+                    "contacts": (
+                        "Only contacts shared with the organization can join "
+                        "a shared group."
+                    )
+                }
+            )
+        with transaction.atomic():
+            for canonical in canonicals:
+                self._ensure_membership(group, canonical)
+        return response.Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
+        parameters=[OpenApiParameter("contact_id", UUID, OpenApiParameter.PATH)],
+        responses={204: None},
+    )
+    @action(detail=True, methods=["delete"], url_path="contacts/(?P<contact_id>[^/.]+)")
+    def remove_contact(
+        self,
+        request: Request,  # pylint: disable=unused-argument
+        contact_id: str,
+        pk: str | None = None,  # pylint: disable=unused-argument
+    ) -> response.Response:
+        """Remove a contact from the group.
+
+        Given an overlay, removes its parent's membership and its own.
+        """
+        group = self.get_object()
+        self._check_writable(group)
+        contact = _get_or_404(
+            self._member_candidates(), contact_id, "Contact not found."
+        )
+        rows = [contact.pk]
+        if contact.overlay_of_id:
+            rows.append(contact.overlay_of_id)
+        models.ContactGroupMembership.objects.filter(
+            group=group, contact_id__in=rows
+        ).delete()
+        return response.Response(status=status.HTTP_204_NO_CONTENT)
+
+    def _member_candidates(self) -> QuerySet[models.Contact]:
+        """The contacts the acting user can add to or remove from a group.
+
+        Trashed contacts are hidden from the roster, so they are left out.
+        """
+        return (
+            models.Contact.objects.visible_to(self.acting_user)
+            .select_related("overlay_of")
+            .filter(deleted_at__isnull=True)
+        )
+
     @extend_schema(request=None, responses={204: None})
     @action(detail=True, methods=["post", "delete"], url_path="favorite")
     def favorite(self, request, pk=None):  # pylint: disable=unused-argument
@@ -147,31 +226,6 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
             group.favorited_by.add(self.acting_user)
         else:
             group.favorited_by.remove(self.acting_user)
-        return response.Response(status=status.HTTP_204_NO_CONTENT)
-
-    @extend_schema(request=serializers.GroupMemberSerializer, responses={204: None})
-    @action(detail=True, methods=["post"], url_path="add-contact")
-    def add_contact(self, request, pk=None):  # pylint: disable=unused-argument
-        """Add a contact to the group. Body: {"contact_id": <uuid>}.
-
-        An overlay is added through its parent, the canonical row. A shared
-        group only takes contacts the whole organization sees: a personal
-        contact would be an invisible member to everyone else.
-        """
-        group = self.get_object()
-        self._check_writable(group)
-        contact = self._get_member_candidate(request)
-        canonical = contact.overlay_of or contact
-        if group.is_org_group and canonical.owner_id is not None:
-            raise drf_exceptions.ValidationError(
-                {
-                    "contact_id": (
-                        "Only contacts shared with the organization can join "
-                        "a shared group."
-                    )
-                }
-            )
-        self._ensure_membership(group, canonical)
         return response.Response(status=status.HTTP_204_NO_CONTENT)
 
     @staticmethod
@@ -236,38 +290,3 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
             self._ensure_membership(group, canonical)
             address_book.adopt_if_missing(user, canonical)
         return response.Response(status=status.HTTP_204_NO_CONTENT)
-
-    @extend_schema(request=serializers.GroupMemberSerializer, responses={204: None})
-    @action(detail=True, methods=["post"], url_path="remove-contact")
-    def remove_contact(self, request, pk=None):  # pylint: disable=unused-argument
-        """Remove a contact from the group. Body: {"contact_id": <uuid>}.
-
-        Given an overlay, removes its parent's membership and its own.
-        """
-        group = self.get_object()
-        self._check_writable(group)
-        contact = self._get_member_candidate(request)
-        rows = [contact.pk]
-        if contact.overlay_of_id:
-            rows.append(contact.overlay_of_id)
-        models.ContactGroupMembership.objects.filter(
-            group=group, contact_id__in=rows
-        ).delete()
-        return response.Response(status=status.HTTP_204_NO_CONTENT)
-
-    def _get_member_candidate(self, request):
-        """Resolve the contact named by the request body, within visibility.
-
-        Trashed contacts are hidden from the roster, so they cannot be
-        added to (or removed from) a group either.
-        """
-        payload = serializers.GroupMemberSerializer(data=request.data)
-        payload.is_valid(raise_exception=True)
-        user = self.acting_user
-        return _get_or_404(
-            models.Contact.objects.visible_to(user)
-            .select_related("overlay_of")
-            .filter(deleted_at__isnull=True),
-            payload.validated_data["contact_id"],
-            "Contact not found.",
-        )

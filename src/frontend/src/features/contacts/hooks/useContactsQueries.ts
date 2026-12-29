@@ -21,9 +21,10 @@ import {
   useContactsShareCreate,
 } from "@/features/api/gen/contacts/contacts";
 import {
-  useGroupsAddContactCreate,
   useGroupsAddMeCreate,
   useGroupsAddMeRetrieve,
+  useGroupsContactsCreate,
+  useGroupsContactsDestroy,
   useGroupsContactsList,
   useGroupsCreate,
   useGroupsDestroy,
@@ -31,7 +32,6 @@ import {
   useGroupsFavoriteDestroy,
   useGroupsList,
   useGroupsPartialUpdate,
-  useGroupsRemoveContactCreate,
 } from "@/features/api/gen/groups/groups";
 import { useUsersMeCardDestroy, useUsersMeCardUpdate } from "@/features/api/gen/users/users";
 import {
@@ -194,10 +194,10 @@ export const useUnsetMeCard = withInvalidation(useUsersMeCardDestroy);
 export const useCreateGroup = withInvalidation(useGroupsCreate);
 export const useUpdateGroup = withInvalidation(useGroupsPartialUpdate);
 export const useDeleteGroup = withInvalidation(useGroupsDestroy);
-export const useAddContactToGroup = withInvalidation(useGroupsAddContactCreate);
+export const useAddContactToGroup = withInvalidation(useGroupsContactsCreate);
 /** Add the user's card to a group. Only a personal group can create a missing card. */
 export const useAddMeToGroup = withInvalidation(useGroupsAddMeCreate);
-export const useRemoveContactFromGroup = withInvalidation(useGroupsRemoveContactCreate);
+export const useRemoveContactFromGroup = withInvalidation(useGroupsContactsDestroy);
 export const useFavoriteGroup = withInvalidation(useGroupsFavoriteCreate);
 export const useUnfavoriteGroup = withInvalidation(useGroupsFavoriteDestroy);
 

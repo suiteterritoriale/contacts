@@ -24,7 +24,7 @@ import type {
   ContactGroup,
   ContactGroupRequest,
   ContactList,
-  GroupMemberRequest,
+  GroupContactsRequest,
   PatchedContactGroupRequest,
 } from "../models";
 
@@ -755,124 +755,6 @@ export const useGroupsDestroy = <TError = ErrorType<unknown>, TContext = unknown
 > => {
   return useMutation(getGroupsDestroyMutationOptions(options), queryClient);
 };
-export type groupsAddContactCreateResponse204 = {
-  data: void;
-  status: 204;
-};
-
-export type groupsAddContactCreateResponseSuccess = groupsAddContactCreateResponse204 & {
-  headers: Headers;
-};
-
-export type groupsAddContactCreateResponse = groupsAddContactCreateResponseSuccess;
-
-export const getGroupsAddContactCreateUrl = (id: string) => {
-  return `/api/v1.0/groups/${id}/add-contact/`;
-};
-
-/**
- * Add a contact to the group. Body: {"contact_id": <uuid>}.
- *
- * An overlay is added through its parent, the canonical row. A shared
- * group only takes contacts the whole organization sees: a personal
- * contact would be an invisible member to everyone else.
- */
-export const groupsAddContactCreate = async (
-  id: string,
-  groupMemberRequest: GroupMemberRequest,
-  options?: Parameters<typeof fetchAPI>[1],
-): Promise<groupsAddContactCreateResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return fetchAPI<groupsAddContactCreateResponse>(getGroupsAddContactCreateUrl(id), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
-    body: JSON.stringify(groupMemberRequest),
-  });
-};
-
-export const getGroupsAddContactCreateMutationKey = () => ["groupsAddContactCreate"] as const;
-
-export const getGroupsAddContactCreateMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof groupsAddContactCreate>>,
-    TError,
-    GroupsAddContactCreateMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof fetchAPI>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof groupsAddContactCreate>>,
-  TError,
-  GroupsAddContactCreateMutationVariables,
-  TContext
-> => {
-  const mutationKey = getGroupsAddContactCreateMutationKey();
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof groupsAddContactCreate>>,
-    GroupsAddContactCreateMutationVariables
-  > = (props) => {
-    const { id, data } = props ?? {};
-
-    return groupsAddContactCreate(id, data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type GroupsAddContactCreateMutationResult = NonNullable<
-  Awaited<ReturnType<typeof groupsAddContactCreate>>
->;
-export type GroupsAddContactCreateMutationBody = GroupMemberRequest;
-export type GroupsAddContactCreateMutationError = ErrorType<unknown>;
-export type GroupsAddContactCreateMutationVariables = { id: string; data: GroupMemberRequest };
-
-export const useGroupsAddContactCreate = <TError = ErrorType<unknown>, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof groupsAddContactCreate>>,
-      TError,
-      GroupsAddContactCreateMutationVariables,
-      TContext
-    >;
-    request?: SecondParameter<typeof fetchAPI>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof groupsAddContactCreate>>,
-  TError,
-  GroupsAddContactCreateMutationVariables,
-  TContext
-> => {
-  return useMutation(getGroupsAddContactCreateMutationOptions(options), queryClient);
-};
 export type groupsAddMeRetrieveResponse200 = {
   data: AddMe;
   status: 200;
@@ -1268,6 +1150,219 @@ export function useGroupsContactsList<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
+export type groupsContactsCreateResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type groupsContactsCreateResponseSuccess = groupsContactsCreateResponse204 & {
+  headers: Headers;
+};
+
+export type groupsContactsCreateResponse = groupsContactsCreateResponseSuccess;
+
+export const getGroupsContactsCreateUrl = (id: string) => {
+  return `/api/v1.0/groups/${id}/contacts/`;
+};
+
+/**
+ * Add contacts to the group. Nothing is added when one is refused.
+ *
+ * An overlay is added through its parent, the canonical row. A shared
+ * group only takes contacts the whole organization sees: a personal
+ * contact would be an invisible member to everyone else.
+ */
+export const groupsContactsCreate = async (
+  id: string,
+  groupContactsRequest: GroupContactsRequest,
+  options?: Parameters<typeof fetchAPI>[1],
+): Promise<groupsContactsCreateResponse> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return fetchAPI<groupsContactsCreateResponse>(getGroupsContactsCreateUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(groupContactsRequest),
+  });
+};
+
+export const getGroupsContactsCreateMutationKey = () => ["groupsContactsCreate"] as const;
+
+export const getGroupsContactsCreateMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof groupsContactsCreate>>,
+    TError,
+    GroupsContactsCreateMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof fetchAPI>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof groupsContactsCreate>>,
+  TError,
+  GroupsContactsCreateMutationVariables,
+  TContext
+> => {
+  const mutationKey = getGroupsContactsCreateMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof groupsContactsCreate>>,
+    GroupsContactsCreateMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return groupsContactsCreate(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GroupsContactsCreateMutationResult = NonNullable<
+  Awaited<ReturnType<typeof groupsContactsCreate>>
+>;
+export type GroupsContactsCreateMutationBody = GroupContactsRequest;
+export type GroupsContactsCreateMutationError = ErrorType<unknown>;
+export type GroupsContactsCreateMutationVariables = { id: string; data: GroupContactsRequest };
+
+export const useGroupsContactsCreate = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof groupsContactsCreate>>,
+      TError,
+      GroupsContactsCreateMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof groupsContactsCreate>>,
+  TError,
+  GroupsContactsCreateMutationVariables,
+  TContext
+> => {
+  return useMutation(getGroupsContactsCreateMutationOptions(options), queryClient);
+};
+export type groupsContactsDestroyResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type groupsContactsDestroyResponseSuccess = groupsContactsDestroyResponse204 & {
+  headers: Headers;
+};
+
+export type groupsContactsDestroyResponse = groupsContactsDestroyResponseSuccess;
+
+export const getGroupsContactsDestroyUrl = (id: string, contactId: string) => {
+  return `/api/v1.0/groups/${id}/contacts/${contactId}/`;
+};
+
+/**
+ * Remove a contact from the group.
+ *
+ * Given an overlay, removes its parent's membership and its own.
+ */
+export const groupsContactsDestroy = async (
+  id: string,
+  contactId: string,
+  options?: Parameters<typeof fetchAPI>[1],
+): Promise<groupsContactsDestroyResponse> => {
+  return fetchAPI<groupsContactsDestroyResponse>(getGroupsContactsDestroyUrl(id, contactId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getGroupsContactsDestroyMutationKey = () => ["groupsContactsDestroy"] as const;
+
+export const getGroupsContactsDestroyMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof groupsContactsDestroy>>,
+    TError,
+    GroupsContactsDestroyMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof fetchAPI>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof groupsContactsDestroy>>,
+  TError,
+  GroupsContactsDestroyMutationVariables,
+  TContext
+> => {
+  const mutationKey = getGroupsContactsDestroyMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof groupsContactsDestroy>>,
+    GroupsContactsDestroyMutationVariables
+  > = (props) => {
+    const { id, contactId } = props ?? {};
+
+    return groupsContactsDestroy(id, contactId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GroupsContactsDestroyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof groupsContactsDestroy>>
+>;
+
+export type GroupsContactsDestroyMutationError = ErrorType<unknown>;
+export type GroupsContactsDestroyMutationVariables = { id: string; contactId: string };
+
+export const useGroupsContactsDestroy = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof groupsContactsDestroy>>,
+      TError,
+      GroupsContactsDestroyMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof groupsContactsDestroy>>,
+  TError,
+  GroupsContactsDestroyMutationVariables,
+  TContext
+> => {
+  return useMutation(getGroupsContactsDestroyMutationOptions(options), queryClient);
+};
 export type groupsFavoriteCreateResponse204 = {
   data: void;
   status: 204;
@@ -1457,120 +1552,4 @@ export const useGroupsFavoriteDestroy = <TError = ErrorType<unknown>, TContext =
   TContext
 > => {
   return useMutation(getGroupsFavoriteDestroyMutationOptions(options), queryClient);
-};
-export type groupsRemoveContactCreateResponse204 = {
-  data: void;
-  status: 204;
-};
-
-export type groupsRemoveContactCreateResponseSuccess = groupsRemoveContactCreateResponse204 & {
-  headers: Headers;
-};
-
-export type groupsRemoveContactCreateResponse = groupsRemoveContactCreateResponseSuccess;
-
-export const getGroupsRemoveContactCreateUrl = (id: string) => {
-  return `/api/v1.0/groups/${id}/remove-contact/`;
-};
-
-/**
- * Remove a contact from the group. Body: {"contact_id": <uuid>}.
- *
- * Given an overlay, removes its parent's membership and its own.
- */
-export const groupsRemoveContactCreate = async (
-  id: string,
-  groupMemberRequest: GroupMemberRequest,
-  options?: Parameters<typeof fetchAPI>[1],
-): Promise<groupsRemoveContactCreateResponse> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      );
-    }
-    const headers: Record<string, string | readonly string[]> = {};
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value;
-    }
-    return headers;
-  };
-  return fetchAPI<groupsRemoveContactCreateResponse>(getGroupsRemoveContactCreateUrl(id), {
-    ...options,
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
-    body: JSON.stringify(groupMemberRequest),
-  });
-};
-
-export const getGroupsRemoveContactCreateMutationKey = () => ["groupsRemoveContactCreate"] as const;
-
-export const getGroupsRemoveContactCreateMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof groupsRemoveContactCreate>>,
-    TError,
-    GroupsRemoveContactCreateMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof fetchAPI>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof groupsRemoveContactCreate>>,
-  TError,
-  GroupsRemoveContactCreateMutationVariables,
-  TContext
-> => {
-  const mutationKey = getGroupsRemoveContactCreateMutationKey();
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof groupsRemoveContactCreate>>,
-    GroupsRemoveContactCreateMutationVariables
-  > = (props) => {
-    const { id, data } = props ?? {};
-
-    return groupsRemoveContactCreate(id, data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type GroupsRemoveContactCreateMutationResult = NonNullable<
-  Awaited<ReturnType<typeof groupsRemoveContactCreate>>
->;
-export type GroupsRemoveContactCreateMutationBody = GroupMemberRequest;
-export type GroupsRemoveContactCreateMutationError = ErrorType<unknown>;
-export type GroupsRemoveContactCreateMutationVariables = { id: string; data: GroupMemberRequest };
-
-export const useGroupsRemoveContactCreate = <TError = ErrorType<unknown>, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof groupsRemoveContactCreate>>,
-      TError,
-      GroupsRemoveContactCreateMutationVariables,
-      TContext
-    >;
-    request?: SecondParameter<typeof fetchAPI>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof groupsRemoveContactCreate>>,
-  TError,
-  GroupsRemoveContactCreateMutationVariables,
-  TContext
-> => {
-  return useMutation(getGroupsRemoveContactCreateMutationOptions(options), queryClient);
 };

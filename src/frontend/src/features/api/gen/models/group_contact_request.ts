@@ -5,8 +5,8 @@
  */
 
 /**
- * Payload of group member management actions.
+ * A contact to add to a group.
  */
-export interface GroupMemberRequest {
-  contact_id: string;
+export interface GroupContactRequest {
+  id: string;
 }

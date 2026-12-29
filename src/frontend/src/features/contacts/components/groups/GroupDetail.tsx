@@ -58,7 +58,7 @@ const MemberRole = ({ group, member }: { group: ContactGroup; member: ContactLis
           label: t("contacts.groups.removeMember"),
           icon: <Trash />,
           variant: "danger",
-          callback: () => removeFromGroup.mutate({ id: group.id, data: { contact_id: member.id } }),
+          callback: () => removeFromGroup.mutate({ id: group.id, contactId: member.id }),
         },
       ]}
     >
@@ -302,7 +302,7 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
                 className="member-candidates__item"
                 data-testid={`group-add-${contact.id}`}
                 onClick={() => {
-                  addToGroup.mutate({ id: group.id, data: { contact_id: contact.id } });
+                  addToGroup.mutate({ id: group.id, data: { contacts: [{ id: contact.id }] } });
                   setQuery("");
                 }}
               >

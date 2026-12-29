@@ -54,8 +54,8 @@ def test_membership_lifecycle(client, user):
     contact = factories.ContactFactory(owner=user, full_name="Member One")
 
     response = client.post(
-        f"{GROUPS_URL}{group.id}/add-contact/",
-        {"contact_id": str(contact.id)},
+        f"{GROUPS_URL}{group.id}/contacts/",
+        {"contacts": [{"id": str(contact.id)}]},
         format="json",
     )
     assert response.status_code == 204
@@ -66,11 +66,7 @@ def test_membership_lifecycle(client, user):
     counted = client.get(GROUPS_URL).json()
     assert counted[0]["members_count"] == 1
 
-    response = client.post(
-        f"{GROUPS_URL}{group.id}/remove-contact/",
-        {"contact_id": str(contact.id)},
-        format="json",
-    )
+    response = client.delete(f"{GROUPS_URL}{group.id}/contacts/{contact.id}/")
     assert response.status_code == 204
     assert client.get(f"{GROUPS_URL}{group.id}/contacts/").json() == []
 
@@ -80,8 +76,8 @@ def test_cannot_add_foreign_contact(client, user):
     foreign_contact = factories.ContactFactory()  # other org
 
     response = client.post(
-        f"{GROUPS_URL}{group.id}/add-contact/",
-        {"contact_id": str(foreign_contact.id)},
+        f"{GROUPS_URL}{group.id}/contacts/",
+        {"contacts": [{"id": str(foreign_contact.id)}]},
         format="json",
     )
     assert response.status_code == 404
@@ -110,8 +106,8 @@ def test_org_groups_read_only_for_non_admins(client, user, admins):
     assert client.delete(f"{GROUPS_URL}{group.id}/").status_code == 403
     contact = factories.ContactFactory(owner=user)
     response = client.post(
-        f"{GROUPS_URL}{group.id}/add-contact/",
-        {"contact_id": str(contact.id)},
+        f"{GROUPS_URL}{group.id}/contacts/",
+        {"contacts": [{"id": str(contact.id)}]},
         format="json",
     )
     assert response.status_code == 403
@@ -172,8 +168,8 @@ def test_org_group_takes_only_shared_contacts(client, user, admins):
 
     def add(contact):
         return client.post(
-            f"{GROUPS_URL}{group.id}/add-contact/",
-            {"contact_id": str(contact.id)},
+            f"{GROUPS_URL}{group.id}/contacts/",
+            {"contacts": [{"id": str(contact.id)}]},
             format="json",
         )
 
@@ -281,8 +277,8 @@ def test_cannot_add_trashed_contact(client, user):
     models.Contact.objects.filter(pk=contact.pk).update(deleted_at=timezone.now())
 
     response = client.post(
-        f"{GROUPS_URL}{group.id}/add-contact/",
-        {"contact_id": str(contact.id)},
+        f"{GROUPS_URL}{group.id}/contacts/",
+        {"contacts": [{"id": str(contact.id)}]},
         format="json",
     )
     assert response.status_code == 404
@@ -392,8 +388,8 @@ def test_adding_an_overlay_stores_the_parent(client, user):
     group = factories.ContactGroupFactory(owner=user)
 
     response = client.post(
-        f"{GROUPS_URL}{group.id}/add-contact/",
-        {"contact_id": str(overlay.id)},
+        f"{GROUPS_URL}{group.id}/contacts/",
+        {"contacts": [{"id": str(overlay.id)}]},
         format="json",
     )
 
@@ -412,11 +408,7 @@ def test_removing_an_overlay_removes_the_parent_membership(client, user):
     models.ContactGroupMembership.objects.create(group=group, contact=parent)
     models.ContactGroupMembership.objects.create(group=group, contact=overlay)
 
-    response = client.post(
-        f"{GROUPS_URL}{group.id}/remove-contact/",
-        {"contact_id": str(overlay.id)},
-        format="json",
-    )
+    response = client.delete(f"{GROUPS_URL}{group.id}/contacts/{overlay.id}/")
 
     assert response.status_code == 204
     assert not group.members.exists()
@@ -452,9 +444,64 @@ def test_group_member_list_hides_other_users_groups_from_group_ids(client, user)
 def test_malformed_member_id_is_400(client, user):
     group = factories.ContactGroupFactory(owner=user)
     response = client.post(
-        f"{GROUPS_URL}{group.id}/add-contact/", {"contact_id": "nope"}, format="json"
+        f"{GROUPS_URL}{group.id}/contacts/",
+        {"contacts": [{"id": "nope"}]},
+        format="json",
     )
     assert response.status_code == 400
+
+
+def test_add_several_contacts(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    member, new = factories.ContactFactory.create_batch(2, owner=user)
+    models.ContactGroupMembership.objects.create(group=group, contact=member)
+
+    response = client.post(
+        f"{GROUPS_URL}{group.id}/contacts/",
+        {"contacts": [{"id": str(c.id)} for c in (member, new, new)]},
+        format="json",
+    )
+
+    assert response.status_code == 204
+    assert set(group.members.all()) == {member, new}
+
+
+def test_no_contact_is_added_when_one_is_refused(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    mine = factories.ContactFactory(owner=user)
+    foreign = factories.ContactFactory()  # other org
+
+    response = client.post(
+        f"{GROUPS_URL}{group.id}/contacts/",
+        {"contacts": [{"id": str(mine.id)}, {"id": str(foreign.id)}]},
+        format="json",
+    )
+
+    assert response.status_code == 404
+    assert not group.members.exists()
+
+
+@pytest.mark.parametrize("payload", [{}, {"contacts": []}])
+def test_adding_no_contact_is_400(client, user, payload):
+    group = factories.ContactGroupFactory(owner=user)
+    response = client.post(f"{GROUPS_URL}{group.id}/contacts/", payload, format="json")
+    assert response.status_code == 400
+
+
+def test_remove_contact_refusals(client, user, admins):
+    """A read-only group is a 403; an unknown or malformed id is a 404."""
+    contact = factories.ContactFactory(owner=None, organization=user.organization)
+    shared = factories.ContactGroupFactory(owner=None, organization=user.organization)
+    models.ContactGroupMembership.objects.create(group=shared, contact=contact)
+    response = client.delete(f"{GROUPS_URL}{shared.id}/contacts/{contact.id}/")
+    assert response.status_code == 403
+    assert list(shared.members.all()) == [contact]
+
+    group = factories.ContactGroupFactory(owner=user)
+    foreign = factories.ContactFactory()  # other org
+    for contact_id in (foreign.id, "nope"):
+        response = client.delete(f"{GROUPS_URL}{group.id}/contacts/{contact_id}/")
+        assert response.status_code == 404
 
 
 def test_another_user_may_reuse_the_name(user):
