@@ -116,26 +116,14 @@ in an `Authorization: Bearer <PROMETHEUS_API_KEY>` header.
 The worker serves its metrics on port `9191`, without authentication. Do not
 publish this port.
 
-Contacts gives these metrics, and the metrics of django-prometheus
-(`django_http_*`, `django_db_*`) and of dramatiq (`dramatiq_*`):
+The backend reads `dramatiq_queue_messages`, `contacts_users` and
+`contacts_active_users` from Redis and from the database at each scrape.
+Thus, all backend containers give the same values: use `max` on these
+metrics, not `sum`. When Redis or the database fails, the scrape does not
+give them.
 
-| Metric | Endpoint | Labels | Description |
-| ------ | -------- | ------ | ----------- |
-| `contacts_users` | backend | | Active user accounts. |
-| `contacts_active_users` | backend | `period`: `1d`, `7d` or `30d` | Users who logged in to Contacts during the period. A user who uses Contacts only through another app does not log in. |
-| `dramatiq_queue_messages` | backend | `queue_name`, `state`: `ready` or `dead` | Messages that wait for a worker, and rejected messages. |
-| `contacts_external_api_requests_total` | backend | `client`, `endpoint`, `status` | Answers of the external API. `client`: the client ID of the app, `channel:<name>` for a service channel, or `channel` for a channel of a user. `endpoint`: the name of the route. |
-| `contacts_imports_total` | worker | `format`, `result`: `success`, `expired`, `no_known_column` or `unreadable` | Imports of contact files. |
-
-The backend reads the queue and user metrics from Redis and from the database
-at each scrape. Thus, all backend containers give the same values: use `max`
-on these metrics, not `sum`. When Redis or the database fails, or does not
-answer in 1 second, the scrape gives only the other metrics.
-
-The processes write their metrics to files in `/tmp/contacts-prometheus`. A
-container with a read-only file system needs a writable `/tmp`. When the
-backend or the worker starts, it removes all the metric files in this
-directory. Thus, the backend and the worker must not share `/tmp`.
+The processes write their metrics to files in `/tmp`. Each container needs
+its own writable `/tmp`.
 
 ## Legal pages
 
