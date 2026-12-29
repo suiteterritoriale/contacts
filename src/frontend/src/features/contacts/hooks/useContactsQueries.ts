@@ -21,7 +21,6 @@ import {
   useContactsShareCreate,
 } from "@/features/api/gen/contacts/contacts";
 import {
-  useGroupsAddMeCreate,
   useGroupsAddMeRetrieve,
   useGroupsContactsCreate,
   useGroupsContactsDestroy,
@@ -195,8 +194,6 @@ export const useCreateGroup = withInvalidation(useGroupsCreate);
 export const useUpdateGroup = withInvalidation(useGroupsPartialUpdate);
 export const useDeleteGroup = withInvalidation(useGroupsDestroy);
 export const useAddContactToGroup = withInvalidation(useGroupsContactsCreate);
-/** Add the user's card to a group. Only a personal group can create a missing card. */
-export const useAddMeToGroup = withInvalidation(useGroupsAddMeCreate);
 export const useRemoveContactFromGroup = withInvalidation(useGroupsContactsDestroy);
 export const useFavoriteGroup = withInvalidation(useGroupsFavoriteCreate);
 export const useUnfavoriteGroup = withInvalidation(useGroupsFavoriteDestroy);

@@ -146,13 +146,16 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
         request: Request,
         pk: str | None = None,  # pylint: disable=unused-argument
     ) -> response.Response:
-        """Add contacts to the group, by id or by email address.
+        """Add contacts to the group, by id, by email address or by name.
 
         An address gives the contact the user knows under it. A personal
         group creates the contact when there is none. A shared group only
         takes contacts the whole organization sees, as a personal contact
         would be an invisible member to everyone else: an address with no
         card in the directory is not added.
+
+        A name alone always creates a contact in a personal group, as two
+        people can have the same name. A shared group does not add it.
 
         An overlay is added through its parent, the canonical row. Nothing
         is added when an id is refused.
@@ -167,37 +170,71 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
             contacts = self._get_member_candidates(
                 group, {entry["id"] for entry in entries if "id" in entry}
             )
-            results = []
-            for entry in entries:
-                created = False
-                if "id" in entry:
-                    contact = contacts[entry["id"]]
-                else:
-                    contact, created = address_book.resolve_or_create(
-                        user,
-                        entry["email"],
-                        name=entry.get("name", ""),
-                        directory_only=group.is_org_group,
-                    )
-                results.append(self._add_member(group, contact, created))
+            people = [
+                (entry.get("email", ""), entry.get("name", ""))
+                for entry in entries
+                if "id" not in entry
+            ]
+            resolved = iter(
+                address_book.resolve_or_create(
+                    user, people, directory_only=group.is_org_group
+                )
+            )
+            results = self._add_members(
+                group,
+                [
+                    (contacts[entry["id"]], False) if "id" in entry else next(resolved)
+                    for entry in entries
+                ],
+            )
         serializer = serializers.GroupAddResultsSerializer({"results": results})
         return response.Response(serializer.data)
 
-    def _add_member(
-        self, group: models.ContactGroup, contact: models.Contact | None, created: bool
-    ) -> dict:
-        """Add *contact* to *group*, and give the result of the entry."""
-        if contact is None:
-            outcome = GroupAddOutcome.NOT_IN_DIRECTORY
-        elif self._ensure_membership(group, contact.overlay_of or contact):
-            outcome = GroupAddOutcome.ADDED
-        else:
-            outcome = GroupAddOutcome.ALREADY_MEMBER
-        return {
-            "outcome": outcome,
-            "contact_id": contact.pk if contact else None,
-            "created": created,
+    @staticmethod
+    def _add_members(
+        group: models.ContactGroup,
+        contacts: list[tuple[models.Contact | None, bool]],
+    ) -> list[dict]:
+        """Add *contacts* to *group*, and give the result of each one.
+
+        Each contact comes with whether the request created it. None stands
+        for a person who is not in the directory.
+        """
+        rows = {
+            contact.overlay_of_id or contact.pk
+            for contact, _ in contacts
+            if contact is not None
         }
+        members = set(
+            models.ContactGroupMembership.objects.filter(
+                group=group, contact_id__in=rows
+            ).values_list("contact_id", flat=True)
+        )
+        # A concurrent request can add the same contact: its row stays.
+        models.ContactGroupMembership.objects.bulk_create(
+            [
+                models.ContactGroupMembership(group=group, contact_id=row)
+                for row in rows - members
+            ],
+            ignore_conflicts=True,
+        )
+        results = []
+        for contact, created in contacts:
+            if contact is None:
+                outcome = GroupAddOutcome.NOT_IN_DIRECTORY
+            elif (row := contact.overlay_of_id or contact.pk) in members:
+                outcome = GroupAddOutcome.ALREADY_MEMBER
+            else:
+                outcome = GroupAddOutcome.ADDED
+                members.add(row)
+            results.append(
+                {
+                    "outcome": outcome,
+                    "contact_id": contact.pk if contact else None,
+                    "created": created,
+                }
+            )
+        return results
 
     def _get_member_candidates(
         self, group: models.ContactGroup, ids: set[UUID]
@@ -275,17 +312,16 @@ class ContactGroupViewSet(ActingUserMixin, viewsets.ModelViewSet):
         return response.Response(status=status.HTTP_204_NO_CONTENT)
 
     @staticmethod
-    def _ensure_membership(group: models.ContactGroup, contact: models.Contact) -> bool:
-        """Add *contact* to *group*. False when it is already a member."""
+    def _ensure_membership(group: models.ContactGroup, contact: models.Contact) -> None:
+        """Add *contact* to *group*. Do nothing when it is already a member."""
         try:
             with transaction.atomic():
-                _, added = models.ContactGroupMembership.objects.get_or_create(
+                models.ContactGroupMembership.objects.get_or_create(
                     group=group, contact=contact
                 )
-                return added
         except IntegrityError, DjangoValidationError:
             # A concurrent request added it: the membership exists.
-            return False
+            pass
 
     @extend_schema(methods=["GET"], responses=serializers.AddMeSerializer)
     @extend_schema(methods=["POST"], request=None, responses={204: None})

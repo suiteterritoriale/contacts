@@ -511,6 +511,37 @@ def test_add_by_email_creates_the_contact_once(client, user):
     assert list(group.members.all()) == [contact]
 
 
+def test_add_by_name_always_creates_a_contact(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    known = factories.ContactFactory(owner=user, full_name="Roger Hamilton")
+
+    results = _add(
+        client, group, {"name": "Roger Hamilton"}, {"name": "Roger Hamilton"}
+    )
+
+    assert [(r["outcome"], r["created"]) for r in results] == [("added", True)] * 2
+    members = list(group.members.all())
+    assert len(members) == 2
+    assert known not in members
+    assert {(c.owner, c.full_name, tuple(c.emails)) for c in members} == {
+        (user, "Roger Hamilton", ())
+    }
+
+
+def test_add_by_name_to_a_shared_group(client, user, admins):
+    admins.add(user.sub)
+    group = factories.ContactGroupFactory(owner=None, organization=user.organization)
+
+    (result,) = _add(client, group, {"name": "Roger Hamilton"})
+
+    assert result == {
+        "outcome": "not_in_directory",
+        "contact_id": None,
+        "created": False,
+    }
+    assert not models.Contact.objects.exists()
+
+
 def test_add_by_email_uses_the_known_contact(client, user):
     group = factories.ContactGroupFactory(owner=user)
     parent = _org_row(user)
@@ -580,7 +611,7 @@ def test_add_by_email_to_a_shared_group(client, user, admins):
     "entry",
     [
         {},
-        {"name": "Claire"},
+        {"name": " "},
         {"email": "nope"},
         {"id": "7e0c1c0e-55f2-4b0e-9f5c-6a3b1e4f0a11", "email": "a@example.org"},
     ],
@@ -630,3 +661,48 @@ def test_another_user_may_reuse_the_name(user):
     response = client.post(GROUPS_URL, {"name": "Team"}, format="json")
 
     assert response.status_code == 201
+
+
+def test_add_known_people_takes_a_fixed_number_of_queries(
+    client, user, django_assert_max_num_queries
+):
+    contacts = factories.ContactFactory.create_batch(20, owner=user)
+    entries = [{"email": f"p{i}@example.org"} for i in range(20)]
+    for contact, entry in zip(contacts, entries, strict=True):
+        contact.emails = [{"type": "", "value": entry["email"]}]
+        contact.save()
+    group, other = factories.ContactGroupFactory.create_batch(2, owner=user)
+
+    with django_assert_max_num_queries(30) as baseline:
+        _add(client, group, *entries[:1])
+    with django_assert_max_num_queries(len(baseline.captured_queries)):
+        results = _add(client, other, *entries)
+
+    assert [r["contact_id"] for r in results] == [str(c.pk) for c in contacts]
+    assert other.members.count() == 20
+
+
+def test_add_mixes_ids_and_addresses_in_order(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    known = factories.ContactFactory(
+        owner=user, emails=[{"type": "", "value": "sam@example.org"}]
+    )
+
+    results = _add(
+        client,
+        group,
+        {"email": "new@example.org"},
+        {"id": str(known.pk)},
+        {"email": "Sam@example.org"},
+        {"email": "NEW@example.org"},
+    )
+
+    assert [(r["outcome"], r["created"]) for r in results] == [
+        ("added", True),
+        ("added", False),
+        ("already_member", False),
+        ("already_member", False),
+    ]
+    assert results[0]["contact_id"] == results[3]["contact_id"]
+    assert results[1]["contact_id"] == results[2]["contact_id"] == str(known.pk)
+    assert group.members.count() == 2

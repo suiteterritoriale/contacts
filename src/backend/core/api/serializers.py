@@ -716,7 +716,7 @@ class ChannelUpdateSerializer(serializers.Serializer):  # pylint: disable=abstra
 
 
 class GroupContactSerializer(serializers.Serializer):  # pylint: disable=abstract-method
-    """A contact to add to a group: a contact id, or an email address."""
+    """A contact to add to a group: an id, an email address, or a name alone."""
 
     id = serializers.UUIDField(required=False)
     email = serializers.EmailField(required=False)
@@ -724,13 +724,15 @@ class GroupContactSerializer(serializers.Serializer):  # pylint: disable=abstrac
         required=False,
         allow_blank=True,
         max_length=255,
-        help_text="Name of the contact, when the email address creates one.",
+        help_text="Name of the contact, when the request creates it.",
     )
 
     def validate(self, attrs: dict) -> dict:
-        """Refuse an entry with both an id and an email address, or none."""
-        if ("id" in attrs) == ("email" in attrs):
+        """Refuse an entry with both an id and an email address, or nothing."""
+        if "id" in attrs and "email" in attrs:
             raise serializers.ValidationError("Give either an id or an email.")
+        if not (attrs.keys() & {"id", "email"} or attrs.get("name")):
+            raise serializers.ValidationError("Give an id, an email or a name.")
         return attrs
 
 

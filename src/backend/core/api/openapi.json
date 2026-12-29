@@ -1461,7 +1461,7 @@
             },
             "post": {
                 "operationId": "groups_contacts_create",
-                "description": "Add contacts to the group, by id or by email address.\n\nAn address gives the contact the user knows under it. A personal\ngroup creates the contact when there is none. A shared group only\ntakes contacts the whole organization sees, as a personal contact\nwould be an invisible member to everyone else: an address with no\ncard in the directory is not added.\n\nAn overlay is added through its parent, the canonical row. Nothing\nis added when an id is refused.",
+                "description": "Add contacts to the group, by id, by email address or by name.\n\nAn address gives the contact the user knows under it. A personal\ngroup creates the contact when there is none. A shared group only\ntakes contacts the whole organization sees, as a personal contact\nwould be an invisible member to everyone else: an address with no\ncard in the directory is not added.\n\nA name alone always creates a contact in a personal group, as two\npeople can have the same name. A shared group does not add it.\n\nAn overlay is added through its parent, the canonical row. Nothing\nis added when an id is refused.",
                 "parameters": [
                     {
                         "in": "path",
@@ -3194,7 +3194,7 @@
             },
             "GroupContactRequest": {
                 "type": "object",
-                "description": "A contact to add to a group: a contact id, or an email address.",
+                "description": "A contact to add to a group: an id, an email address, or a name alone.",
                 "properties": {
                     "id": {
                         "type": "string",
@@ -3207,7 +3207,7 @@
                     },
                     "name": {
                         "type": "string",
-                        "description": "Name of the contact, when the email address creates one.",
+                        "description": "Name of the contact, when the request creates it.",
                         "maxLength": 255
                     }
                 }
