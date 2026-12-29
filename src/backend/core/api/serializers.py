@@ -7,7 +7,13 @@ from rest_framework import serializers
 
 from core import models, validators
 from core.entitlements import EntitlementsUnavailableError, get_user_entitlements
-from core.enums import ChannelScope, ChannelScopeLevel, ChannelType, Scope
+from core.enums import (
+    ChannelScope,
+    ChannelScopeLevel,
+    ChannelType,
+    GroupAddOutcome,
+    Scope,
+)
 from core.services import address_book
 
 # The most contacts one request can add to a group.
@@ -710,9 +716,22 @@ class ChannelUpdateSerializer(serializers.Serializer):  # pylint: disable=abstra
 
 
 class GroupContactSerializer(serializers.Serializer):  # pylint: disable=abstract-method
-    """A contact to add to a group."""
+    """A contact to add to a group: a contact id, or an email address."""
 
-    id = serializers.UUIDField()
+    id = serializers.UUIDField(required=False)
+    email = serializers.EmailField(required=False)
+    name = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=255,
+        help_text="Name of the contact, when the email address creates one.",
+    )
+
+    def validate(self, attrs: dict) -> dict:
+        """Refuse an entry with both an id and an email address, or none."""
+        if ("id" in attrs) == ("email" in attrs):
+            raise serializers.ValidationError("Give either an id or an email.")
+        return attrs
 
 
 class GroupContactsSerializer(serializers.Serializer):  # pylint: disable=abstract-method
@@ -721,6 +740,26 @@ class GroupContactsSerializer(serializers.Serializer):  # pylint: disable=abstra
     contacts = GroupContactSerializer(
         many=True, allow_empty=False, max_length=MAX_GROUP_CONTACTS
     )
+
+
+class GroupAddResultSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """What happened to one contact of the request."""
+
+    outcome = serializers.ChoiceField(
+        choices=[(s.value, s.name) for s in GroupAddOutcome]
+    )
+    contact_id = serializers.UUIDField(
+        allow_null=True, help_text="Null when the contact is not in the directory."
+    )
+    created = serializers.BooleanField(
+        help_text="Whether the request created the contact."
+    )
+
+
+class GroupAddResultsSerializer(serializers.Serializer):  # pylint: disable=abstract-method
+    """The results of a request to add contacts, in the order of the request."""
+
+    results = GroupAddResultSerializer(many=True)
 
 
 class AddMeSerializer(serializers.Serializer):  # pylint: disable=abstract-method

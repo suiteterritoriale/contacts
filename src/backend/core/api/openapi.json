@@ -1461,7 +1461,7 @@
             },
             "post": {
                 "operationId": "groups_contacts_create",
-                "description": "Add contacts to the group. Nothing is added when one is refused.\n\nAn overlay is added through its parent, the canonical row. A shared\ngroup only takes contacts the whole organization sees: a personal\ncontact would be an invisible member to everyone else.",
+                "description": "Add contacts to the group, by id or by email address.\n\nAn address gives the contact the user knows under it. A personal\ngroup creates the contact when there is none. A shared group only\ntakes contacts the whole organization sees, as a personal contact\nwould be an invisible member to everyone else: an address with no\ncard in the directory is not added.\n\nAn overlay is added through its parent, the canonical row. Nothing\nis added when an id is refused.",
                 "parameters": [
                     {
                         "in": "path",
@@ -1497,8 +1497,15 @@
                     }
                 ],
                 "responses": {
-                    "204": {
-                        "description": "No response body"
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GroupAddResults"
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
@@ -3146,18 +3153,64 @@
                 "type": "string",
                 "description": "* `mr` - Mr\n* `ms` - Ms\n* `` - Not stated"
             },
+            "GroupAddResult": {
+                "type": "object",
+                "description": "What happened to one contact of the request.",
+                "properties": {
+                    "outcome": {
+                        "$ref": "#/components/schemas/OutcomeEnum"
+                    },
+                    "contact_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true,
+                        "description": "Null when the contact is not in the directory."
+                    },
+                    "created": {
+                        "type": "boolean",
+                        "description": "Whether the request created the contact."
+                    }
+                },
+                "required": [
+                    "contact_id",
+                    "created",
+                    "outcome"
+                ]
+            },
+            "GroupAddResults": {
+                "type": "object",
+                "description": "The results of a request to add contacts, in the order of the request.",
+                "properties": {
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/GroupAddResult"
+                        }
+                    }
+                },
+                "required": [
+                    "results"
+                ]
+            },
             "GroupContactRequest": {
                 "type": "object",
-                "description": "A contact to add to a group.",
+                "description": "A contact to add to a group: a contact id, or an email address.",
                 "properties": {
                     "id": {
                         "type": "string",
                         "format": "uuid"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "minLength": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Name of the contact, when the email address creates one.",
+                        "maxLength": 255
                     }
-                },
-                "required": [
-                    "id"
-                ]
+                }
             },
             "GroupContactsRequest": {
                 "type": "object",
@@ -3317,6 +3370,15 @@
                     "id",
                     "name"
                 ]
+            },
+            "OutcomeEnum": {
+                "enum": [
+                    "added",
+                    "already_member",
+                    "not_in_directory"
+                ],
+                "type": "string",
+                "description": "* `added` - ADDED\n* `already_member` - ALREADY_MEMBER\n* `not_in_directory` - NOT_IN_DIRECTORY"
             },
             "PaginatedContactListList": {
                 "type": "object",

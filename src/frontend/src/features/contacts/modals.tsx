@@ -18,12 +18,16 @@ type ModalState =
   /**
    * `forkSourceId`: edit a local copy of that read-only contact.
    * `promote`: the correspondent that the new contact replaces.
+   * `draft`: the first values of a new contact.
+   * `onSaved`: replaces the default, which opens the saved contact.
    */
   | {
       kind: "contact-form";
       contact: Contact | null;
       forkSourceId?: string;
       promote?: Correspondent;
+      draft?: Partial<Contact>;
+      onSaved?: (contact: Contact) => void;
     }
   | { kind: "delete-contact"; contact: Contact | ContactListItem; permanent: boolean }
   | { kind: "share-contact"; contact: Contact }
@@ -55,13 +59,16 @@ export const ContactsModalsProvider = ({ children }: PropsWithChildren) => {
           contact={modal.contact}
           forkSourceId={modal.forkSourceId}
           promote={modal.promote}
+          draft={modal.draft}
           onClose={close}
-          onSaved={(saved) =>
-            void navigate({
-              to: "/contacts/{-$contactId}",
-              params: { contactId: saved.id },
-              search: (prev) => prev,
-            })
+          onSaved={
+            modal.onSaved ??
+            ((saved) =>
+              void navigate({
+                to: "/contacts/{-$contactId}",
+                params: { contactId: saved.id },
+                search: (prev) => prev,
+              }))
           }
         />
       )}

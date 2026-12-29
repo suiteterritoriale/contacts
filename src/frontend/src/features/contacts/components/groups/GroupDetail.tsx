@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Button, DropdownMenu, Spinner } from "@gouvfr-lasuite/ui-components";
 import {
   ArrowLeft,
@@ -18,6 +18,7 @@ import {
   Star,
   StarSlash,
   Trash,
+  UserAdd,
   UserSearch,
 } from "@gouvfr-lasuite/ui-components/icons";
 import {
@@ -32,11 +33,18 @@ import {
   useUnfavoriteGroup,
 } from "../../hooks/useContactsQueries";
 import { useAuth } from "@/features/auth/Auth";
-import { addErrorToast } from "@/features/ui/components/toaster/Toaster";
-import { APIError } from "@/features/api/APIError";
+import { addErrorToast, addToast, ToasterItem } from "@/features/ui/components/toaster/Toaster";
+import { APIError, errorToString } from "@/features/api/APIError";
 import { useContactsModals } from "../../modals";
 import type { ContactGroup, ContactListItem } from "../../types";
-import { addMeRow, canJoinGroup, contactMatches } from "../../utils";
+import {
+  addMeRow,
+  canJoinGroup,
+  contactDraftOf,
+  contactMatches,
+  hasEmail,
+  isEmail,
+} from "../../utils";
 import { ContactAvatar } from "../avatar/ContactAvatar";
 import { GroupIcon } from "./GroupIcon";
 
@@ -87,12 +95,59 @@ const addMeErrorMessage = (error: unknown, t: TFunction): string => {
   return t("contacts.groups.addMeFailed");
 };
 
+/** Add the person with an email address to a group, and say what happened. */
+const useAddEmailToGroup = (group: ContactGroup) => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const addToGroup = useAddContactToGroup();
+
+  const addEmail = (email: string) => {
+    addToGroup.mutate(
+      { id: group.id, data: { contacts: [{ email }] } },
+      {
+        onError: (error) => addErrorToast(errorToString(error as Error)),
+        onSuccess: ({ data }) => {
+          const { outcome, contact_id: contactId, created } = data.results[0];
+          if (outcome === "not_in_directory") {
+            addErrorToast(t("contacts.groups.notInDirectory", { email }));
+            return;
+          }
+          addToast(
+            <ToasterItem type={outcome === "added" ? "success" : "info"}>
+              <span>
+                {outcome === "added"
+                  ? t("contacts.groups.added", { email })
+                  : t("contacts.groups.alreadyMember", { email })}
+              </span>
+              {created && contactId && (
+                <Button
+                  className="suite__toaster__item__action"
+                  size="small"
+                  color="brand"
+                  variant="tertiary"
+                  onClick={() =>
+                    void navigate({ to: "/contacts/{-$contactId}", params: { contactId } })
+                  }
+                >
+                  {t("contacts.groups.completeCard")}
+                </Button>
+              )}
+            </ToasterItem>,
+          );
+        },
+      },
+    );
+  };
+  return { addEmail, isPending: addToGroup.isPending };
+};
+
 const GroupCard = ({ group }: { group: ContactGroup }) => {
   const { t, i18n } = useTranslation();
   const { openModal } = useContactsModals();
   const favorite = useFavoriteGroup();
   const unfavorite = useUnfavoriteGroup();
   const addToGroup = useAddContactToGroup();
+  const { addEmail, isPending: isAddingEmail } = useAddEmailToGroup(group);
   const addMe = useAddMeToGroup();
   const { user } = useAuth();
   const { contacts: members, isLoading } = useGroupContacts(group.id);
@@ -111,10 +166,11 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
     return () => clearTimeout(handle);
   }, [query]);
 
-  const { contacts: searchResults } = useContactsList(
-    { q: debouncedQuery },
-    { enabled: group.is_writable && !!debouncedQuery },
-  );
+  const {
+    contacts: searchResults,
+    isSuccess: isSearchDone,
+    isPlaceholderData,
+  } = useContactsList({ q: debouncedQuery }, { enabled: group.is_writable && !!debouncedQuery });
   const memberIds = useMemo(() => new Set(members.map((member) => member.id)), [members]);
   const { card: myCard, isLoading: myCardLoading } = useAddMeCard(group.id, group.is_writable);
   const me = addMeRow(myCard, group, user, memberIds);
@@ -140,6 +196,45 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
           )
           .slice(0, MAX_CANDIDATES)
       : [];
+
+  // A search that found nobody offers to add the person all the same. A
+  // shared group takes only contacts of the directory, so it offers nothing.
+  const typed = query.trim();
+  const isSearchSettled =
+    !!typed && typed === debouncedQuery && isSearchDone && !isPlaceholderData && !isLoading;
+  const canAddUnknown = group.is_writable && !group.is_org_group && isSearchSettled && !showMe;
+  const isTypedEmail = isEmail(typed);
+  const showNewEmail =
+    canAddUnknown &&
+    isTypedEmail &&
+    ![...members, ...searchResults].some((contact) => hasEmail(contact, typed));
+  const showNewContact =
+    canAddUnknown &&
+    !isTypedEmail &&
+    // An address that is not complete yet.
+    !typed.includes("@") &&
+    visibleMembers.length === 0 &&
+    searchResults.length === 0;
+
+  const addTypedEmail = () => {
+    if (!isTypedEmail || isAddingEmail) return;
+    addEmail(typed);
+    setQuery("");
+  };
+
+  const createAndAdd = () => {
+    openModal({
+      kind: "contact-form",
+      contact: null,
+      draft: contactDraftOf(typed),
+      onSaved: (saved) =>
+        addToGroup.mutate(
+          { id: group.id, data: { contacts: [{ id: saved.id }] } },
+          { onError: (error) => addErrorToast(errorToString(error as Error)) },
+        ),
+    });
+    setQuery("");
+  };
 
   const formatDate = (value: string) =>
     new Intl.DateTimeFormat(i18n.language, { dateStyle: "long" }).format(new Date(value));
@@ -259,12 +354,23 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
             value={query}
             data-testid="group-member-search"
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              // The server finds the contact, so there is no need to wait
+              // for the search.
+              if (event.key === "Enter" && !event.nativeEvent.isComposing && group.is_writable) {
+                addTypedEmail();
+              }
+            }}
           />
         </div>
 
-        {(showMe || candidates.length > 0) && (
+        {(showMe || candidates.length > 0 || showNewEmail || showNewContact) && (
           <div className="member-candidates" aria-label={t("contacts.groups.addCandidates")}>
-            <p className="member-candidates__title">{t("contacts.groups.addCandidates")}</p>
+            <p className="member-candidates__title">
+              {showNewContact
+                ? t("contacts.groups.noContactFound")
+                : t("contacts.groups.addCandidates")}
+            </p>
             {showMe && me && (
               <button
                 type="button"
@@ -321,6 +427,39 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
                 <Plus size={20} />
               </button>
             ))}
+            {showNewEmail && (
+              <button
+                type="button"
+                className="member-candidates__item"
+                disabled={isAddingEmail}
+                data-testid="group-add-email"
+                onClick={addTypedEmail}
+              >
+                <ContactAvatar name={typed} />
+                <span className="member-row__body">
+                  <span className="member-row__name">{typed}</span>
+                </span>
+                <Plus size={20} />
+              </button>
+            )}
+            {showNewContact && (
+              <button
+                type="button"
+                className="member-candidates__item"
+                data-testid="group-create-contact"
+                onClick={createAndAdd}
+              >
+                <UserAdd size={32} />
+                <span className="member-row__body">
+                  <span className="member-row__name">
+                    {t("contacts.groups.createContact", { name: typed })}
+                  </span>
+                  <span className="member-row__email">
+                    {t("contacts.groups.createContactHint")}
+                  </span>
+                </span>
+              </button>
+            )}
           </div>
         )}
       </div>

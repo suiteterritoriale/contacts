@@ -137,6 +137,24 @@ export const contactMatches = (
     .every((word) => haystack.includes(word));
 };
 
+const EMAIL = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+
+/** Whether the text is one email address. The server makes the exact check. */
+export const isEmail = (text: string) => EMAIL.test(text.trim());
+
+/** Whether a contact has exactly this email address, in any case. */
+export const hasEmail = (contact: { emails?: { value: string }[] }, email: string) =>
+  (contact.emails ?? []).some(
+    ({ value }) => value.trim().toLowerCase() === email.trim().toLowerCase(),
+  );
+
+/** The first values of a new contact, from a search that found nobody. */
+export const contactDraftOf = (query: string) => {
+  const text = query.trim();
+  if (PHONE_QUERY.test(text)) return { phones: [{ type: "work", value: text }] };
+  return { full_name: text };
+};
+
 /** Initial letter a contact is filed under, accents folded ("É" → "E"). */
 export const sectionLetterOf = (name: string) => {
   const first = name

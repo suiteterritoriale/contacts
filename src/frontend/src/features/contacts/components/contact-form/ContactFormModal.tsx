@@ -181,6 +181,8 @@ interface ContactFormModalProps {
    * address, also when the user edits the emails of the form.
    */
   promote?: Correspondent;
+  /** The first values of the form, when `contact` is null. */
+  draft?: Partial<Contact>;
   onSaved?: (contact: Contact) => void;
 }
 
@@ -190,6 +192,7 @@ export const ContactFormModal = ({
   onClose,
   forkSourceId,
   promote,
+  draft,
   onSaved,
 }: ContactFormModalProps) => {
   const { t } = useTranslation();
@@ -203,7 +206,9 @@ export const ContactFormModal = ({
 
   const initial: Partial<Contact> =
     contact ??
-    (promote ? { full_name: promote.name, emails: [{ type: "work", value: promote.email }] } : {});
+    (promote
+      ? { full_name: promote.name, emails: [{ type: "work", value: promote.email }] }
+      : (draft ?? {}));
   const [isOrg, setIsOrg] = useState(isOrganization(initial));
   const [formOfAddress, setFormOfAddress] = useState<string>(initial.form_of_address ?? "");
   const [honorificPrefix, setHonorificPrefix] = useState(initial.honorific_prefix ?? "");
@@ -276,7 +281,7 @@ export const ContactFormModal = ({
     initial.emails?.length ? initial.emails : [{ type: "work", value: "" }],
   );
   const [phones, setPhones] = useState<TypedValue[]>(
-    contact?.phones?.length ? contact.phones : [{ type: "work", value: "" }],
+    initial.phones?.length ? initial.phones : [{ type: "work", value: "" }],
   );
   const [addresses, setAddresses] = useState<TypedValue[]>(contact?.addresses ?? []);
   const [urls, setUrls] = useState<TypedValue[]>(contact?.urls ?? []);

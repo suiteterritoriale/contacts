@@ -58,7 +58,7 @@ def test_membership_lifecycle(client, user):
         {"contacts": [{"id": str(contact.id)}]},
         format="json",
     )
-    assert response.status_code == 204
+    assert response.status_code == 200
 
     members = client.get(f"{GROUPS_URL}{group.id}/contacts/").json()
     assert [m["full_name"] for m in members] == ["Member One"]
@@ -174,7 +174,7 @@ def test_org_group_takes_only_shared_contacts(client, user, admins):
         )
 
     assert add(personal).status_code == 400
-    assert add(overlay).status_code == 204
+    assert add(overlay).status_code == 200
     assert list(group.members.all()) == [org_contact]
 
 
@@ -393,7 +393,7 @@ def test_adding_an_overlay_stores_the_parent(client, user):
         format="json",
     )
 
-    assert response.status_code == 204
+    assert response.status_code == 200
     assert list(group.members.all()) == [parent]
     members = client.get(f"{GROUPS_URL}{group.id}/contacts/").json()
     assert [m["id"] for m in members] == [str(overlay.id)]
@@ -462,7 +462,7 @@ def test_add_several_contacts(client, user):
         format="json",
     )
 
-    assert response.status_code == 204
+    assert response.status_code == 200
     assert set(group.members.all()) == {member, new}
 
 
@@ -479,6 +479,121 @@ def test_no_contact_is_added_when_one_is_refused(client, user):
 
     assert response.status_code == 404
     assert not group.members.exists()
+
+
+def _add(client, group, *entries):
+    response = client.post(
+        f"{GROUPS_URL}{group.id}/contacts/", {"contacts": entries}, format="json"
+    )
+    assert response.status_code == 200, response.content
+    return response.json()["results"]
+
+
+def test_add_by_email_creates_the_contact_once(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+
+    first, again = _add(
+        client,
+        group,
+        {"email": "claire@example.org", "name": "Claire Morel"},
+        {"email": "Claire@Example.org"},
+    )
+
+    contact = models.Contact.objects.get()
+    assert (contact.owner, contact.full_name) == (user, "Claire Morel")
+    assert contact.email_values == ["claire@example.org"]
+    assert first == {
+        "outcome": "added",
+        "contact_id": str(contact.id),
+        "created": True,
+    }
+    assert again == {**first, "outcome": "already_member", "created": False}
+    assert list(group.members.all()) == [contact]
+
+
+def test_add_by_email_uses_the_known_contact(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+    parent = _org_row(user)
+    overlay = _overlay(user, parent)
+
+    (result,) = _add(client, group, {"email": "jean@example.org", "name": "Other"})
+
+    assert result == {
+        "outcome": "added",
+        "contact_id": str(overlay.id),
+        "created": False,
+    }
+    assert list(group.members.all()) == [parent]
+    assert models.Contact.objects.count() == 2
+
+
+def test_add_by_email_takes_the_name_of_the_other_contact(client, user):
+    models.Correspondent.objects.create(
+        user=user, kind="email", value="claire@example.org", name="Claire Morel"
+    )
+    group = factories.ContactGroupFactory(owner=user)
+
+    _add(client, group, {"email": "claire@example.org"})
+
+    assert group.members.get().full_name == "Claire Morel"
+
+
+def test_add_own_email_uses_the_own_card(client, user):
+    group = factories.ContactGroupFactory(owner=user)
+
+    (result,) = _add(client, group, {"email": user.email})
+
+    user.refresh_from_db()
+    assert result["created"] is True
+    assert list(group.members.all()) == [user.me_card]
+
+
+def test_add_by_email_to_a_shared_group(client, user, admins):
+    """Only the directory counts: no card is created, no personal card joins."""
+    admins.add(user.sub)
+    group = factories.ContactGroupFactory(owner=None, organization=user.organization)
+    parent = _org_row(user)
+    factories.ContactFactory(
+        owner=user, emails=[{"type": "work", "value": "mine@example.org"}]
+    )
+
+    results = _add(
+        client,
+        group,
+        {"email": "jean@example.org"},
+        {"email": "mine@example.org"},
+        {"email": "unknown@example.org"},
+        {"email": user.email},
+    )
+
+    assert [result["outcome"] for result in results] == [
+        "added",
+        "not_in_directory",
+        "not_in_directory",
+        "not_in_directory",
+    ]
+    assert list(group.members.all()) == [parent]
+    assert models.Contact.objects.count() == 2
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {},
+        {"name": "Claire"},
+        {"email": "nope"},
+        {"id": "7e0c1c0e-55f2-4b0e-9f5c-6a3b1e4f0a11", "email": "a@example.org"},
+    ],
+)
+def test_malformed_entry_adds_nothing(client, user, entry):
+    group = factories.ContactGroupFactory(owner=user)
+    response = client.post(
+        f"{GROUPS_URL}{group.id}/contacts/",
+        {"contacts": [{"email": "claire@example.org"}, entry]},
+        format="json",
+    )
+    assert response.status_code == 400
+    assert not models.Contact.objects.exists()
 
 
 @pytest.mark.parametrize("payload", [{}, {"contacts": []}])

@@ -5,15 +5,44 @@ import { deleteModalPrefix } from "../components/contact-detail/DeleteContactMod
 import { filtersFromSearch, parseContactsSearch, replaceListFilter } from "../navigation";
 import {
   addMeRow,
+  contactDraftOf,
   honorificOf,
   composedNameOf,
   contactMatches,
+  hasEmail,
+  isEmail,
   sectionLetterOf,
   sortNameOf,
   splitAroundFamilyName,
   structuredNameOf,
   websiteHref,
 } from "../utils";
+
+describe("isEmail", () => {
+  it("takes one complete address", () => {
+    expect(isEmail(" claire@example.org ")).toBe(true);
+    for (const text of ["claire", "claire@", "claire@example", "a@b.fr, c@d.fr", "Claire <a@b.fr>"])
+      expect(isEmail(text)).toBe(false);
+  });
+});
+
+describe("hasEmail", () => {
+  it("compares the whole address, in any case", () => {
+    const contact = { emails: [{ value: "Claire@example.org" }] };
+    expect(hasEmail(contact, "claire@example.org")).toBe(true);
+    expect(hasEmail(contact, "claire@example.or")).toBe(false);
+    expect(hasEmail({}, "claire@example.org")).toBe(false);
+  });
+});
+
+describe("contactDraftOf", () => {
+  it("reads a phone number or a name", () => {
+    expect(contactDraftOf("06 12 34 56 78")).toEqual({
+      phones: [{ type: "work", value: "06 12 34 56 78" }],
+    });
+    expect(contactDraftOf(" Claire Morel ")).toEqual({ full_name: "Claire Morel" });
+  });
+});
 
 describe("contactMatches", () => {
   const alban = {

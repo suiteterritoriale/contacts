@@ -5,8 +5,15 @@
  */
 
 /**
- * A contact to add to a group.
+ * A contact to add to a group: a contact id, or an email address.
  */
 export interface GroupContactRequest {
-  id: string;
+  id?: string;
+  /** @minLength 1 */
+  email?: string;
+  /**
+   * Name of the contact, when the email address creates one.
+   * @maxLength 255
+   */
+  name?: string;
 }
