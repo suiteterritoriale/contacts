@@ -35,7 +35,7 @@ RESPONSES = "django_http_responses_total_by_status_view_method_total"
 @pytest.fixture(name="enabled")
 def fixture_enabled(settings):
     """Enable the endpoint with a key."""
-    settings.ENABLE_PROMETHEUS = True
+    settings.PROMETHEUS_METRICS_ENABLED = True
     settings.PROMETHEUS_API_KEY = KEY
 
 
@@ -89,7 +89,7 @@ def test_the_endpoint_refuses_a_wrong_key(client, authorization):
 def test_the_endpoint_refuses_all_requests_without_a_key(client, settings):
     """The frontend proxy makes the endpoint public, so a missing key does not
     open it."""
-    settings.ENABLE_PROMETHEUS = True
+    settings.PROMETHEUS_METRICS_ENABLED = True
     settings.PROMETHEUS_API_KEY = None
     assert _scrape(client, "Bearer None").status_code == 401
     assert _scrape(client, "Bearer ").status_code == 401

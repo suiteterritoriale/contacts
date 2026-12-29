@@ -21,7 +21,7 @@ INTERACTIONS = "/external_api/v1.0/interactions/"
 @pytest.fixture(autouse=True)
 def fixture_enabled(settings):
     """Turn the metrics on."""
-    settings.ENABLE_PROMETHEUS = True
+    settings.PROMETHEUS_METRICS_ENABLED = True
 
 
 def _count(client, endpoint, status):

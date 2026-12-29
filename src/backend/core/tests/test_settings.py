@@ -160,12 +160,12 @@ def test_silent_login_no_warning(caplog, silent_login_enabled, logout_endpoint):
 
 
 def test_prometheus_instruments_the_requests_the_tasks_and_the_database():
-    """ENABLE_PROMETHEUS adds the middlewares and the database wrapper."""
+    """PROMETHEUS_METRICS_ENABLED adds the middlewares and the database wrapper."""
 
     class TestSettings(Base):
         """Fake test settings."""
 
-        ENABLE_PROMETHEUS = True
+        PROMETHEUS_METRICS_ENABLED = True
 
     settings = TestSettings()
 
@@ -185,7 +185,7 @@ def test_prometheus_instruments_the_requests_the_tasks_and_the_database():
 
 
 def test_prometheus_is_off_by_default():
-    """Without ENABLE_PROMETHEUS, the settings stay as they are."""
+    """Without PROMETHEUS_METRICS_ENABLED, the settings stay as they are."""
     settings = Base()
 
     assert settings.MIDDLEWARE == Base.MIDDLEWARE

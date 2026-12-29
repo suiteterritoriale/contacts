@@ -14,7 +14,7 @@ def count(counter: Counter, **labels: object) -> None:
 
     Log a failure, so that it cannot interrupt the operation that it counts.
     """
-    if not settings.ENABLE_PROMETHEUS:
+    if not settings.PROMETHEUS_METRICS_ENABLED:
         return
     try:
         counter.labels(**labels).inc()

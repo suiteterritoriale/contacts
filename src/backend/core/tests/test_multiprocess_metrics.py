@@ -42,14 +42,14 @@ def _gunicorn_config() -> dict:
     [("True", True), (" yes ", True), ("1", True), ("False", False), ("", False)],
 )
 def test_the_flag_is_read_as_the_settings_read_it(monkeypatch, value, enabled):
-    """The entry points read ENABLE_PROMETHEUS before the settings load."""
-    monkeypatch.setenv("ENABLE_PROMETHEUS", value)
+    """The entry points read PROMETHEUS_METRICS_ENABLED before the settings load."""
+    monkeypatch.setenv("PROMETHEUS_METRICS_ENABLED", value)
     assert multiprocess_metrics.is_enabled() is enabled
 
 
 def test_gunicorn_does_nothing_when_the_metrics_are_off(monkeypatch, metrics_dir):
     """gunicorn keeps the single-process mode, and keeps all the files."""
-    monkeypatch.delenv("ENABLE_PROMETHEUS", raising=False)
+    monkeypatch.delenv("PROMETHEUS_METRICS_ENABLED", raising=False)
 
     config = _gunicorn_config()
     config["on_starting"](None)
@@ -64,7 +64,7 @@ def test_gunicorn_does_nothing_when_the_metrics_are_off(monkeypatch, metrics_dir
 def test_gunicorn_removes_only_the_metric_files_at_start(monkeypatch, metrics_dir):
     """With the flag, the workers inherit the directory, emptied of the metric
     files of the previous run."""
-    monkeypatch.setenv("ENABLE_PROMETHEUS", "True")
+    monkeypatch.setenv("PROMETHEUS_METRICS_ENABLED", "True")
 
     config = _gunicorn_config()
     config["on_starting"](None)
@@ -75,7 +75,7 @@ def test_gunicorn_removes_only_the_metric_files_at_start(monkeypatch, metrics_di
 
 def test_gunicorn_removes_the_live_gauges_of_a_stopped_worker(monkeypatch, metrics_dir):
     """The counters of the worker stay: they are part of the totals."""
-    monkeypatch.setenv("ENABLE_PROMETHEUS", "True")
+    monkeypatch.setenv("PROMETHEUS_METRICS_ENABLED", "True")
     (metrics_dir / "gauge_livesum_123.db").write_bytes(b"")
 
     config = _gunicorn_config()
@@ -91,7 +91,7 @@ def test_a_stopped_worker_changes_no_file_when_the_metrics_are_off(
     monkeypatch, metrics_dir
 ):
     """Without the flag, the hook does not fail and keeps all the files."""
-    monkeypatch.delenv("ENABLE_PROMETHEUS", raising=False)
+    monkeypatch.delenv("PROMETHEUS_METRICS_ENABLED", raising=False)
     (metrics_dir / "gauge_livesum_123.db").write_bytes(b"")
 
     config = _gunicorn_config()
@@ -102,7 +102,7 @@ def test_a_stopped_worker_changes_no_file_when_the_metrics_are_off(
 
 def test_the_worker_removes_the_metric_files_when_it_starts(monkeypatch, metrics_dir):
     """The worker removes the files when it starts, after it reads its options."""
-    monkeypatch.setenv("ENABLE_PROMETHEUS", "True")
+    monkeypatch.setenv("PROMETHEUS_METRICS_ENABLED", "True")
 
     run_main()
 
@@ -111,7 +111,7 @@ def test_the_worker_removes_the_metric_files_when_it_starts(monkeypatch, metrics
 
 def test_the_worker_keeps_the_files_when_the_metrics_are_off(monkeypatch, metrics_dir):
     """The worker keeps even the metric files."""
-    monkeypatch.delenv("ENABLE_PROMETHEUS", raising=False)
+    monkeypatch.delenv("PROMETHEUS_METRICS_ENABLED", raising=False)
 
     run_main()
 
@@ -127,7 +127,11 @@ def test_the_worker_help_keeps_the_files(tmp_path):
     result = subprocess.run(
         [sys.executable, "worker.py", "--help"],
         cwd=BACKEND,
-        env={**os.environ, "ENABLE_PROMETHEUS": "True", "TMPDIR": str(tmp_path)},
+        env={
+            **os.environ,
+            "PROMETHEUS_METRICS_ENABLED": "True",
+            "TMPDIR": str(tmp_path),
+        },
         capture_output=True,
         check=False,
     )

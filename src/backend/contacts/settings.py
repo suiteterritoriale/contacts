@@ -432,8 +432,8 @@ class Base(Configuration):
     SENTRY_DSN = values.Value(None, environ_name="SENTRY_DSN", environ_prefix=None)
 
     # Prometheus
-    ENABLE_PROMETHEUS = values.BooleanValue(
-        False, environ_name="ENABLE_PROMETHEUS", environ_prefix=None
+    PROMETHEUS_METRICS_ENABLED = values.BooleanValue(
+        False, environ_name="PROMETHEUS_METRICS_ENABLED", environ_prefix=None
     )
     # The scraper sends it in an "Authorization: Bearer" header. Without it,
     # the metrics endpoint refuses all requests.
@@ -873,7 +873,7 @@ class Base(Configuration):
 
     def __init__(self) -> None:
         # pylint: disable=invalid-name
-        if not self.ENABLE_PROMETHEUS:
+        if not self.PROMETHEUS_METRICS_ENABLED:
             return
         self.MIDDLEWARE = [
             "django_prometheus.middleware.PrometheusBeforeMiddleware",

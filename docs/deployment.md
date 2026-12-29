@@ -107,7 +107,7 @@ the worker.
 
 | Variable | Default | Description |
 | -------- | ------- | ----------- |
-| `ENABLE_PROMETHEUS` | `False` | Turns the metrics on. |
+| `PROMETHEUS_METRICS_ENABLED` | `False` | Turns the metrics on. |
 | `PROMETHEUS_API_KEY` | _(unset)_ | Key of the backend endpoint. Without it, the endpoint refuses all requests. |
 
 The backend serves `/api/v1.0/prometheus/metrics`. The scraper sends the key

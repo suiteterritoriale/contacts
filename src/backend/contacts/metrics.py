@@ -183,7 +183,7 @@ def metrics(request: HttpRequest) -> HttpResponse:
 
     The scraper sends ``Authorization: Bearer <PROMETHEUS_API_KEY>``.
     """
-    if not settings.ENABLE_PROMETHEUS:
+    if not settings.PROMETHEUS_METRICS_ENABLED:
         raise Http404
     key = settings.PROMETHEUS_API_KEY
     given = request.headers.get("Authorization", "")

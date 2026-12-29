@@ -17,8 +17,8 @@ METRICS_DIR = Path(tempfile.gettempdir()) / "contacts-prometheus"
 
 
 def is_enabled() -> bool:
-    """Read ENABLE_PROMETHEUS as the settings do."""
-    value = os.environ.get("ENABLE_PROMETHEUS", "")
+    """Read PROMETHEUS_METRICS_ENABLED as the settings do."""
+    value = os.environ.get("PROMETHEUS_METRICS_ENABLED", "")
     return value.strip().lower() in ("yes", "y", "true", "1")
 
 
