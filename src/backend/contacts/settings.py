@@ -1,6 +1,7 @@
 """Django settings for the contacts project, one django-configurations class
 per environment (DJANGO_CONFIGURATION)."""
 
+import json
 import logging
 import os
 import tomllib
@@ -17,6 +18,23 @@ from core.authentication.silent_login import get_silent_login_blockers
 # pylint: disable=too-many-lines
 
 logger = logging.getLogger(__name__)
+
+
+class DictValue(values.DictValue):
+    """A dict setting, written as JSON (``true``) or as a Python literal (``True``)."""
+
+    def to_python(self, value: str) -> dict:
+        try:
+            parsed = json.loads(value)
+        except TypeError, ValueError:
+            try:
+                return super().to_python(value)
+            except SyntaxError as exc:
+                raise ValueError(self.message.format(value)) from exc
+        if not isinstance(parsed, dict):
+            raise ValueError(self.message.format(value))
+        return parsed
+
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -103,7 +121,7 @@ class Base(Configuration):
         environ_name="ENTITLEMENTS_BACKEND",
         environ_prefix=None,
     )
-    ENTITLEMENTS_BACKEND_PARAMETERS = values.DictValue(
+    ENTITLEMENTS_BACKEND_PARAMETERS = DictValue(
         {},
         environ_name="ENTITLEMENTS_BACKEND_PARAMETERS",
         environ_prefix=None,
@@ -454,7 +472,7 @@ class Base(Configuration):
     FRONTEND_FEEDBACK_BUTTON_IDLE = values.BooleanValue(
         default=False, environ_name="FRONTEND_FEEDBACK_BUTTON_IDLE", environ_prefix=None
     )
-    FRONTEND_FEEDBACK_ITEMS = values.DictValue(
+    FRONTEND_FEEDBACK_ITEMS = DictValue(
         {}, environ_name="FRONTEND_FEEDBACK_ITEMS", environ_prefix=None
     )
     FRONTEND_FEEDBACK_MESSAGES_WIDGET_ENABLED = values.BooleanValue(
@@ -584,7 +602,7 @@ class Base(Configuration):
     OIDC_REDIRECT_FIELD_NAME = values.Value(
         "returnTo", environ_name="OIDC_REDIRECT_FIELD_NAME", environ_prefix=None
     )
-    OIDC_AUTH_REQUEST_EXTRA_PARAMS = values.DictValue(
+    OIDC_AUTH_REQUEST_EXTRA_PARAMS = DictValue(
         {}, environ_name="OIDC_AUTH_REQUEST_EXTRA_PARAMS", environ_prefix=None
     )
     OIDC_RP_SCOPES = values.Value(
@@ -755,7 +773,7 @@ class Base(Configuration):
     # Endpoints of /external_api/ that are served. For interactions,
     # "kinds" lists the kinds each app (token audience) may report, so
     # Drive can't report emails sent.
-    EXTERNAL_API = values.DictValue(
+    EXTERNAL_API = DictValue(
         default={
             "search": {"enabled": True},
             "interactions": {
@@ -787,7 +805,7 @@ class Base(Configuration):
     # someone says more than receiving mail from them. A kind with
     # "collects" adds an unknown address to the user's correspondents. An
     # email received does not: anyone can send one.
-    INTERACTION_KINDS = values.DictValue(
+    INTERACTION_KINDS = DictValue(
         default={
             "share": {"weight": 1.0, "collects": True},
             "email_sent": {"weight": 1.0, "collects": True},

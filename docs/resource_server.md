@@ -69,7 +69,7 @@ the web app's schema, so the frontend client doesn't list these endpoints.
 | `API_EXTERNAL_CONTACTS_THROTTLE_RATE` | `30/minute` | per user |
 
 `EXTERNAL_API` replaces the whole default when set, so give every key. The
-value is a Python dict literal (`True`, not `true`):
+value is JSON or a Python dict literal (`true` or `True`):
 
 ```python
 {
@@ -331,7 +331,7 @@ event.
 `INTERACTION_KINDS` sets the weights and the kinds that collect, for
 example `{"share": {"weight": 1.0, "collects": True}, ...}`. A kind that
 collects adds an unknown address to the collected addresses of the user. Like
-`EXTERNAL_API`, the value is a Python dict literal, and it replaces the
+`EXTERNAL_API`, the value is JSON or a Python dict literal, and it replaces the
 whole default. Thus the value must list each kind, with its `collects`. A kind that is not in the value answers **400**. A weight of `0`
 adds nothing to the score. But Contacts still records the interaction, and
 the card stays in the recent picks of the user.
