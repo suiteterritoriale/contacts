@@ -1,5 +1,8 @@
 """Gunicorn configuration for the Contacts backend."""
 
+from gunicorn.arbiter import Arbiter
+from gunicorn.workers.base import Worker
+
 from contacts import multiprocess_metrics
 
 # pylint: disable=invalid-name
@@ -29,13 +32,13 @@ if multiprocess_metrics.is_enabled():
     multiprocess_metrics.enable()
 
 
-def on_starting(_server):
+def on_starting(_server: Arbiter) -> None:
     """Remove the metric files of the previous run."""
     if multiprocess_metrics.is_enabled():
         multiprocess_metrics.clear()
 
 
-def child_exit(_server, worker):
+def child_exit(_server: Arbiter, worker: Worker) -> None:
     """Remove the live gauges of a worker that stopped."""
     if not multiprocess_metrics.is_enabled():
         return

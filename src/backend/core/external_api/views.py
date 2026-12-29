@@ -11,6 +11,7 @@ the access control).
 """
 
 import logging
+from typing import Any
 
 from django.conf import settings
 from django.db import OperationalError, connection, transaction
@@ -23,6 +24,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from lasuite.oidc_resource_server.authentication import ResourceServerAuthentication
 from prometheus_client import Counter
 from rest_framework import exceptions, response, status, views
+from rest_framework.request import Request
 
 from core import metrics, models
 from core.api.permissions import IsEntitledToAccess, channel_scope
@@ -73,11 +75,11 @@ class ExternalAPIView(views.APIView):
     # The caller in the metrics, once its authentication succeeds.
     metrics_client = "unknown"
 
-    def perform_authentication(self, request):
+    def perform_authentication(self, request: Request) -> None:
         super().perform_authentication(request)
         self.metrics_client = _metrics_client(request)
 
-    def dispatch(self, request, *args, **kwargs):
+    def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
         answer = super().dispatch(request, *args, **kwargs)
         metrics.count(
             EXTERNAL_API_REQUESTS,
@@ -88,7 +90,7 @@ class ExternalAPIView(views.APIView):
         return answer
 
 
-def _metrics_client(request) -> str:
+def _metrics_client(request: Request) -> str:
     """Name the authenticated caller of an external API request in the metrics.
 
     The name is the audience of an allowed token, or the name of a service
