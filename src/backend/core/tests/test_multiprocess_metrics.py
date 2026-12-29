@@ -5,6 +5,7 @@ import runpy
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 import pytest
@@ -70,6 +71,33 @@ def test_gunicorn_removes_only_the_metric_files_at_start(monkeypatch, metrics_di
 
     assert os.environ["PROMETHEUS_MULTIPROC_DIR"] == str(metrics_dir)
     assert [p.name for p in metrics_dir.iterdir()] == ["notes.txt"]
+
+
+def test_gunicorn_removes_the_live_gauges_of_a_stopped_worker(monkeypatch, metrics_dir):
+    """The counters of the worker stay: they are part of the totals."""
+    monkeypatch.setenv("ENABLE_PROMETHEUS", "True")
+    (metrics_dir / "gauge_livesum_123.db").write_bytes(b"")
+
+    config = _gunicorn_config()
+    config["child_exit"](None, SimpleNamespace(pid=123))
+
+    assert sorted(p.name for p in metrics_dir.iterdir()) == [
+        "counter_123.db",
+        "notes.txt",
+    ]
+
+
+def test_a_stopped_worker_changes_no_file_when_the_metrics_are_off(
+    monkeypatch, metrics_dir
+):
+    """Without the flag, the hook does not fail and keeps all the files."""
+    monkeypatch.delenv("ENABLE_PROMETHEUS", raising=False)
+    (metrics_dir / "gauge_livesum_123.db").write_bytes(b"")
+
+    config = _gunicorn_config()
+    config["child_exit"](None, SimpleNamespace(pid=123))
+
+    assert len(list(metrics_dir.iterdir())) == 3
 
 
 def test_the_worker_removes_the_metric_files_when_it_starts(monkeypatch, metrics_dir):
