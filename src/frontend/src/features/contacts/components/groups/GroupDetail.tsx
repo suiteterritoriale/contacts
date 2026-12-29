@@ -158,7 +158,7 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [pastedList, setPastedList] = useState<EmailList | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [searchFocused, setSearchFocused] = useState(false);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
 
   useEffect(() => {
     setQuery("");
@@ -178,14 +178,14 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
   const memberIds = useMemo(() => new Set(members.map((member) => member.id)), [members]);
   const { card: myCard, isLoading: myCardLoading } = useAddMeCard(group.id, group.is_writable);
   const me = addMeRow(myCard, group, user, memberIds);
-  // The user is offered as a candidate when the search is focused and
-  // empty, or when the query matches their name or email address.
+  // The user is offered as a candidate when the search is empty, or when
+  // the query matches their name or email address.
   const showMe =
     !!me &&
     group.is_writable &&
     !isLoading &&
     !myCardLoading &&
-    (debouncedQuery ? contactMatches(me, debouncedQuery) : searchFocused && !query);
+    (debouncedQuery ? contactMatches(me, debouncedQuery) : !query);
   const visibleMembers = query.trim()
     ? members.filter((member) => contactMatches(member, query.trim()))
     : members;
@@ -220,10 +220,18 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
     visibleMembers.length === 0 &&
     searchResults.length === 0;
 
+  /** Go back to an empty search, with the focus and the members in view. */
+  const clearSearch = () => {
+    setQuery("");
+    setPastedList(null);
+    inputRef.current?.focus();
+    setSuggestionsOpen(false);
+  };
+
   const addTypedEmail = () => {
     if (!isTypedEmail || isAddingEmail) return;
     addEmail(typed);
-    setQuery("");
+    clearSearch();
   };
 
   const createAndAdd = () => {
@@ -237,7 +245,7 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
           { onError: (error) => addErrorToast(errorToString(error as Error)) },
         ),
     });
-    setQuery("");
+    clearSearch();
   };
 
   const formatDate = (value: string) =>
@@ -335,12 +343,17 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
         )}
       </div>
 
-      {/* The focus counts for the search and its suggestions together, so
+      {/* The suggestions cover the members, so they close when the focus
+          leaves. It counts for the search and its suggestions together, so
           that tabbing from the search to a suggestion keeps them shown. */}
       <div
-        onFocus={() => setSearchFocused(true)}
+        className="member-picker"
+        onFocus={() => setSuggestionsOpen(true)}
         onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) setSearchFocused(false);
+          if (!event.currentTarget.contains(event.relatedTarget)) setSuggestionsOpen(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setSuggestionsOpen(false);
         }}
       >
         <div className="member-search">
@@ -357,7 +370,9 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
             aria-label={t("contacts.groups.searchMember")}
             value={query}
             data-testid="group-member-search"
+            onClick={() => setSuggestionsOpen(true)}
             onChange={(event) => {
+              setSuggestionsOpen(true);
               setQuery(event.target.value);
               setPastedList(null);
             }}
@@ -379,115 +394,111 @@ const GroupCard = ({ group }: { group: ContactGroup }) => {
         </div>
 
         {pastedList && (
-          <PastedList
-            group={group}
-            members={members}
-            list={pastedList}
-            onClose={() => {
-              setPastedList(null);
-              inputRef.current?.focus();
-            }}
-          />
+          <PastedList group={group} members={members} list={pastedList} onClose={clearSearch} />
         )}
 
-        {!pastedList && (showMe || candidates.length > 0 || showNewEmail || showNewContact) && (
-          <div className="member-candidates" aria-label={t("contacts.groups.addCandidates")}>
-            <p className="member-candidates__title">
-              {showNewContact
-                ? t("contacts.groups.noContactFound")
-                : t("contacts.groups.addCandidates")}
-            </p>
-            {showMe && me && (
-              <button
-                type="button"
-                className="member-candidates__item"
-                disabled={addMe.isPending}
-                data-testid="group-add-me"
-                // Safari gives no focus to a button on a click. Without this,
-                // the search loses the focus, and this row goes before the
-                // click lands.
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  addMe.mutate(
-                    { id: group.id },
-                    { onError: (error) => addErrorToast(addMeErrorMessage(error, t)) },
-                  );
-                  setQuery("");
-                }}
-              >
-                <ContactAvatar name={me.display_name} />
-                <span className="member-row__body">
-                  <span className="member-row__name">
-                    {t("contacts.groups.me", { name: me.display_name })}
+        {suggestionsOpen &&
+          !pastedList &&
+          (showMe || candidates.length > 0 || showNewEmail || showNewContact) && (
+            <div
+              className="member-candidates"
+              aria-label={t("contacts.groups.addCandidates")}
+              // Keep the focus in the search on a click. Safari gives none to
+              // a button, so the box would close before the click lands.
+              onMouseDown={(event) => event.preventDefault()}
+            >
+              <p className="member-candidates__title">
+                {showNewContact
+                  ? t("contacts.groups.noContactFound")
+                  : t("contacts.groups.addCandidates")}
+              </p>
+              {showMe && me && (
+                <button
+                  type="button"
+                  className="member-candidates__item"
+                  disabled={addMe.isPending}
+                  data-testid="group-add-me"
+                  onClick={() => {
+                    addMe.mutate(
+                      { id: group.id },
+                      { onError: (error) => addErrorToast(addMeErrorMessage(error, t)) },
+                    );
+                    clearSearch();
+                  }}
+                >
+                  <ContactAvatar name={me.display_name} />
+                  <span className="member-row__body">
+                    <span className="member-row__name">
+                      {t("contacts.groups.me", { name: me.display_name })}
+                    </span>
+                    {me.emails[0]?.value && (
+                      <span className="member-row__email">{me.emails[0].value}</span>
+                    )}
                   </span>
-                  {me.emails[0]?.value && (
-                    <span className="member-row__email">{me.emails[0].value}</span>
-                  )}
-                </span>
-                <Plus size={20} />
-              </button>
-            )}
-            {candidates.map((contact) => (
-              <button
-                key={contact.id}
-                type="button"
-                className="member-candidates__item"
-                data-testid={`group-add-${contact.id}`}
-                onClick={() => {
-                  addToGroup.mutate({ id: group.id, data: { contacts: [{ id: contact.id }] } });
-                  setQuery("");
-                }}
-              >
-                <ContactAvatar
-                  name={contact.display_name}
-                  givenName={contact.given_name}
-                  familyName={contact.family_name}
-                  photo={contact.photo}
-                />
-                <span className="member-row__body">
-                  <span className="member-row__name">{contact.display_name}</span>
-                  {contact.emails?.[0]?.value && (
-                    <span className="member-row__email">{contact.emails[0].value}</span>
-                  )}
-                </span>
-                <Plus size={20} />
-              </button>
-            ))}
-            {showNewEmail && (
-              <button
-                type="button"
-                className="member-candidates__item"
-                disabled={isAddingEmail}
-                data-testid="group-add-email"
-                onClick={addTypedEmail}
-              >
-                <ContactAvatar name={typed} />
-                <span className="member-row__body">
-                  <span className="member-row__name">{typed}</span>
-                </span>
-                <Plus size={20} />
-              </button>
-            )}
-            {showNewContact && (
-              <button
-                type="button"
-                className="member-candidates__item"
-                data-testid="group-create-contact"
-                onClick={createAndAdd}
-              >
-                <UserAdd size={32} />
-                <span className="member-row__body">
-                  <span className="member-row__name">
-                    {t("contacts.groups.createContact", { name: typed })}
+                  <Plus size={20} />
+                </button>
+              )}
+              {candidates.map((contact) => (
+                <button
+                  key={contact.id}
+                  type="button"
+                  className="member-candidates__item"
+                  data-testid={`group-add-${contact.id}`}
+                  onClick={() => {
+                    addToGroup.mutate({ id: group.id, data: { contacts: [{ id: contact.id }] } });
+                    clearSearch();
+                  }}
+                >
+                  <ContactAvatar
+                    name={contact.display_name}
+                    givenName={contact.given_name}
+                    familyName={contact.family_name}
+                    photo={contact.photo}
+                  />
+                  <span className="member-row__body">
+                    <span className="member-row__name">{contact.display_name}</span>
+                    {contact.emails?.[0]?.value && (
+                      <span className="member-row__email">{contact.emails[0].value}</span>
+                    )}
                   </span>
-                  <span className="member-row__email">
-                    {t("contacts.groups.createContactHint")}
+                  <Plus size={20} />
+                </button>
+              ))}
+              {showNewEmail && (
+                <button
+                  type="button"
+                  className="member-candidates__item"
+                  disabled={isAddingEmail}
+                  data-testid="group-add-email"
+                  onClick={addTypedEmail}
+                >
+                  <ContactAvatar name={typed} />
+                  <span className="member-row__body">
+                    <span className="member-row__name">{typed}</span>
                   </span>
-                </span>
-              </button>
-            )}
-          </div>
-        )}
+                  <Plus size={20} />
+                </button>
+              )}
+              {showNewContact && (
+                <button
+                  type="button"
+                  className="member-candidates__item"
+                  data-testid="group-create-contact"
+                  onClick={createAndAdd}
+                >
+                  <UserAdd size={32} />
+                  <span className="member-row__body">
+                    <span className="member-row__name">
+                      {t("contacts.groups.createContact", { name: typed })}
+                    </span>
+                    <span className="member-row__email">
+                      {t("contacts.groups.createContactHint")}
+                    </span>
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
       </div>
 
       {isLoading ? (

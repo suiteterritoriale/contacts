@@ -123,6 +123,9 @@ export const PastedList = ({ group, members, list, onClose }: PastedListProps) =
       role="group"
       aria-label={t("contacts.groups.paste.label")}
       data-testid="group-paste"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !addToGroup.isPending) onClose();
+      }}
     >
       <ul className="pasted-list__lines">
         {people.length > 0 && !isTooLong && (
