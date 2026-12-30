@@ -224,6 +224,9 @@ def test_a_user_created_ahead_has_no_address_book_yet():
 
     assert dav(Client(), "PROPFIND", ROOT, headers=headers).status_code == 403
 
+    _channel, own_headers = make_channel(user)
+    assert dav(Client(), "PROPFIND", ROOT, headers=own_headers).status_code == 403
+
 
 def test_carddav_touches_last_used_at(user):
     channel, headers = make_channel(user)
