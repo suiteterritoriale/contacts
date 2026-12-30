@@ -26,6 +26,12 @@ import multiprocessing
 import os
 import sys
 
+import django
+
+from configurations.importer import install
+
+from contacts import multiprocess_metrics
+
 # Workaround for Dramatiq + Python 3.14: forkserver (the new default) breaks
 # Dramatiq's Canteen shared-memory mechanism, causing worker processes to never
 # consume messages. See https://github.com/Bogdanp/dramatiq/issues/701
@@ -38,12 +44,6 @@ os.environ.setdefault("DJANGO_CONFIGURATION", "Development")
 
 # Unset $APP if set by the host (e.g. Scalingo)
 os.environ.pop("APP", None)
-
-import django  # pylint: disable=wrong-import-position
-
-from configurations.importer import install  # pylint: disable=wrong-import-position
-
-from contacts import multiprocess_metrics  # pylint: disable=wrong-import-position
 
 # prometheus_client selects its mode at its first import, in django.setup().
 # The worker processes inherit the mode. The healthcheck also runs this
