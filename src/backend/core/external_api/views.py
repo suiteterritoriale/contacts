@@ -312,9 +312,9 @@ class UpdateContactView(ExternalAPIView):
             ) from exc
         user = request.user
         with user_transactions.serialize_for_user(user):
-            target = self.locked_contact(user, uid)
+            target = self.get_contact_for_update(user, uid)
             # A trashed overlay hides its parent, also from an administrator.
-            overlay = self.locked_overlay(user, target)
+            overlay = self.get_overlay_for_update(user, target)
             writable = target.is_writable(user)
             contact = target if writable else overlay or target
             card = jscontact.contact_card(contact)
@@ -328,7 +328,7 @@ class UpdateContactView(ExternalAPIView):
             if not fields:
                 return response.Response(card)
             if not writable and overlay is None:
-                contact = self.locked_overlay(user, target, create=True)
+                contact = self.get_overlay_for_update(user, target, create=True)
             serializer = ContactSerializer(
                 contact,
                 data=fields,
@@ -343,7 +343,7 @@ class UpdateContactView(ExternalAPIView):
         return response.Response(jscontact.contact_card(serializer.instance))
 
     @staticmethod
-    def locked_contact(user: models.User, uid: str) -> models.Contact:
+    def get_contact_for_update(user: models.User, uid: str) -> models.Contact:
         """The row of the card *uid*, locked. A trashed row is not found.
 
         Call it inside ``serialize_for_user``: the user lock comes before
@@ -384,7 +384,7 @@ class UpdateContactView(ExternalAPIView):
         return contact
 
     @staticmethod
-    def locked_overlay(
+    def get_overlay_for_update(
         user: models.User, parent: models.Contact, *, create: bool = False
     ) -> models.Contact | None:
         """The overlay of *user* on *parent*, locked, or None.
