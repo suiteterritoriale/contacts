@@ -28,6 +28,7 @@ suggestions that you get in every La Suite app (Docs, Messages, Calendars, ...).
 
 ### Self-host
 - 🚀 Django + PostgreSQL + React, easy to install, scalable and secure
+- 📖 See the [self-hosting guide](docs/self-hosting.md)
 
 ## Getting started 🔧
 
@@ -98,6 +99,7 @@ $ make update-api-front
 - [External API for Suite apps (resource server)](docs/resource_server.md)
 - [Messages integration](docs/messages-integration.md)
 - [Organizations](docs/organizations.md)
+- [Self-hosting](docs/self-hosting.md)
 
 ## Contributing 🙌
 
