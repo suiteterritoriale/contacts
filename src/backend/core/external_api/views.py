@@ -11,6 +11,7 @@ the access control).
 """
 
 import logging
+from typing import Any
 
 from django.conf import settings
 from django.db import OperationalError, connection, transaction
@@ -21,16 +22,18 @@ from django.views.decorators.http import require_safe
 
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from lasuite.oidc_resource_server.authentication import ResourceServerAuthentication
+from prometheus_client import Counter
 from rest_framework import exceptions, response, status, views
+from rest_framework.request import Request
 
-from core import models
+from core import metrics, models
 from core.api.permissions import IsEntitledToAccess, channel_scope
 from core.api.viewsets import Pagination
 from core.authentication.channel import (
     ChannelApiKeyAuthentication,
     resolve_acting_user,
 )
-from core.enums import ChannelScope, Scope
+from core.enums import ChannelScope, ChannelScopeLevel, Scope
 from core.services import (
     address_book,
     correspondents,
@@ -47,6 +50,12 @@ from .throttles import ExternalRateThrottle
 
 logger = logging.getLogger(__name__)
 
+EXTERNAL_API_REQUESTS = Counter(
+    "contacts_external_api_requests_total",
+    "Answers of the external API views, by client application, endpoint and status.",
+    ["client", "endpoint", "status"],
+)
+
 
 class SearchTimeout(exceptions.APIException):
     """The search took longer than its database budget."""
@@ -62,6 +71,39 @@ class ExternalAPIView(views.APIView):
     authentication_classes = [ResourceServerAuthentication]
     permission_classes = [ResourceServerClientPermission, IsEntitledToAccess]
     throttle_classes = [ExternalRateThrottle]
+
+    # The caller in the metrics, once its authentication succeeds.
+    metrics_client = "unknown"
+
+    def perform_authentication(self, request: Request) -> None:
+        super().perform_authentication(request)
+        self.metrics_client = _metrics_client(request)
+
+    def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        answer = super().dispatch(request, *args, **kwargs)
+        metrics.count(
+            EXTERNAL_API_REQUESTS,
+            client=self.metrics_client,
+            endpoint=request.resolver_match.view_name,
+            status=answer.status_code,
+        )
+        return answer
+
+
+def _metrics_client(request: Request) -> str:
+    """Name the authenticated caller of an external API request in the metrics.
+
+    The name is the audience of an allowed token, or the name of a service
+    channel. Users name their own channels, so these share one name.
+    """
+    if isinstance(request.auth, models.Channel):
+        if request.auth.scope_level == ChannelScopeLevel.USER:
+            return "channel"
+        return f"channel:{request.auth.name}"
+    audience = getattr(request, "resource_server_token_audience", None)
+    if audience in settings.OIDC_RS_ALLOWED_AUDIENCES:
+        return audience
+    return "unknown"
 
 
 class SearchView(ExternalAPIView):
