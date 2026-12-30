@@ -279,9 +279,28 @@ and does not let users change theirs without a new verification.
 `OIDC_FALLBACK_TO_EMAIL_FOR_IDENTIFICATION` is `True` by default: a login with
 an unknown `sub` opens the existing account that has the same email address.
 The example sets it to `False`, so that this login is refused. Keep
-`OIDC_ALLOW_DUPLICATE_EMAILS` at `False` too. If the `sub` of your users
-changes, for example with a new provider, they can no longer log in: turn the
-fallback on only for this migration, with a provider that you trust.
+`OIDC_ALLOW_DUPLICATE_EMAILS` at `False` too.
+
+#### Changing the identity provider
+
+A `sub` is only unique within one provider, and the app does not store which
+provider gave it. If a new provider gives a user the old `sub` of someone else,
+this user opens the account of that person. To change the provider:
+
+1. Back up the database, then stop the backend: `docker compose stop backend`
+2. Clear the old `sub` values:
+
+   ```bash
+   docker compose run --rm backend python manage.py shell -c \
+     "from core.models import User; User.objects.update(sub=None)"
+   ```
+
+3. In `backend.env`, set the new provider and
+   `OIDC_FALLBACK_TO_EMAIL_FOR_IDENTIFICATION=True`, then run
+   `docker compose up -d`. The next login of each user finds their account by
+   email address, and stores the new `sub`
+4. When your users have logged in, set the fallback to `False` again. A user who
+   has not logged in by then is refused
 
 ### 4. Access and Administrators
 
