@@ -76,6 +76,8 @@ services:
     image: ghcr.io/suiteterritoriale/contacts-backend:main
     restart: unless-stopped
     command: ["python", "worker.py"]
+    # Let the running tasks end: the worker waits up to 10 minutes for them.
+    stop_grace_period: 11m
     env_file: backend.env
     healthcheck:
       test: ["CMD", "python", "worker.py", "--ping"]
@@ -339,6 +341,9 @@ docker compose run --rm backend python manage.py migrate
 docker compose up -d
 ```
 
+The last command can take a few minutes when an import runs: the old worker ends
+it first.
+
 Back up:
 
 - **the PostgreSQL database**. It holds the contact photos too:
@@ -353,7 +358,8 @@ Back up:
   ```
 
   The file is private to your user, and a failed dump keeps the previous one.
-- **the environment files**. Without `DJANGO_SECRET_KEY` and `SALT_KEY`, the
+- **the environment files, and the files that the `_FILE` variables name**. Keep
+  them private, and apart from the database dumps. Without `DJANGO_SECRET_KEY` and `SALT_KEY`, the
   secrets stored in the database cannot be read.
 
 Redis holds the sessions and the pending tasks. If you lose it, users log in
