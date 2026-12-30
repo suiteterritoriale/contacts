@@ -1445,7 +1445,18 @@ class Channel(BaseModel):
             )
         if not isinstance(self.settings, dict):
             raise ValidationError({"settings": "Settings must be an object."})
-        self.validate_scopes(self.type, self.settings.get("scopes", []))
+        scopes = self.settings.get("scopes", [])
+        self.validate_scopes(self.type, scopes)
+        if ChannelScope.USERS_CREATE.value in scopes and (
+            level != ChannelScopeLevel.GLOBAL
+            or ChannelScope.INTERACTIONS_WRITE.value not in scopes
+        ):
+            raise ValidationError(
+                {
+                    "scopes": "users:create needs scope_level=global and "
+                    "the interactions:write scope."
+                }
+            )
 
     def generate_api_key(self):
         """Generate a new API key, store its hash, and return the raw key.

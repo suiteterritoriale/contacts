@@ -405,6 +405,11 @@ refuses them. Their first visit gives them their organization, their claims and
 the predefined labels. The collected addresses that are in the directory
 then merge into their contact.
 
+Set `OIDC_RS_CREATE_USER` to `True` with this scope. The first call of an app
+with the token of the user then completes the account, and the user does not
+have to open Contacts. When it is off, their token gets a `401` until they log
+in to Contacts.
+
 **Before you grant `users:create`**, check that the calling app and Contacts
 get the same `sub` for the same person. With different ones, the first login
 finds the account by email only. When

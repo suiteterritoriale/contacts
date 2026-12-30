@@ -1,6 +1,6 @@
 """A user another app created, without an organization, until their first visit."""
 
-from django.core.exceptions import SuspiciousOperation
+from django.core.exceptions import SuspiciousOperation, ValidationError
 from django.utils import timezone
 
 import pytest
@@ -232,11 +232,53 @@ def test_a_channel_without_users_create_creates_no_user():
 def test_an_organization_channel_creates_no_user():
     """The organization of the new user is not known."""
     channel = _channel(
-        scope_level="organization", organization=factories.OrganizationFactory()
+        "interactions:write",
+        scope_level="organization",
+        organization=factories.OrganizationFactory(),
+    )
+    # The model refuses this scope here. update() does not validate.
+    models.Channel.objects.update(
+        settings={"scopes": ["interactions:write", "users:create"]}
     )
 
     assert _refused(_post(HISTORY, channel, "bob@example.org"))
     assert not models.User.objects.exists()
+
+
+@pytest.mark.parametrize("level", ["user", "organization"])
+def test_users_create_needs_a_global_channel(level):
+    """Only a global channel can have the users:create scope."""
+    user = factories.UserFactory()
+    target = {"organization": user.organization}
+    if level == "user":
+        target["user"] = user
+
+    with pytest.raises(ValidationError, match="users:create needs"):
+        _channel(scope_level=level, **target)
+
+
+def test_users_create_needs_interactions_write():
+    """The scope has no effect without the reports."""
+    with pytest.raises(ValidationError, match="users:create needs"):
+        _channel("users:create")
+
+
+def test_a_user_cannot_give_users_create_to_their_own_channel():
+    """The API refuses the scope with a 400, at the creation and at a change."""
+    client = APIClient()
+    client.force_login(factories.UserFactory())
+    body = {"name": "mine", "type": "api_key", "scopes": ["interactions:write"]}
+    created = client.post("/api/v1.0/channels/", body, format="json")
+    assert created.status_code == 201, created.content
+    refused = {"scopes": ["interactions:write", "users:create"]}
+
+    creation = client.post("/api/v1.0/channels/", {**body, **refused}, format="json")
+    change = client.patch(
+        f"/api/v1.0/channels/{created.json()['id']}/", refused, format="json"
+    )
+
+    assert (creation.status_code, change.status_code) == (400, 400)
+    assert models.Channel.objects.get().scopes == ["interactions:write"]
 
 
 def test_the_identity_can_come_from_the_query_string():
