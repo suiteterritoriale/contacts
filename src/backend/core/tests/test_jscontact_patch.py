@@ -1,4 +1,4 @@
-"""Partial JSContact cards to contact fields (core.services.jscontact.patch)."""
+"""What a partial JSContact card changes (core.services.jscontact.patch)."""
 
 from django.core.exceptions import ValidationError
 

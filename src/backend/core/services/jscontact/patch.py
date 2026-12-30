@@ -1,14 +1,21 @@
-"""A partial JSContact card to the changes of a contact.
+"""What a partial JSContact card changes in a contact.
 
-A patch is a JSON object with some properties of a card. Each property in
-the patch replaces the contact's value for it as a whole. ``null`` clears
-the value. A property that is not in the patch does not change.
-Exceptions for ``name``: its components also set the form of address, and
-a full name without components changes only the full name.
+A patch is a JSON object with some properties of a card. A property in the
+patch replaces the value of the contact as a whole, and ``null`` clears it.
+A property that is not in the patch does not change. ``name`` has two
+exceptions:
 
-This module checks the shape of the card, and finds the fields that differ
-from the current card (``changed_fields``). The contact serializer of the
-web API checks the values.
+- its components also set the form of address;
+- a full name without components changes only the full name.
+
+A change has these steps:
+
+1. ``contact_fields`` checks the shape of the patch, and converts it to
+   contact fields.
+2. ``changed_fields`` keeps the fields that differ from the contact.
+3. The contact serializer of the web API checks the values and saves them.
+4. ``card_errors`` puts the errors of the serializer under the properties
+   of the card.
 """
 
 from typing import Any
