@@ -1,5 +1,8 @@
 # Deployment
 
+This page is the reference of the images and their settings. To install
+Contacts, start with the [self-hosting guide](self-hosting.md).
+
 ## Frontend proxy (Caddy)
 
 The frontend production image (`frontend-production` stage of
