@@ -212,13 +212,12 @@ corbeille). A card cannot change from a contact into a group or back.
 
 ### Writes
 
-A `PUT` is validated like a REST write, with the same field lengths. The
-contact needs a name (`FN`, or an `N` component other than the prefix) or an
-email address. vCard requires an `FN`, but Contacts also accepts a card with
-an empty `FN` or without `FN`: it then uses the name of the `N` components,
-else the first email address. A card with only `FN` keeps it whole, it is
-never split into first and last name. A card that fails, or that is not
-exactly one readable vCard, is refused with `403` and the
+A `PUT` is validated like a REST write: a name (`FN`, or an `N` component
+other than the prefix) or an email required, the same field lengths. An empty
+or absent `FN` is filled from `N`, else from the first email. A card with only
+`FN` keeps it whole, it is never split into
+first and last name. A card that fails, or
+that is not exactly one readable vCard, is refused with `403` and the
 `CARDDAV:valid-address-data` precondition. A body larger than
 `max-resource-size` (the smaller of `CONTACTS_VCF_MAX_FILE_SIZE` and
 `DATA_UPLOAD_MAX_MEMORY_SIZE`) gets `403` with `CARDDAV:max-resource-size`.

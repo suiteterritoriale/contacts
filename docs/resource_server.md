@@ -380,8 +380,7 @@ channel only acts for its organization's users. With a user token,
   gets the score of the collected address, if any.
 - **`400`** for an invalid address or the user's own.
 
-This endpoint does not change a contact that exists: it ignores `name` in
-that case. To change a contact, use
+To change a contact that exists, use
 [`PATCH /contacts/{uid}/`](#patch-contactsuid).
 
 A new contact gets a one-time boost in the ranking (`added_as_contact`):
@@ -397,41 +396,19 @@ properties of [Cards](#cards-jscontact):
  "titles": {"t1": {"kind": "title", "name": "Conseiller municipal"}}}
 ```
 
-- A property in the body replaces the value as a whole: `emails` replaces
-  all the addresses. `null` clears the property, if the contact stays
-  valid: it keeps a name or an email address. The other properties do not
-  change.
-- `name.full` without `name.components` changes only the name that Contacts
-  shows. The components and the form of address stay. Contacts continues to
-  sort the contact by its old family name. If you know the parts of the new
-  name, send them also.
-- `name.components` replaces all the components and the form of address.
-- A `name` object needs `full` or `components`. To clear the name, send
-  `null`.
-- When `name.full` is empty, the name of the components or an email
-  address, Contacts shows the name of the components, else the first
-  address. Another value is the name, also when the components give another
-  name. The stored name, sent back unchanged, stays, also when it is an
-  email address.
-- Contacts keeps one type for each address. When an address has a `work` or
-  `private` context and a `label`, Contacts ignores the `label`.
-- Send only the properties that you change. A full card that you got
-  before can overwrite changes made since then.
-- You cannot change `phones`, `addresses` and `links` yet: they are
-  errors. Contacts ignores the read-only properties, such as `uid` and
-  `media`.
+- A property in the body replaces the old value as a whole: `emails` replaces
+  all the addresses. `null` clears it. The other properties do not change.
+- `name.full` alone changes only the displayed name, because Contacts cannot
+  know which word is the family name. The contact keeps its old components,
+  and its place in the sorted list. To change them, also send
+  `name.components`.
+- `phones`, `addresses` and `links` are refused: the cards do not show them,
+  so an app could delete values that it does not know.
 
-Responses:
-
-- **`200`** with the changed card. For a contact that the user cannot
-  change (synced, or the organization's for a user who is not an
-  administrator), Contacts changes the user's own copy. The card then has
-  the `uid` of the copy. A request that changes nothing makes no copy: if
-  the user has no copy, the card keeps the `uid` of the contact.
-- **`400`** with the errors by property, for example `emails.e2.type`.
-  The checks of the web app apply.
-- **`404`** for a contact that the user does not see, or that is in the
-  trash.
+The answer is the changed card. When the user cannot edit the contact (synced,
+or the organization's), the change goes in the user's own copy, and the card has
+the `uid` of this copy. A contact must keep a name or an email address, else the
+answer is `400`.
 
 ### `GET /groups/{id}/members/`
 
