@@ -485,7 +485,7 @@ export const ContactFormModal = ({
         {isOrg && (
           <>
             <Input
-              label={`${t("contacts.form.orgName")} *`}
+              label={t("contacts.form.orgName")}
               value={fullName}
               fullWidth
               data-testid="contact-full-name"
@@ -566,7 +566,7 @@ export const ContactFormModal = ({
         )}
         {!isOrg && (
           <Input
-            label={`${t("contacts.form.fullName")} *`}
+            label={t("contacts.form.fullName")}
             text={t("contacts.form.fullNameHint")}
             value={isFullNameCustom ? fullName : composedName}
             fullWidth
