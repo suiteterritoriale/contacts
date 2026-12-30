@@ -289,7 +289,9 @@ class UpdateContactView(ExternalAPIView):
 
         Each property in the body replaces the value of the contact as a
         whole, and ``null`` clears it. A property that is not in the body
-        does not change. Exception: ``name`` also sets the form of address.
+        does not change. Exceptions for ``name``: its components also set the
+        form of address, and ``full`` without components changes only the
+        displayed name.
 
         A contact the user can't edit (synced, or the organization's for a
         user who is not an administrator) is changed in the user's own copy

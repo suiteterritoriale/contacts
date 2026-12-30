@@ -38,17 +38,13 @@ def fixture_admin(monkeypatch, user):
 
 def test_the_name_is_changed(api, user):
     """A new name replaces the old one, and the merged card comes back."""
-    bob = contact(user, full_name="Bob", given_name="Bob", emails=("bob@example.org",))
+    bob = contact(user, full_name="Bob", emails=("bob@example.org",))
 
     response = _patch(api, bob, {"name": {"full": "Robert Martin"}})
 
     assert response.status_code == 200
     bob.refresh_from_db()
-    assert (bob.full_name, bob.given_name, bob.updated_by) == (
-        "Robert Martin",
-        "",
-        user,
-    )
+    assert (bob.full_name, bob.updated_by) == ("Robert Martin", user)
     card = response.json()
     assert card["uid"] == uid(bob)
     assert card["name"] == {"full": "Robert Martin"}
@@ -125,7 +121,7 @@ def test_a_contact_without_an_address_keeps_a_name(api, user):
         {
             "attr": "name",
             "code": "invalid",
-            "detail": "A contact needs a name or an address.",
+            "detail": "A contact needs a name or an email address.",
         }
     ]
 
@@ -442,6 +438,7 @@ def test_a_card_sent_back_writes_only_what_changed(api, user):
     "body",
     [
         {"titles": {"t1": {"name": "Chef"}}},
+        {"name": {"full": "Bob Martin"}},
         {
             "name": {
                 "full": "Bob Martin",
@@ -473,20 +470,59 @@ def test_a_body_with_the_current_values_writes_nothing(api, user, body):
     assert ContactChange.objects.get(contact_id=shared.pk).seq == seq
 
 
-def test_a_composed_full_name_sent_alone_is_kept(api, user):
-    """A full name without parts replaces the parts that composed it."""
-    shared = _org_bob(user)
+@pytest.mark.parametrize("scope", ["personal", "organization"])
+def test_a_full_name_alone_keeps_the_parts(api, user, scope):
+    """Only the displayed name changes: the parts and the title stay."""
+    bob = _bob_martin(user, scope)
+    bob.form_of_address = "mr"
+    bob.save()
+    components = _patch(api, bob, {}).json()["name"]["components"]
+    assert [part["kind"] for part in components] == ["title", "given", "surname"]
 
-    response = _patch(api, shared, {"name": {"full": "Bob Martin"}})
+    for _ in range(2):
+        response = _patch(api, bob, {"name": {"full": "Robert Durand"}})
+
+        assert response.status_code == 200
+        assert response.json()["name"] == {
+            "full": "Robert Durand",
+            "components": components,
+        }
+    if scope == "organization":
+        overlay = models.Contact.objects.get(owner=user, overlay_of=bob)
+        assert overlay.overridden_fields == ["full_name"]
+
+
+@pytest.mark.parametrize("full", ["", "Bob Martin", "bob@example.org"])
+def test_a_full_name_alone_can_go_back_to_the_parts(api, user, full):
+    """No name, the name of the parts or an address: the parts give the name."""
+    bob = _bob_martin(user, "personal")
+    bob.full_name = "Bobby"
+    bob.save()
+
+    response = _patch(api, bob, {"name": {"full": full}})
 
     assert response.status_code == 200
-    assert response.json()["name"] == {"full": "Bob Martin"}
-    overlay = models.Contact.objects.get(owner=user, overlay_of=shared)
-    assert (overlay.full_name, overlay.given_name, overlay.family_name) == (
-        "Bob Martin",
-        "",
-        "",
+    assert response.json()["name"] == {"full": "Bob Martin", "components": _COMPONENTS}
+
+
+@pytest.mark.parametrize("name", [None, {}, {"full": "Bob", "components": []}])
+def test_a_name_without_parts_clears_them(api, user, name):
+    """null, an empty name and an empty list of components clear the parts."""
+    bob = contact(
+        user,
+        full_name="Bob Martin",
+        given_name="Bob",
+        family_name="Martin",
+        form_of_address="mr",
+        emails=("bob@example.org",),
     )
+
+    response = _patch(api, bob, {"name": name})
+
+    assert response.status_code == 200
+    assert "components" not in response.json()["name"]
+    bob.refresh_from_db()
+    assert (bob.given_name, bob.family_name, bob.form_of_address) == ("", "", "")
 
 
 def test_a_changed_part_keeps_the_composed_name_of_an_overlay_live(api, user):
@@ -605,7 +641,7 @@ def test_an_address_that_replaces_the_parts_is_not_stored(api, user):
     """Without the parts, an address as the full name shows the first address."""
     bob = contact(user, full_name="", given_name="Bob", emails=("bob@example.org",))
 
-    response = _patch(api, bob, {"name": {"full": "bob@example.org"}})
+    response = _patch(api, bob, {"name": {"full": "bob@example.org", "components": []}})
 
     assert response.status_code == 200
     bob.refresh_from_db()
@@ -625,11 +661,11 @@ def test_a_nameless_contact_keeps_its_last_address(api, user):
     assert bob.email_values == ["bob@example.org"]
 
 
-def test_a_new_name_replaces_an_imported_honorific(api, user):
-    """A prefix that the card shows as a form of address goes with the name."""
+def test_new_components_replace_an_imported_honorific(api, user):
+    """A prefix that the card shows as a form of address goes with the parts."""
     bob = contact(user, full_name="Bob", honorific_prefix="Mr")
 
-    response = _patch(api, bob, {"name": {"full": "Robert"}})
+    response = _patch(api, bob, {"name": {"full": "Robert", "components": []}})
 
     assert response.status_code == 200
     assert response.json()["name"] == {"full": "Robert"}

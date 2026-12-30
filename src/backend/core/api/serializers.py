@@ -371,7 +371,7 @@ class ContactSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         """Enforce the name rule (user-facing writes only).
 
-        A contact needs a name or an address. The name is the full name, or
+        A contact needs a name or an email address. The name is the full name, or
         the name of the given name, the middle name, the family name and the
         suffix. A contact without a name shows its first address.
 
@@ -404,7 +404,7 @@ class ContactSerializer(serializers.ModelSerializer):
             if not composed and not effective("emails"):
                 field = "full_name" if creating or name_written else "emails"
                 raise serializers.ValidationError(
-                    {field: "A contact needs a name or an address."}
+                    {field: "A contact needs a name or an email address."}
                 )
             # An overlay with a blank full name shows the name that the
             # merged parts compose. The parts of the parent can change

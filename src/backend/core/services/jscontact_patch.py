@@ -2,8 +2,9 @@
 
 A patch is a JSON object with some properties of a card. Each property in
 the patch replaces the contact's value for it as a whole. ``null`` clears
-the value. A property that is not in the patch does not change, but
-``name`` also sets the form of address.
+the value. A property that is not in the patch does not change.
+Exceptions for ``name``: its components also set the form of address, and
+a full name without components changes only the full name.
 
 This module checks the shape of the card, and finds the fields that differ
 from the current card (``changed_fields``). The contact serializer of the
@@ -80,11 +81,17 @@ def _name(value: Any) -> Fields:
     As in a vCard N, the first title that is a form of address, such as
     "Mme", gives the form of address. The other titles go in the honorific
     prefix.
+
+    A full name without components gives only the full name: the text does
+    not tell which word is the family name.
     """
     if value is None:
         value = {}
     if not isinstance(value, dict):
         raise ValidationError("Must be a Name object.")
+    full = _text(value.get("full", ""), "full")
+    if "full" in value and "components" not in value:
+        return {"full_name": full}
     components = value.get("components", [])
     if not isinstance(components, list):
         raise ValidationError("components must be a list.")
@@ -109,7 +116,7 @@ def _name(value: Any) -> Fields:
             continue
         parts[field].append(text)
     return {
-        "full_name": _text(value.get("full", ""), "full"),
+        "full_name": full,
         **{field: " ".join(texts) for field, texts in parts.items()},
         "form_of_address": form_of_address,
     }
@@ -270,19 +277,20 @@ def changed_fields(
 
     *current* holds the full name and the name parts of the contact. The
     stored full name, sent back without a change to the parts or the
-    addresses, writes nothing. Else the full name depends only on *patch*:
-    the same patch gives the same name (see ``_own_full_name``). A derived
-    name, or an address, is written as "", so that the contact shows the
-    name of its parts, else its first address.
+    addresses, writes nothing. Else the same patch, sent again, gives the
+    same name (see ``_own_full_name``). A derived name, or an address, is
+    written as "", so that the contact shows the name of its parts, else
+    its first address.
 
     When the honorific prefix or the form of address changes, all the
     title fields of *fields* are written.
     """
+    # A card without name components gives no name parts: they are empty.
     served = contact_fields({prop: card.get(prop) for prop in patch})
     changed = {
         field: value
         for field, value in fields.items()
-        if field != "full_name" and served[field] != value
+        if field != "full_name" and served.get(field, "") != value
     }
     parts_changed = any(part in changed for part in NAME_PARTS)
     unchanged = fields.get("full_name") == current["full_name"] and not (
@@ -291,7 +299,7 @@ def changed_fields(
     if "full_name" in fields and not unchanged:
         # The card shows the first address as the name of a contact without
         # a name: an address in the patch is not a name.
-        full = _own_full_name(fields)
+        full = _own_full_name({**current, **fields})
         if _is_address(full):
             full = ""
         if full != _own_full_name(current) or (parts_changed and not full):
