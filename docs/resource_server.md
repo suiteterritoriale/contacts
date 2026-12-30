@@ -399,8 +399,8 @@ properties of [Cards](#cards-jscontact):
 - A property in the body replaces the old value as a whole: `emails` replaces
   all the addresses. `null` clears it. The other properties do not change.
 - `name.full` alone changes only the displayed name, because Contacts cannot
-  know which word is the family name. The contact keeps its old components,
-  and its place in the sorted list. To change them, also send
+  know which word is the family name. The old components stay, and a person
+  with a family name stays sorted by it. To change them, also send
   `name.components`.
 - `phones`, `addresses` and `links` are refused: the cards do not show them,
   so an app could delete values that it does not know.
