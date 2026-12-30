@@ -55,6 +55,20 @@ def test_a_token_counts_for_its_application(messages_api):
     assert _count("messages", "external-search", 200) == before + 1
 
 
+def test_a_view_that_crashes_counts_as_a_server_error(messages_api):
+    """An unexpected exception counts for the application that sent the request."""
+    messages_api.raise_request_exception = False
+    before = _count("messages", "external-search", 500)
+
+    with mock.patch(
+        "core.external_api.views.search_service.search", side_effect=RuntimeError
+    ):
+        response = messages_api.get(SEARCH, {"q": "bob"})
+
+    assert response.status_code == 500
+    assert _count("messages", "external-search", 500) == before + 1
+
+
 @responses.activate
 def test_an_application_that_is_not_allowed_counts_as_unknown(user):
     """The audience of a refused token is not a label: any app can send one."""
