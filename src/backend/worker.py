@@ -45,9 +45,10 @@ os.environ.setdefault("DJANGO_CONFIGURATION", "Development")
 # Unset $APP if set by the host (e.g. Scalingo)
 os.environ.pop("APP", None)
 
-# prometheus_client selects its mode at its first import, in django.setup().
-# The worker processes inherit the mode. The healthcheck also runs this
-# script: it writes no metrics.
+# Metrics of several processes go through shared files. prometheus_client
+# checks for this mode only when it is first imported, and django.setup()
+# imports it, so enable the mode before. Skip it for --ping: the healthcheck
+# is a short process that must not leave metric files.
 if (
     __name__ == "__main__"
     and "--ping" not in sys.argv[1:]
