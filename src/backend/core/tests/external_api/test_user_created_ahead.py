@@ -293,3 +293,25 @@ def test_the_sub_comes_before_the_email(active):
     assert response.status_code == 204 if active else _refused(response)
     assert user.interactions.count() == int(active)
     assert not former.interactions.exists()
+
+
+@pytest.mark.parametrize("url", [HISTORY, LIVE])
+def test_a_shared_email_does_not_name_the_user_of_another_sub(settings, url):
+    """When users can share an email, an unknown sub is not the known user."""
+    settings.OIDC_ALLOW_DUPLICATE_EMAILS = True
+    other = factories.UserFactory(sub="other", email=EMAIL)
+
+    assert _refused(_post(url, _channel(), "bob@example.org"))
+    assert models.User.objects.get() == other
+    assert not other.interactions.exists()
+
+
+@pytest.mark.parametrize("url", [HISTORY, LIVE])
+def test_a_new_email_creates_the_user_when_emails_can_be_shared(settings, url):
+    """An unknown sub with an unknown email still creates the user."""
+    settings.OIDC_ALLOW_DUPLICATE_EMAILS = True
+
+    assert _post(url, _channel(), "bob@example.org").status_code == 204
+    user = models.User.objects.get()
+    assert (user.sub, user.email) == (SUB, EMAIL)
+    assert user.interactions.count() == 1

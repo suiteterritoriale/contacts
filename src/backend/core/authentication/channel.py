@@ -2,6 +2,7 @@
 
 import logging
 
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
@@ -95,10 +96,14 @@ def _find_user(on_behalf_of: str, sub: str | None) -> models.User | None:
 
     As at a login, the sub comes before the email: an email can pass from one
     person to another. The user of *sub* is the answer even when inactive:
-    the email never gives someone else in their place.
+    the email never gives someone else in their place. When several users can
+    share an email (``OIDC_ALLOW_DUPLICATE_EMAILS``), an unknown sub is someone
+    else than the user of the email: nobody is the answer.
     """
     if sub and (user := models.User.objects.filter(sub=sub).first()) is not None:
         return user if user.is_active else None
+    if sub and settings.OIDC_ALLOW_DUPLICATE_EMAILS:
+        return None
     active_users = models.User.objects.filter(is_active=True)
     email_matches = list(active_users.filter(email__iexact=on_behalf_of)[:2])
     if len(email_matches) > 1:

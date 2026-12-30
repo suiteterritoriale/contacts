@@ -411,6 +411,10 @@ finds the account by email only. When
 `OIDC_FALLBACK_TO_EMAIL_FOR_IDENTIFICATION` is off, that login is refused: the
 account created ahead locks the person out of Contacts.
 
+When `OIDC_ALLOW_DUPLICATE_EMAILS` is on, an unknown `sub` never matches a user
+by email. If another user has the email, the answer is `unknown_user`, and no
+account is created. Send the history again after the first login of the person.
+
 ### `POST /interactions/history/`
 
 The whole history of a user with some addresses, for what `/interactions/` did
