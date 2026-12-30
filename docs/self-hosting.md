@@ -211,6 +211,11 @@ Podman. PostgreSQL and Redis are not included. See its
 There is no official Helm chart. The images run on Kubernetes with the same
 settings as above. Run the migrations as a job before each rollout.
 
+The frontend and the backend talk over plain HTTP, and their requests carry
+session cookies and CardDAV passwords. Limit this traffic with a network policy.
+On a cluster with several nodes, encrypt it too, with an encrypted pod network
+or a service mesh.
+
 ## Contacts-Specific Configuration
 
 ### 1. Environment Configuration
@@ -337,7 +342,8 @@ docker compose up -d
 Back up:
 
 - **the PostgreSQL database**. It holds the contact photos too:
-  `docker compose exec -T postgresql pg_dump -U contacts contacts > contacts.sql`
+  `(umask 077; docker compose exec -T postgresql pg_dump -U contacts contacts > contacts.sql)`.
+  The `umask` keeps the file private to your user
 - **the environment files**. Without `DJANGO_SECRET_KEY` and `SALT_KEY`, the
   secrets stored in the database cannot be read.
 
