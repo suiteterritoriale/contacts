@@ -345,9 +345,10 @@ Back up:
 
   ```bash
   (
-    umask 077
-    docker compose exec -T postgresql pg_dump -U contacts contacts > contacts.sql.tmp &&
-      mv contacts.sql.tmp contacts.sql
+    tmp=$(mktemp ./contacts.sql.XXXXXX) || exit 1
+    trap 'rm -f "$tmp"' EXIT
+    docker compose exec -T postgresql pg_dump -U contacts contacts > "$tmp" &&
+      mv "$tmp" contacts.sql
   )
   ```
 
