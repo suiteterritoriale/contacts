@@ -1,14 +1,21 @@
-"""A partial JSContact card to contact fields: the reverse of ``jscontact``.
+"""What a partial JSContact card changes in a contact.
 
-A patch is a JSON object with some properties of a card. Each property in
-the patch replaces the contact's value for it as a whole. ``null`` clears
-the value. A property that is not in the patch does not change.
-Exceptions for ``name``: its components also set the form of address, and
-a full name without components changes only the full name.
+A patch is a JSON object with some properties of a card. A property in the
+patch replaces the value of the contact as a whole, and ``null`` clears it.
+A property that is not in the patch does not change. ``name`` has two
+exceptions:
 
-This module checks the shape of the card, and finds the fields that differ
-from the current card (``changed_fields``). The contact serializer of the
-web API checks the values.
+- its components also set the form of address;
+- a full name without components changes only the full name.
+
+A change has these steps:
+
+1. ``contact_fields`` checks the shape of the patch, and converts it to
+   contact fields.
+2. ``changed_fields`` keeps the fields that differ from the contact.
+3. The contact serializer of the web API checks the values and saves them.
+4. ``card_errors`` puts the errors of the serializer under the properties
+   of the card.
 """
 
 from typing import Any
@@ -22,7 +29,7 @@ from core.models import (
     FormOfAddress,
     compose_name,
 )
-from core.services import jscontact
+from core.services.jscontact.serialization import NAME_COMPONENTS, vendor
 
 # Properties that a card shows but that a patch does not change. A client
 # can send back a card that it read: Contacts ignores these properties.
@@ -30,7 +37,7 @@ _IGNORED = frozenset({"@type", "version", "uid", "kind", "media"})
 _IGNORED_VENDOR = ("scope", "source", "isCollected", "membersCount")
 
 # JSContact name component kinds to contact fields.
-_NAME_FIELDS = {kind: field for field, kind in jscontact.NAME_COMPONENTS}
+_NAME_FIELDS = {kind: field for field, kind in NAME_COMPONENTS}
 
 _CONTEXT_TYPES = {"work": "work", "private": "home"}
 # Labels, in any case, that a card does not show as a label: it shows a
@@ -232,9 +239,9 @@ def contact_fields(patch: Any) -> Fields:
     """
     if not isinstance(patch, dict):
         raise ValidationError("Send a JSContact card as a JSON object.")
-    form_key = jscontact.vendor("formOfAddress")
+    form_key = vendor("formOfAddress")
     readers = {**_READERS, form_key: _form_of_address}
-    ignored = _IGNORED | {jscontact.vendor(name) for name in _IGNORED_VENDOR}
+    ignored = _IGNORED | {vendor(name) for name in _IGNORED_VENDOR}
     fields: Fields = {}
     errors: dict[str, list[str]] = {}
     for prop in sorted(patch, key=lambda prop: prop == form_key):
@@ -340,7 +347,7 @@ def card_errors(errors: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]
     result: dict[str, Any] = {}
     for field, error in errors.items():
         prop = (
-            jscontact.vendor("formOfAddress")
+            vendor("formOfAddress")
             if field == "form_of_address"
             else _PROPERTIES.get(field, field)
         )
