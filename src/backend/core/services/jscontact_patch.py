@@ -261,15 +261,11 @@ def _is_address(text: str) -> bool:
     return True
 
 
-def _own_full_name(fields: Fields) -> str:
-    """The full name of *fields* that the name parts do not give, or "".
-
-    "" means that the contact shows a derived name: the name of its parts,
-    else its first address.
-    """
+def _custom_full_name(fields: Fields) -> str:
+    """The full name of *fields*, or "" when it is the name of the parts."""
     full = fields["full_name"]
     composed = compose_name(*(fields[part] for part in NAME_PARTS))
-    return "" if full in ("", composed) else full
+    return "" if full == composed else full
 
 
 def changed_fields(
@@ -277,16 +273,19 @@ def changed_fields(
 ) -> Fields:
     """The *fields* of *patch* that differ from the current values.
 
-    *card* is the card that the contact shows. A field is compared with
-    the value of the card, not with the stored value: a card that a client
-    sends back unchanged changes nothing.
+    A card that a client sends back unchanged changes nothing. For this,
+    the full name has its own comparison:
 
-    *current* holds the full name and the name parts of the contact. The
-    stored full name, sent back without a change to the parts or the
-    addresses, writes nothing. Else the same patch, sent again, gives the
-    same name (see ``_own_full_name``). A derived name, or an address, is
-    written as "", so that the contact shows the name of its parts, else
-    its first address.
+    - The other fields are compared with *card*, the card that the contact
+      shows, because a card does not show each stored value as it is.
+    - The full name is compared with *current*, the stored full name and
+      name parts, because a card also shows a name that is not stored: the
+      name of the parts, or the first address.
+
+    The stored full name, sent back without a change to the parts or the
+    addresses, writes nothing. Else the name of the parts, or an address,
+    is not a custom name: it is written as "". The contact then shows the
+    name of its parts, else its first address.
 
     When the honorific prefix or the form of address changes, all the
     title fields of *fields* are written.
@@ -305,10 +304,10 @@ def changed_fields(
     if "full_name" in fields and not unchanged:
         # The card shows the first address as the name of a contact without
         # a name: an address in the patch is not a name.
-        full = _own_full_name({**current, **fields})
+        full = _custom_full_name({**current, **fields})
         if _is_address(full):
             full = ""
-        if full != _own_full_name(current) or (parts_changed and not full):
+        if full != _custom_full_name(current) or (parts_changed and not full):
             changed["full_name"] = full
     if any(field in changed for field in _TITLE_FIELDS):
         changed.update(

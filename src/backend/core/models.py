@@ -503,9 +503,9 @@ class Contact(BaseModel):  # pylint: disable=too-many-instance-attributes
         max_length=16, choices=FormOfAddress.choices, blank=True, default=""
     )
     # Names follow vCard: ``full_name`` is FN, the name as displayed, and
-    # the other parts are the optional N components, plus NICKNAME. Only a
-    # name is required, in whatever parts the user knows (see
-    # ContactSerializer.validate).
+    # the other parts are the optional N components, plus NICKNAME. A
+    # contact needs a name, in whatever parts the user knows, or an email
+    # address (see ContactSerializer.validate).
     full_name = models.CharField(blank=True, default="")
     honorific_prefix = models.CharField(
         blank=True,

@@ -104,9 +104,8 @@ def _rejection(fields):
 
 
 def _shown_name(fields: dict) -> str:
-    """The name that the contact of *fields* shows: its first email without a name."""
-    emails = fields.get("emails") or [{}]
-    return fields["full_name"] or emails[0].get("value", "")
+    """The full name of an accepted card, or its first email address."""
+    return fields["full_name"] or fields["emails"][0]["value"]
 
 
 def _quoted(value):

@@ -295,7 +295,8 @@ class UpdateContactView(ExternalAPIView):
 
         A contact the user can't edit (synced, or the organization's for a
         user who is not an administrator) is changed in the user's own copy
-        (an overlay). The card that comes back has the uid of the copy.
+        (an overlay). The response is the card that the user sees: it has the
+        uid of the copy when there is one, else the uid of the contact.
 
         The fields of the body are compared with the current card. Only the
         fields that are different are written. Thus an overlay keeps the
@@ -311,12 +312,11 @@ class UpdateContactView(ExternalAPIView):
             ) from exc
         user = request.user
         with user_transactions.serialize_for_user(user):
-            contact = parent = self.locked_contact(user, uid)
+            target = self.locked_contact(user, uid)
             # A trashed overlay hides its parent, also from an administrator.
-            overlay = self.locked_overlay(user, parent)
-            writable = parent.is_writable(user)
-            if not writable:
-                contact = overlay or parent
+            overlay = self.locked_overlay(user, target)
+            writable = target.is_writable(user)
+            contact = target if writable else overlay or target
             card = jscontact.contact_card(contact)
             current = {
                 field: contact.merged_value(field)
@@ -325,8 +325,8 @@ class UpdateContactView(ExternalAPIView):
             fields = jscontact_patch.changed_fields(request.data, fields, card, current)
             if not fields:
                 return response.Response(card)
-            if not writable and contact is parent:
-                contact = self.locked_overlay(user, parent, create=True)
+            if not writable and overlay is None:
+                contact = self.locked_overlay(user, target, create=True)
             serializer = ContactSerializer(
                 contact,
                 data=fields,
@@ -345,18 +345,16 @@ class UpdateContactView(ExternalAPIView):
         """The row of the card *uid*, locked. A trashed row is not found.
 
         Call it inside ``serialize_for_user``: the user lock comes before
-        the row lock. A concurrent write or trash of the row waits for the
-        end of the transaction.
+        the row lock.
 
-        For an overlay, the parent row is locked first: the parent lock
-        comes before the overlay lock. A save of the parent writes the
-        search fields of its overlays. The parent lock makes a concurrent
-        save wait for this change. Thus it does not write search fields
-        from the old values of the overlay.
+        The parent of an overlay is locked before the overlay. A save of the
+        parent also writes the search fields of its overlays: it must not
+        use the old values of an overlay that this transaction changes.
 
-        The locks are ``no_key``: a concurrent insert of a row that refers
-        to the contact, such as a group membership, does not wait for them.
-        That insert can hold a lock that this change needs.
+        The locks are ``no_key``, to prevent a deadlock. A concurrent insert
+        of a row that refers to the contact, such as a group membership, can
+        hold a lock that this transaction needs. It must not wait for the
+        contact.
         """
         try:
             row_id = uuid.UUID(jscontact.parse_uid(uid))

@@ -369,19 +369,15 @@ class ContactSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        """Enforce the name rule (user-facing writes only).
+        """Require a name or an email address (user-facing writes only).
 
-        A contact needs a name or an email address. The name is the full name, or
-        the name of the given name, the middle name, the family name and the
-        suffix. A contact without a name shows its first address.
+        A contact without a name shows its first email address.
 
-        A blank ``full_name`` is filled from the other four, like a vCard
-        FN. An overlay keeps a blank ``full_name``: it shows the name of the
-        merged parts.
+        When the full name is blank, the name parts compose it. An overlay
+        keeps it blank, so that later changes to the inherited parts show.
 
-        On partial updates the rule applies to the merged result of the
-        fields being modified, so updating one field never demands the
-        whole card again.
+        A partial update checks the merged contact, and only when it changes
+        the name or the emails.
         """
 
         def effective(field):

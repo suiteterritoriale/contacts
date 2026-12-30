@@ -411,7 +411,8 @@ properties of [Cards](#cards-jscontact):
 - When `name.full` is empty, the name of the components or an email
   address, Contacts shows the name of the components, else the first
   address. Another value is the name, also when the components give another
-  name.
+  name. The stored name, sent back unchanged, stays, also when it is an
+  email address.
 - Contacts keeps one type for each address. When an address has a `work` or
   `private` context and a `label`, Contacts ignores the `label`.
 - Send only the properties that you change. A full card that you got
@@ -425,7 +426,8 @@ Responses:
 - **`200`** with the changed card. For a contact that the user cannot
   change (synced, or the organization's for a user who is not an
   administrator), Contacts changes the user's own copy. The card then has
-  the `uid` of the copy.
+  the `uid` of the copy. A request that changes nothing makes no copy: if
+  the user has no copy, the card keeps the `uid` of the contact.
 - **`400`** with the errors by property, for example `emails.e2.type`.
   The checks of the web app apply.
 - **`404`** for a contact that the user does not see, or that is in the

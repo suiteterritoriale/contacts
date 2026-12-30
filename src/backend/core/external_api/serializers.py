@@ -44,7 +44,8 @@ class NamePatchSerializer(NameSerializer):
         allow_blank=True,
         help_text="Displayed name. When it is absent, empty, the name of the "
         "components or an email address, Contacts shows the name of the "
-        "components, else the first address. Without ``components``, the "
+        "components, else the first address. The stored name, sent back "
+        "unchanged, stays, also when it is an address. Without ``components``, the "
         "components of the contact and its form of address stay.",
     )
 
@@ -202,8 +203,8 @@ class ContactCardSerializer(_CardSerializer):
 class ContactCardPatchSerializer(serializers.Serializer):
     """Body of a contact change: the card properties a change sets (schema only).
 
-    Each property is optional. ``null`` clears it, if the contact stays
-    valid: for example, it keeps a name.
+    Each property is optional. ``null`` clears it, if the contact keeps a
+    name or an email address.
     """
 
     def get_fields(self) -> dict[str, serializers.Field]:
