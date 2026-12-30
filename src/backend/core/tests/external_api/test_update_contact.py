@@ -461,6 +461,13 @@ def test_a_card_sent_back_writes_only_what_changed(api, user):
                 "c": {"address": "bob@work.example", "contexts": {"work": True}},
             }
         },
+        {
+            "emails": {
+                "a": {"address": "bob@example.org", "label": "Other"},
+                "b": {"address": "bob@home.example", "contexts": {"private": True}},
+                "c": {"address": "bob@work.example", "contexts": {"work": True}},
+            }
+        },
     ],
 )
 def test_a_body_with_the_current_values_writes_nothing(api, user, body):

@@ -185,7 +185,10 @@ def _ordered_ids(entries: dict[str, dict[str, Any]]) -> list[str]:
 
 
 def _email_type(entry: dict[str, Any]) -> str:
-    """The Contacts type of an address: work, home, its label, or none."""
+    """The Contacts type of an address: work, home, its label, or none.
+
+    The label "other" gives no type: a card does not show it.
+    """
     contexts = entry.get("contexts", {})
     if not isinstance(contexts, dict) or any(
         flag is not True for flag in contexts.values()
@@ -194,7 +197,8 @@ def _email_type(entry: dict[str, Any]) -> str:
     for context, kind in _CONTEXT_TYPES.items():
         if contexts.get(context):
             return kind
-    return _text(entry.get("label", ""), "label")
+    label = _text(entry.get("label", ""), "label")
+    return "" if label.lower() == "other" else label
 
 
 def _emails(value: Any) -> Fields:
