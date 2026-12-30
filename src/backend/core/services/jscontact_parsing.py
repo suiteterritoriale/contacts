@@ -33,6 +33,9 @@ _IGNORED_VENDOR = ("scope", "source", "isCollected", "membersCount")
 _NAME_FIELDS = {kind: field for field, kind in jscontact.NAME_COMPONENTS}
 
 _CONTEXT_TYPES = {"work": "work", "private": "home"}
+# Labels, in any case, that a card does not show as a label: it shows a
+# context, or nothing for "other".
+_LABEL_TYPES = {**_CONTEXT_TYPES, "home": "home", "other": ""}
 
 # The fields that the title name components give.
 _TITLE_FIELDS = ("honorific_prefix", "form_of_address")
@@ -185,10 +188,7 @@ def _ordered_ids(entries: dict[str, dict[str, Any]]) -> list[str]:
 
 
 def _email_type(entry: dict[str, Any]) -> str:
-    """The Contacts type of an address: work, home, its label, or none.
-
-    The label "other" gives no type: a card does not show it.
-    """
+    """The Contacts type of an address: work, home, its label, or none."""
     contexts = entry.get("contexts", {})
     if not isinstance(contexts, dict) or any(
         flag is not True for flag in contexts.values()
@@ -198,7 +198,7 @@ def _email_type(entry: dict[str, Any]) -> str:
         if contexts.get(context):
             return kind
     label = _text(entry.get("label", ""), "label")
-    return "" if label.lower() == "other" else label
+    return _LABEL_TYPES.get(label.lower(), label)
 
 
 def _emails(value: Any) -> Fields:

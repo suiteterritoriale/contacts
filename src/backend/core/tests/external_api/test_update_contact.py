@@ -464,8 +464,15 @@ def test_a_card_sent_back_writes_only_what_changed(api, user):
         {
             "emails": {
                 "a": {"address": "bob@example.org", "label": "Other"},
-                "b": {"address": "bob@home.example", "contexts": {"private": True}},
-                "c": {"address": "bob@work.example", "contexts": {"work": True}},
+                "b": {"address": "bob@home.example", "label": "Home"},
+                "c": {"address": "bob@work.example", "label": "WORK"},
+            }
+        },
+        {
+            "emails": {
+                "a": {"address": "bob@example.org"},
+                "b": {"address": "bob@home.example", "label": "private"},
+                "c": {"address": "bob@work.example", "label": "work"},
             }
         },
     ],
