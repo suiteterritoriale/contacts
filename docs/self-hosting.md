@@ -39,7 +39,7 @@ instead.
 `compose.yaml`:
 
 ```yaml
-name: contacts
+name: contacts-production
 
 services:
   caddy:
@@ -88,9 +88,10 @@ services:
     restart: unless-stopped
     env_file: postgresql.env
     volumes:
+      - ./create-app-database.sh:/docker-entrypoint-initdb.d/create-app-database.sh:ro
       - postgresql-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ["CMD-SHELL", "pg_isready -h localhost -U contacts -d contacts"]
       interval: 5s
       timeout: 5s
 
@@ -119,12 +120,24 @@ contacts.example.org {
 }
 ```
 
-`postgresql.env`:
+`postgresql.env`. `POSTGRES_PASSWORD` is for the `postgres` superuser, which
+the app does not use:
 
 ```bash
-POSTGRES_DB=contacts
-POSTGRES_USER=contacts
-POSTGRES_PASSWORD=<database password>
+POSTGRES_PASSWORD=<superuser password>
+APP_DB_PASSWORD=<database password>
+```
+
+`create-app-database.sh`. PostgreSQL runs it once, when its volume is empty. It
+creates the database and its owner, which is not a superuser:
+
+```bash
+#!/bin/sh
+set -e
+psql -v ON_ERROR_STOP=1 -v password="$APP_DB_PASSWORD" -U postgres <<'EOSQL'
+CREATE USER contacts PASSWORD :'password';
+CREATE DATABASE contacts OWNER contacts;
+EOSQL
 ```
 
 `frontend.env`:
@@ -157,6 +170,7 @@ REDIS_URL=redis://redis:6379/0
 DRAMATIQ_BROKER_URL=redis://redis:6379/0
 DRAMATIQ_RESULT_BACKEND_URL=redis://redis:6379/1
 
+OIDC_FALLBACK_TO_EMAIL_FOR_IDENTIFICATION=False
 OIDC_RP_CLIENT_ID=contacts
 OIDC_RP_CLIENT_SECRET=<client secret>
 OIDC_OP_JWKS_ENDPOINT=https://auth.example.org/realms/main/protocol/openid-connect/certs
@@ -228,8 +242,9 @@ machine can reach the frontend container. See
 
 ### 3. Identity Management
 
-Users log in with OpenID Connect (OIDC). Any compliant provider works. In the
-provider, create a confidential client with:
+Users log in with OpenID Connect (OIDC). The provider must be compliant and
+return [trusted email addresses](#trusted-email-addresses). In the provider,
+create a confidential client with:
 
 - the redirect URI `https://contacts.example.org/api/v1.0/callback/`
 - the post-logout redirect URI
@@ -241,6 +256,25 @@ organization is the domain of the email address: users of the same domain
 share an address book. If your users have addresses at a public email
 provider, set `OIDC_USERINFO_ORGANIZATION_CLAIM` to a claim that identifies
 the organization. See [Organizations](./organizations.md).
+
+#### Trusted email addresses
+
+OIDC does not guarantee that an email address is verified or unique, and
+Contacts does not check the `email_verified` claim. A user who can choose
+their address at the provider could take the identity or the organization of
+someone else.
+
+By default, the domain of the address gives the organization, and so the
+shared address book.
+Use a provider that verifies the addresses, gives each one to a single user,
+and does not let users change theirs without a new verification.
+
+`OIDC_FALLBACK_TO_EMAIL_FOR_IDENTIFICATION` is `True` by default: a login with
+an unknown `sub` opens the existing account that has the same email address.
+The example sets it to `False`, so that this login is refused. Keep
+`OIDC_ALLOW_DUPLICATE_EMAILS` at `False` too. If the `sub` of your users
+changes, for example with a new provider, they can no longer log in: turn the
+fallback on only for this migration, with a provider that you trust.
 
 ### 4. Access and Administrators
 
@@ -312,6 +346,8 @@ again, and the imports still in the queue do not run.
 
 ## Security Considerations
 
+- **Email addresses**: only use an identity provider that verifies them. See
+  [Trusted email addresses](#trusted-email-addresses).
 - **Secrets**: never commit them.
 - **Backend, PostgreSQL and Redis**: keep them on a private network. Only the
   reverse proxy needs a public port.
