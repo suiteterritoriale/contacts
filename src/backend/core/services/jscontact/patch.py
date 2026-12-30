@@ -1,4 +1,4 @@
-"""A partial JSContact card to contact fields: the reverse of ``serialization``.
+"""A partial JSContact card to the changes of a contact.
 
 A patch is a JSON object with some properties of a card. Each property in
 the patch replaces the contact's value for it as a whole. ``null`` clears

@@ -6,8 +6,8 @@ picker needs is written: a card carries no more than its row shows in
 Contacts. The conversion lives here, apart from the API, so any later
 export can reuse it.
 
-``serialization`` writes the cards. ``parsing`` reads a partial card, to
-change a contact.
+``serialization`` writes the cards. ``patch`` finds what a partial card
+changes in a contact.
 
 Conformance notes:
 
@@ -19,7 +19,7 @@ Conformance notes:
   prefixed with the ``JSCONTACT_VENDOR_PREFIX`` domain (RFC 9553, 1.8).
 """
 
-from core.services.jscontact.parsing import (
+from core.services.jscontact.patch import (
     card_errors,
     changed_fields,
     contact_fields,
