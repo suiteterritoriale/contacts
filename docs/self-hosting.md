@@ -342,8 +342,16 @@ docker compose up -d
 Back up:
 
 - **the PostgreSQL database**. It holds the contact photos too:
-  `(umask 077; docker compose exec -T postgresql pg_dump -U contacts contacts > contacts.sql)`.
-  The `umask` keeps the file private to your user
+
+  ```bash
+  (
+    umask 077
+    docker compose exec -T postgresql pg_dump -U contacts contacts > contacts.sql.tmp &&
+      mv contacts.sql.tmp contacts.sql
+  )
+  ```
+
+  The file is private to your user, and a failed dump keeps the previous one.
 - **the environment files**. Without `DJANGO_SECRET_KEY` and `SALT_KEY`, the
   secrets stored in the database cannot be read.
 
