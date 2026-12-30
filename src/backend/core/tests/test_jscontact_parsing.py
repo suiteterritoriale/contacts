@@ -1,11 +1,11 @@
-"""Partial JSContact cards to contact fields (core.services.jscontact_parsing)."""
+"""Partial JSContact cards to contact fields (core.services.jscontact.parsing)."""
 
 from django.core.exceptions import ValidationError
 
 import pytest
 
 from core import factories, models
-from core.services import jscontact, jscontact_parsing
+from core.services import jscontact
 from core.services.exports import form_of_address_abbreviation
 
 pytestmark = pytest.mark.django_db
@@ -14,7 +14,7 @@ pytestmark = pytest.mark.django_db
 def _round_trip(card):
     """*card* written on a new contact, then read again as a card."""
     contact = factories.ContactFactory(emails=[])
-    for field, value in jscontact_parsing.contact_fields(card).items():
+    for field, value in jscontact.contact_fields(card).items():
         setattr(contact, field, value)
     contact.save()
     return jscontact.contact_card(models.Contact.objects.get(pk=contact.pk))
@@ -76,7 +76,7 @@ def test_a_contact_comes_back_the_same():
         job_title="Analyst",
     )
 
-    fields = jscontact_parsing.contact_fields(jscontact.contact_card(contact))
+    fields = jscontact.contact_fields(jscontact.contact_card(contact))
 
     for field, value in fields.items():
         assert getattr(contact, field) == value, field
@@ -84,7 +84,7 @@ def test_a_contact_comes_back_the_same():
 
 def test_the_preferred_entry_comes_first():
     """Entries go in pref order; entries without pref come last, in map order."""
-    fields = jscontact_parsing.contact_fields(
+    fields = jscontact.contact_fields(
         {
             "emails": {
                 "x": {"address": "c@example.org"},
@@ -103,7 +103,7 @@ def test_the_preferred_entry_comes_first():
 
 def test_null_clears_a_property():
     """null gives the empty value of the fields of the property."""
-    fields = jscontact_parsing.contact_fields(
+    fields = jscontact.contact_fields(
         {"emails": None, "organizations": None, "titles": None, "nicknames": None}
     )
 
@@ -118,7 +118,7 @@ def test_null_clears_a_property():
 
 def test_the_vendor_form_of_address_wins_over_the_name():
     """formOfAddress sets the form of address, whatever the name title says."""
-    fields = jscontact_parsing.contact_fields(
+    fields = jscontact.contact_fields(
         {
             "numerique.gouv.fr:formOfAddress": "mr",
             "name": {"full": "Ada", "components": [{"kind": "title", "value": "Mme"}]},
@@ -133,7 +133,7 @@ def test_read_only_properties_are_ignored():
     """A card read before can be sent back: its read-only properties are ignored."""
     contact = factories.ContactFactory(full_name="Ada")
 
-    fields = jscontact_parsing.contact_fields(jscontact.contact_card(contact))
+    fields = jscontact.contact_fields(jscontact.contact_card(contact))
 
     assert "uid" not in fields
     assert fields["full_name"] == "Ada"
@@ -161,7 +161,7 @@ def test_read_only_properties_are_ignored():
 def test_a_card_of_the_wrong_shape_is_refused(patch, errors):
     """Errors come by card property."""
     with pytest.raises(ValidationError) as exc:
-        jscontact_parsing.contact_fields(patch)
+        jscontact.contact_fields(patch)
 
     assert exc.value.message_dict == errors
 
@@ -172,7 +172,7 @@ def test_serializer_errors_go_under_the_card_property_and_entry_id():
         "emails": {"a": {"address": "x", "pref": 2}, "b": {"address": "", "pref": 1}}
     }
 
-    errors = jscontact_parsing.card_errors(
+    errors = jscontact.card_errors(
         {
             "emails": [{"value": ["blank"]}, {}],
             "full_name": ["A contact needs a name or an email address."],

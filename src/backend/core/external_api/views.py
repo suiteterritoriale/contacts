@@ -41,7 +41,6 @@ from core.services import (
     address_book,
     correspondents,
     jscontact,
-    jscontact_parsing,
     photos,
     user_transactions,
 )
@@ -305,7 +304,7 @@ class UpdateContactView(ExternalAPIView):
         overwrite changes made since then.
         """
         try:
-            fields = jscontact_parsing.contact_fields(request.data)
+            fields = jscontact.contact_fields(request.data)
         except DjangoValidationError as exc:
             raise exceptions.ValidationError(
                 exc.message_dict if hasattr(exc, "error_dict") else exc.messages
@@ -322,9 +321,7 @@ class UpdateContactView(ExternalAPIView):
                 field: contact.merged_value(field)
                 for field in ("full_name", *models.NAME_PARTS)
             }
-            fields = jscontact_parsing.changed_fields(
-                request.data, fields, card, current
-            )
+            fields = jscontact.changed_fields(request.data, fields, card, current)
             if not fields:
                 return response.Response(card)
             if not writable and overlay is None:
@@ -337,7 +334,7 @@ class UpdateContactView(ExternalAPIView):
             )
             if not serializer.is_valid():
                 raise exceptions.ValidationError(
-                    jscontact_parsing.card_errors(serializer.errors, request.data)
+                    jscontact.card_errors(serializer.errors, request.data)
                 )
             serializer.save()
         return response.Response(jscontact.contact_card(serializer.instance))

@@ -1,4 +1,4 @@
-"""A partial JSContact card to contact fields: the reverse of ``jscontact``.
+"""A partial JSContact card to contact fields: the reverse of ``serialization``.
 
 A patch is a JSON object with some properties of a card. Each property in
 the patch replaces the contact's value for it as a whole. ``null`` clears
@@ -22,7 +22,7 @@ from core.models import (
     FormOfAddress,
     compose_name,
 )
-from core.services import jscontact
+from core.services.jscontact.serialization import NAME_COMPONENTS, vendor
 
 # Properties that a card shows but that a patch does not change. A client
 # can send back a card that it read: Contacts ignores these properties.
@@ -30,7 +30,7 @@ _IGNORED = frozenset({"@type", "version", "uid", "kind", "media"})
 _IGNORED_VENDOR = ("scope", "source", "isCollected", "membersCount")
 
 # JSContact name component kinds to contact fields.
-_NAME_FIELDS = {kind: field for field, kind in jscontact.NAME_COMPONENTS}
+_NAME_FIELDS = {kind: field for field, kind in NAME_COMPONENTS}
 
 _CONTEXT_TYPES = {"work": "work", "private": "home"}
 # Labels, in any case, that a card does not show as a label: it shows a
@@ -232,9 +232,9 @@ def contact_fields(patch: Any) -> Fields:
     """
     if not isinstance(patch, dict):
         raise ValidationError("Send a JSContact card as a JSON object.")
-    form_key = jscontact.vendor("formOfAddress")
+    form_key = vendor("formOfAddress")
     readers = {**_READERS, form_key: _form_of_address}
-    ignored = _IGNORED | {jscontact.vendor(name) for name in _IGNORED_VENDOR}
+    ignored = _IGNORED | {vendor(name) for name in _IGNORED_VENDOR}
     fields: Fields = {}
     errors: dict[str, list[str]] = {}
     for prop in sorted(patch, key=lambda prop: prop == form_key):
@@ -340,7 +340,7 @@ def card_errors(errors: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]
     result: dict[str, Any] = {}
     for field, error in errors.items():
         prop = (
-            jscontact.vendor("formOfAddress")
+            vendor("formOfAddress")
             if field == "form_of_address"
             else _PROPERTIES.get(field, field)
         )
