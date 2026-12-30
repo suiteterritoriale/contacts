@@ -189,7 +189,10 @@ def resolve_acting_user(
 
     user = _find_user(on_behalf_of, sub)
     if user is None and create:
-        user = _create_ahead(channel, on_behalf_of, sub)
+        # A concurrent call can create the user after the first lookup.
+        user = _create_ahead(channel, on_behalf_of, sub) or _find_user(
+            on_behalf_of, sub
+        )
     if user is None:
         raise _unknown_user()
 

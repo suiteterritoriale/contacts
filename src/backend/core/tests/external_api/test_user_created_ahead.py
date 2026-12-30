@@ -8,6 +8,7 @@ import responses
 from rest_framework.test import APIClient
 
 from core import factories, models
+from core.authentication import channel as channel_auth
 from core.authentication.backends import OIDCAuthenticationBackend
 from core.services import search
 
@@ -91,6 +92,21 @@ def fixture_ahead(request):
         "carla@example.org",
     }
     return user
+
+
+@pytest.mark.parametrize("url", [HISTORY, LIVE])
+def test_a_user_that_a_concurrent_report_creates_is_known(url, monkeypatch):
+    """The report that loses the race counts for the user of the other one."""
+    create_ahead = channel_auth._create_ahead  # pylint: disable=protected-access
+
+    def lose_the_race(*args):
+        factories.UserFactory(sub=SUB, email=EMAIL, organization=None)
+        return create_ahead(*args)
+
+    monkeypatch.setattr(channel_auth, "_create_ahead", lose_the_race)
+
+    assert _post(url, _channel(), "carla@example.org").status_code == 204
+    assert models.User.objects.get().interactions.count() == 1
 
 
 def _check_completed(user):
