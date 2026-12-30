@@ -97,13 +97,17 @@ def test_the_endpoint_refuses_all_requests_without_a_key(client, settings):
 
 @pytest.mark.usefixtures("enabled")
 def test_the_endpoint_counts_the_users(client):
-    """Inactive accounts do not count. A login counts in each period it is in."""
+    """Inactive accounts, and those created ahead, do not count.
+
+    A login counts in each period it is in.
+    """
     now = timezone.now()
     factories.UserFactory(last_login=now - timedelta(hours=1))
     factories.UserFactory(last_login=now - timedelta(days=3))
     factories.UserFactory(last_login=now - timedelta(days=60))
     factories.UserFactory(last_login=None)
     factories.UserFactory(last_login=now, is_active=False)
+    factories.UserFactory(last_login=None, organization=None)
 
     response = _scrape(client)
 
