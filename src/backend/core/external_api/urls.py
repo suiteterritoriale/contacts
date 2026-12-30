@@ -18,6 +18,11 @@ ENDPOINTS = {
     "contacts": path(
         "contacts/", views.AddContactView.as_view(), name="external-add-contact"
     ),
+    "update_contact": path(
+        "contacts/<str:uid>/",
+        views.UpdateContactView.as_view(),
+        name="external-update-contact",
+    ),
     "group_members": path(
         "groups/<uuid:group_id>/members/",
         views.GroupMembersView.as_view(),

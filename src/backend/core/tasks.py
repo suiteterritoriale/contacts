@@ -84,7 +84,7 @@ def _rejection(fields):
     """Why this card cannot become a contact, as ``(reason, value)``.
 
     Checks two of the rules that ``ContactSerializer`` applies to a create:
-    the card has a name, and its emails, phones, addresses and URLs obey
+    the card has a name or an email, and its emails, phones, addresses and URLs obey
     the value rules of ``core.validators``. Returns ``("", "")`` when the
     card breaks neither. The creation of the contact can still fail for
     another reason.
@@ -94,13 +94,18 @@ def _rejection(fields):
     ``full_name``. The parsers give safe types and no blank value, so these
     two value rules need no check.
     """
-    if not fields["full_name"].strip():
+    if not fields["full_name"].strip() and not fields.get("emails"):
         return "no_name", ""
     for field in ("emails", "phones", "addresses", "urls"):
         reason, value = broken_value_rule(field, fields.get(field, []))
         if reason:
             return reason, value
     return "", ""
+
+
+def _shown_name(fields: dict) -> str:
+    """The full name of an accepted card, or its first email address."""
+    return fields["full_name"] or fields["emails"][0]["value"]
 
 
 def _quoted(value):
@@ -278,7 +283,7 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
                 )
         else:
             if outcome == "skipped" and len(skipped_names) < MAX_SKIPPED_NAMES:
-                skipped_names.append(fields["full_name"])
+                skipped_names.append(_shown_name(fields))
             if uid:
                 uids[uid] = contact_id
 
