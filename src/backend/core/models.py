@@ -1594,29 +1594,33 @@ class Correspondent(BaseModel):
 class InteractionQuerySet(models.QuerySet):
     """Interactions, with their rank decayed to now."""
 
+    # With the exponent at most 1000 (a factor of about 1e-301), the rank of a
+    # score above this one still fits in a double.
+    MIN_RANKED_SCORE = 1e-20
+
     def with_rank(self, now=None):
         """Annotate ``rank``: the stored score decayed to *now*.
 
         ``score × 0.5 ^ (seconds since last pick / half-life in seconds)``,
         computed in SQL so rows can be ordered by it. The exponent is kept
-        between 0 and 1000: the date of an imported email can be any, and
-        PostgreSQL refuses a power that is too large or too small.
+        between 0 and 1000, and a score under ``MIN_RANKED_SCORE`` ranks 0:
+        the date of an imported email can be any, and PostgreSQL refuses a
+        power or a product that is too large or too small.
         """
         now = now or timezone.now()
         half_life = settings.INTERACTION_HALF_LIFE_DAYS * 86400
         age = models.Value(now.timestamp()) - Extract("last_interaction_at", "epoch")
+        decayed = models.F("score") * Power(
+            models.Value(0.5),
+            Least(
+                Greatest(age / models.Value(float(half_life)), models.Value(0.0)),
+                models.Value(1000.0),
+            ),
+        )
         return self.annotate(
-            rank=models.ExpressionWrapper(
-                models.F("score")
-                * Power(
-                    models.Value(0.5),
-                    Least(
-                        Greatest(
-                            age / models.Value(float(half_life)), models.Value(0.0)
-                        ),
-                        models.Value(1000.0),
-                    ),
-                ),
+            rank=models.Case(
+                models.When(score__lt=self.MIN_RANKED_SCORE, then=models.Value(0.0)),
+                default=decayed,
                 output_field=models.FloatField(),
             )
         )

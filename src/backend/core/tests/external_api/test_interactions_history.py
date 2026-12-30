@@ -320,6 +320,24 @@ def test_any_date_keeps_everything_working(post, user, year):
     assert latest.last_interaction_at <= timezone.now()
 
 
+def test_an_event_long_before_the_last_one_keeps_the_list_working(post, user):
+    """The score is almost 0, and its rank is too small for PostgreSQL."""
+    post(
+        {
+            "email": "odd@example.org",
+            "count": 1,
+            "last_at": "1970-01-01T00:00:00Z",
+            "recent": [{"at": "1904-01-01T00:00:00Z"}],
+        },
+        _history("bob@example.org", 0),
+    )
+
+    client = APIClient()
+    client.force_login(user)
+    listed = client.get("/api/v1.0/correspondents/").json()["results"]
+    assert [row["email"] for row in listed] == ["bob@example.org", "odd@example.org"]
+
+
 # -- What is refused --
 
 
