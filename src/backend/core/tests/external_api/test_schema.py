@@ -68,5 +68,6 @@ def test_the_contact_change_body_lets_contacts_fill_name_full_and_title_kind():
     title_ref = body["titles"]["additionalProperties"]["$ref"]
     title = components[title_ref.rsplit("/", 1)[-1]]
     assert "full" not in name.get("required", [])
+    assert "minLength" not in name["properties"]["full"]
     assert title["required"] == ["name"]
     assert "full" in components["Name"]["required"]

@@ -41,6 +41,7 @@ class NamePatchSerializer(NameSerializer):
 
     full = serializers.CharField(
         required=False,
+        allow_blank=True,
         help_text="Displayed name. When it is absent, empty, the name of the "
         "components or an email address, Contacts shows the name of the "
         "components, else the first address. Without ``components``, the "

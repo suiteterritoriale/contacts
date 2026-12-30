@@ -353,6 +353,10 @@ class UpdateContactView(ExternalAPIView):
         search fields of its overlays. The parent lock makes a concurrent
         save wait for this change. Thus it does not write search fields
         from the old values of the overlay.
+
+        The locks are ``no_key``: a concurrent insert of a row that refers
+        to the contact, such as a group membership, does not wait for them.
+        That insert can hold a lock that this change needs.
         """
         try:
             row_id = uuid.UUID(jscontact.parse_uid(uid))
@@ -366,10 +370,14 @@ class UpdateContactView(ExternalAPIView):
             raise exceptions.NotFound("Contact not found.")
         parent_id = found["overlay_of_id"]
         if parent_id is not None:
-            parent = models.Contact.objects.select_for_update().filter(pk=parent_id)
+            parent = models.Contact.objects.select_for_update(no_key=True).filter(
+                pk=parent_id
+            )
             parent.order_by().values_list("pk", flat=True).first()
         contact = (
-            rows.select_for_update(of=("self",)).select_related("overlay_of").first()
+            rows.select_for_update(of=("self",), no_key=True)
+            .select_related("overlay_of")
+            .first()
         )
         if contact is None or contact.overlay_of_id != parent_id:
             raise exceptions.NotFound("Contact not found.")
@@ -388,7 +396,7 @@ class UpdateContactView(ExternalAPIView):
         if create:
             parent.overlay_for(user)
         overlay = (
-            models.Contact.objects.select_for_update(of=("self",))
+            models.Contact.objects.select_for_update(of=("self",), no_key=True)
             .filter(owner=user, overlay_of=parent)
             .first()
         )

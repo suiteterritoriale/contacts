@@ -1,6 +1,9 @@
 """PATCH /external_api/v1.0/contacts/{uid}/: change a contact with a partial card."""
 
-from django.db import connection
+import threading
+import time
+
+from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -270,7 +273,8 @@ def test_the_written_row_is_locked(api, user):
         assert _patch(api, bob, {"name": {"full": "Robert"}}).status_code == 200
 
     assert any(
-        "FOR UPDATE" in query["sql"] and models.Contact._meta.db_table in query["sql"]
+        "FOR NO KEY UPDATE" in query["sql"]
+        and models.Contact._meta.db_table in query["sql"]
         for query in queries.captured_queries
     )
 
@@ -290,7 +294,9 @@ def test_the_contact_is_locked_before_the_overlay_is_made(api, user):
     insert = next(
         i for i, q in enumerate(sql) if q.startswith(f'INSERT INTO "{table}"')
     )
-    locks = [i for i, q in enumerate(sql) if shared.pk.hex in q and "FOR UPDATE" in q]
+    locks = [
+        i for i, q in enumerate(sql) if shared.pk.hex in q and "FOR NO KEY UPDATE" in q
+    ]
     assert locks[0] < insert
 
 
@@ -305,7 +311,7 @@ def test_the_parent_is_locked_before_the_overlay(api, user):
     locks = [
         query["sql"]
         for query in queries.captured_queries
-        if "FOR UPDATE" in query["sql"]
+        if "FOR NO KEY UPDATE" in query["sql"]
         and models.Contact._meta.db_table in query["sql"]
     ]
     assert shared.pk.hex in locks[0]
@@ -505,9 +511,9 @@ def test_a_full_name_alone_can_go_back_to_the_parts(api, user, full):
     assert response.json()["name"] == {"full": "Bob Martin", "components": _COMPONENTS}
 
 
-@pytest.mark.parametrize("name", [None, {}, {"full": "Bob", "components": []}])
+@pytest.mark.parametrize("name", [None, {"full": "Bob", "components": []}])
 def test_a_name_without_parts_clears_them(api, user, name):
-    """null, an empty name and an empty list of components clear the parts."""
+    """null and an empty list of components clear the parts."""
     bob = contact(
         user,
         full_name="Bob Martin",
@@ -688,6 +694,8 @@ def test_an_honorific_sent_back_writes_nothing(api, user):
 @pytest.mark.parametrize(
     ("body", "prop"),
     [
+        ({"name": {}}, "name"),
+        ({"name": {"Full": "Bob"}}, "name"),
         ({"name": {"full": "Bob", "components": {}}}, "name"),
         ({"name": {"full": "Bob", "components": None}}, "name"),
         (
@@ -783,3 +791,47 @@ def test_phones_addresses_and_links_are_refused(api, user, prop):
     assert _error_attrs(response) == {prop}
     bob.refresh_from_db()
     assert bob.full_name == "Bob"
+
+
+def _wait_for_a_blocked_query():
+    """Return when another connection waits for a lock of this one."""
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT count(*) FROM pg_locks WHERE NOT granted"
+                " AND pg_backend_pid() = ANY(pg_blocking_pids(pid))"
+            )
+            if cursor.fetchone()[0]:
+                return
+        time.sleep(0.02)
+    pytest.fail("The change does not wait for the other transaction.")
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("write", ["membership", "overlay"])
+def test_a_change_during_an_insert_that_refers_to_the_contact(api, user, write):
+    """The change waits for the other transaction, without a deadlock."""
+    bob = _bob_martin(user, "organization")
+    group = factories.ContactGroupFactory(owner=user)
+    statuses = []
+
+    def change():
+        try:
+            response = _patch(api, bob, {"name": {"full": "Bobby"}})
+            statuses.append(response.status_code)
+        finally:
+            connection.close()
+
+    thread = threading.Thread(target=change)
+    with transaction.atomic():
+        if write == "membership":
+            models.ContactGroupMembership.objects.create(group=group, contact=bob)
+        else:
+            bob.overlay_for(user)
+        thread.start()
+        _wait_for_a_blocked_query()
+    thread.join(10)
+
+    assert statuses == [200]
+    assert models.Contact.objects.get(overlay_of=bob).display_name == "Bobby"

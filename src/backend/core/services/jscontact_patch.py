@@ -83,16 +83,18 @@ def _name(value: Any) -> Fields:
     prefix.
 
     A full name without components gives only the full name: the text does
-    not tell which word is the family name.
+    not tell which word is the family name. ``null`` clears all the fields.
     """
     if value is None:
-        value = {}
+        value = {"components": []}
     if not isinstance(value, dict):
         raise ValidationError("Must be a Name object.")
+    if "full" not in value and "components" not in value:
+        raise ValidationError("A name needs full or components.")
     full = _text(value.get("full", ""), "full")
-    if "full" in value and "components" not in value:
+    if "components" not in value:
         return {"full_name": full}
-    components = value.get("components", [])
+    components = value["components"]
     if not isinstance(components, list):
         raise ValidationError("components must be a list.")
     parts: dict[str, list[str]] = {field: [] for field in _NAME_FIELDS.values()}

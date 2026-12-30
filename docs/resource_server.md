@@ -406,6 +406,8 @@ properties of [Cards](#cards-jscontact):
   sort the contact by its old family name. If you know the parts of the new
   name, send them also.
 - `name.components` replaces all the components and the form of address.
+- A `name` object needs `full` or `components`. To clear the name, send
+  `null`.
 - When `name.full` is empty, the name of the components or an email
   address, Contacts shows the name of the components, else the first
   address. Another value is the name, also when the components give another
