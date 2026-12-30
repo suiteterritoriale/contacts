@@ -16,7 +16,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.postgres.indexes import GinIndex
 from django.core import validators
 from django.core.exceptions import ValidationError
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models.functions import Extract, Greatest, Least, Lower, Power, Upper
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -509,9 +509,9 @@ class Contact(BaseModel):  # pylint: disable=too-many-instance-attributes
         max_length=16, choices=FormOfAddress.choices, blank=True, default=""
     )
     # Names follow vCard: ``full_name`` is FN, the name as displayed, and
-    # the other parts are the optional N components, plus NICKNAME. Only a
-    # name is required, in whatever parts the user knows (see
-    # ContactSerializer.validate).
+    # the other parts are the optional N components, plus NICKNAME. A
+    # contact needs a name, in whatever parts the user knows, or an email
+    # address (see ContactSerializer.validate).
     full_name = models.CharField(blank=True, default="")
     honorific_prefix = models.CharField(
         blank=True,
@@ -869,6 +869,28 @@ class Contact(BaseModel):  # pylint: disable=too-many-instance-attributes
         if self.overlay_of_id and field not in (self.overridden_fields or []):
             return self.overlay_of
         return self
+
+    def overlay_for(self, user: User) -> Contact:
+        """The overlay of *user* on this row, created when it does not exist.
+
+        When a concurrent request creates the same overlay first, the
+        method returns that overlay.
+        """
+        existing = Contact.objects.filter(owner=user, overlay_of=self)
+        if overlay := existing.first():
+            return overlay
+        try:
+            with transaction.atomic():
+                return Contact.objects.create(
+                    owner=user,
+                    overlay_of=self,
+                    organization=user.organization,
+                    overridden_fields=[],
+                )
+        except IntegrityError, ValidationError:
+            if overlay := existing.first():
+                return overlay
+            raise
 
     def merged_value(self, field):
         """Value of *field* in this row's presented (merged) view.

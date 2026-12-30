@@ -9,6 +9,9 @@ from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import transaction
 
+from prometheus_client import Counter
+
+from core import metrics
 from core.enums import Scope
 from core.task_utils import register_task, set_task_progress
 from core.validators import broken_value_rule, validate_photo
@@ -35,6 +38,12 @@ IMPORT_FILE_TTL = 60 * 60
 
 # Hard limit on one import run (milliseconds).
 IMPORT_TIME_LIMIT = 15 * 60 * 1000
+
+IMPORTS = Counter(
+    "contacts_imports_total",
+    "Contact file imports, by file format and result.",
+    ["format", "result"],
+)
 
 
 def dedup_keys(card, uid=""):
@@ -75,7 +84,7 @@ def _rejection(fields):
     """Why this card cannot become a contact, as ``(reason, value)``.
 
     Checks two of the rules that ``ContactSerializer`` applies to a create:
-    the card has a name, and its emails, phones, addresses and URLs obey
+    the card has a name or an email, and its emails, phones, addresses and URLs obey
     the value rules of ``core.validators``. Returns ``("", "")`` when the
     card breaks neither. The creation of the contact can still fail for
     another reason.
@@ -85,13 +94,18 @@ def _rejection(fields):
     ``full_name``. The parsers give safe types and no blank value, so these
     two value rules need no check.
     """
-    if not fields["full_name"].strip():
+    if not fields["full_name"].strip() and not fields.get("emails"):
         return "no_name", ""
     for field in ("emails", "phones", "addresses", "urls"):
         reason, value = broken_value_rule(field, fields.get(field, []))
         if reason:
             return reason, value
     return "", ""
+
+
+def _shown_name(fields: dict) -> str:
+    """The full name of an accepted card, or its first email address."""
+    return fields["full_name"] or fields["emails"][0]["value"]
 
 
 def _quoted(value):
@@ -269,7 +283,7 @@ def import_contacts(user, file_format, data, scope=Scope.PERSONAL):  # pylint: d
                 )
         else:
             if outcome == "skipped" and len(skipped_names) < MAX_SKIPPED_NAMES:
-                skipped_names.append(fields["full_name"])
+                skipped_names.append(_shown_name(fields))
             if uid:
                 uids[uid] = contact_id
 
@@ -429,16 +443,20 @@ def import_contacts_task(user_id, file_format, file_key, scope=Scope.PERSONAL.va
     data = cache.get(file_key)
     cache.delete(file_key)
     if data is None:
+        metrics.count(IMPORTS, format=file_format, result="expired")
         return _failure("The uploaded file expired before it was processed.")
 
     user = User.objects.get(pk=user_id)
     try:
         result = import_contacts(user, file_format, data, Scope(scope))
     except NoKnownColumnError:
+        metrics.count(IMPORTS, format=file_format, result="no_known_column")
         return _failure("The file has no known column.", "no_known_column")
     except Exception:  # pylint: disable=broad-exception-caught
         logger.exception("Import of a %s file failed", file_format)
+        metrics.count(IMPORTS, format=file_format, result="unreadable")
         return _failure("The file could not be read.")
+    metrics.count(IMPORTS, format=file_format, result="success")
     return {"status": "SUCCESS", "result": result, "error": None}
 
 

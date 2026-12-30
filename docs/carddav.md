@@ -212,11 +212,10 @@ corbeille). A card cannot change from a contact into a group or back.
 
 ### Writes
 
-A `PUT` is validated like a REST write: a name required (`FN`, or an `N`
-component other than the prefix; a card without either falls back to its
-first email as `FN`,
-as vCard requires one), the same field
-lengths. A card with only `FN` keeps it whole, it is never split into
+A `PUT` is validated like a REST write: a name (`FN`, or an `N` component
+other than the prefix) or an email required, the same field lengths. An empty
+or absent `FN` is filled from `N`, else from the first email. A card with only
+`FN` keeps it whole, it is never split into
 first and last name. A card that fails, or
 that is not exactly one readable vCard, is refused with `403` and the
 `CARDDAV:valid-address-data` precondition. A body larger than

@@ -26,6 +26,12 @@ import multiprocessing
 import os
 import sys
 
+import django
+
+from configurations.importer import install
+
+from contacts import multiprocess_metrics
+
 # Workaround for Dramatiq + Python 3.14: forkserver (the new default) breaks
 # Dramatiq's Canteen shared-memory mechanism, causing worker processes to never
 # consume messages. See https://github.com/Bogdanp/dramatiq/issues/701
@@ -39,12 +45,18 @@ os.environ.setdefault("DJANGO_CONFIGURATION", "Development")
 # Unset $APP if set by the host (e.g. Scalingo)
 os.environ.pop("APP", None)
 
-from configurations.importer import install  # pylint: disable=wrong-import-position
+# Metrics of several processes go through shared files. prometheus_client
+# checks for this mode only when it is first imported, and django.setup()
+# imports it, so enable the mode before. Skip it for --ping: the healthcheck
+# is a short process that must not leave metric files.
+if (
+    __name__ == "__main__"
+    and "--ping" not in sys.argv[1:]
+    and multiprocess_metrics.is_enabled()
+):
+    multiprocess_metrics.enable()
 
 install(check_options=True)
-
-import django  # pylint: disable=wrong-import-position
-
 django.setup()
 
 from contacts.health import (  # pylint: disable=wrong-import-position
@@ -230,6 +242,9 @@ def main():
     sys.argv = build_argv(args, queues, discover_tasks_modules())
 
     logger.info("Starting worker with queues: %s", ", ".join(queues))
+
+    if multiprocess_metrics.is_enabled():
+        multiprocess_metrics.clear()
 
     import dramatiq.cli  # noqa: PLC0415  # pylint: disable=wrong-import-position
 

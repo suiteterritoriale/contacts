@@ -31,6 +31,7 @@ frontend. The browser only loads the photo URLs of the cards (see
 | `POST /external_api/v1.0/interactions/history/` | the past interactions that another app knows, with a service channel |
 | `GET  /external_api/v1.0/groups/{id}/members/` | expand a group into people, for apps that invite one by one |
 | `POST /external_api/v1.0/contacts/` | "Add as contact": save an address in the user's contacts |
+| `PATCH /external_api/v1.0/contacts/{uid}/` | change a contact of the user with a partial card |
 | `GET  /external_api/v1.0/photos/{token}/` | a photo stored in Contacts, from the signed URL of a card |
 
 The OpenAPI schema is served at `/external_api/v1.0/swagger.json` (UI at
@@ -86,7 +87,8 @@ value is a Python dict literal (`True`, not `true`):
     "channel_kinds": ["email_sent", "email_received", "event_invite"]
   },
   "group_members": {"enabled": True},
-  "contacts": {"enabled": True}
+  "contacts": {"enabled": True},
+  "update_contact": {"enabled": True}
 }
 ```
 
@@ -498,8 +500,35 @@ whole or not at all.
   gets the score of the collected address, if any.
 - **`400`** for an invalid address or the user's own.
 
+To change a contact that exists, use
+[`PATCH /contacts/{uid}/`](#patch-contactsuid).
+
 A new contact gets a one-time boost in the ranking (`added_as_contact`):
 saving someone says they matter.
+
+### `PATCH /contacts/{uid}/`
+
+Changes a contact of the user. The body is a partial card, with the
+properties of [Cards](#cards-jscontact):
+
+```json
+{"name": {"full": "Robert Martin"},
+ "titles": {"t1": {"kind": "title", "name": "Conseiller municipal"}}}
+```
+
+- A property in the body replaces the old value as a whole: `emails` replaces
+  all the addresses. `null` clears it. The other properties do not change.
+- `name.full` alone changes only the displayed name, because Contacts cannot
+  know which word is the family name. The old components stay, and a person
+  with a family name stays sorted by it. To change them, also send
+  `name.components`.
+- `phones`, `addresses` and `links` are refused: the cards do not show them,
+  so an app could delete values that it does not know.
+
+The answer is the changed card. When the user cannot edit the contact (synced,
+or the organization's), the change goes in the user's own copy, and the card has
+the `uid` of this copy. A contact must keep a name or an email address, else the
+answer is `400`.
 
 ### `GET /groups/{id}/members/`
 
@@ -672,8 +701,9 @@ mapper) in the admin console, or start Keycloak from a fresh database.
 
 ## Transactions for external activity
 
-Interaction reports and "Add as contact" requests for the same user run one at
-a time, so concurrent additions of the same address reuse the saved contact.
+Interaction reports, "Add as contact" requests and contact changes for the
+same user run one at a time, so concurrent additions of the same address
+reuse the saved contact.
 A report commits all its picks together, or none if it fails.
 A deleted, inactive or moved user is refused with a 403; the caller must
 reauthorize before retrying.

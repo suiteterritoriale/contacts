@@ -202,6 +202,7 @@ dependencies = [
     { name = "django-dramatiq" },
     { name = "django-fernet-encrypted-fields" },
     { name = "django-lasuite", extra = ["configuration", "oidc-login", "oidc-resource-server"] },
+    { name = "django-prometheus" },
     { name = "django-redis" },
     { name = "djangorestframework" },
     { name = "dramatiq", extra = ["redis"] },
@@ -210,6 +211,7 @@ dependencies = [
     { name = "gunicorn" },
     { name = "mozilla-django-oidc" },
     { name = "phonenumberslite" },
+    { name = "prometheus-client" },
     { name = "psycopg", extra = ["binary"] },
     { name = "redis" },
     { name = "requests" },
@@ -257,6 +259,7 @@ requires-dist = [
     { name = "django-extensions", marker = "extra == 'dev'", specifier = "==4.1" },
     { name = "django-fernet-encrypted-fields", specifier = ">=0.2" },
     { name = "django-lasuite", extras = ["configuration", "oidc-login", "oidc-resource-server"], specifier = "==1.1.0" },
+    { name = "django-prometheus", specifier = "==2.5.0" },
     { name = "django-redis", specifier = "==6.0.0" },
     { name = "djangorestframework", specifier = "==3.18.3" },
     { name = "dramatiq", extras = ["redis"], specifier = "==1.17.1" },
@@ -271,6 +274,7 @@ requires-dist = [
     { name = "mozilla-django-oidc", specifier = "==4.0.1" },
     { name = "phonenumberslite", specifier = "==9.0.40" },
     { name = "pip-audit", marker = "extra == 'dev'", specifier = "==2.9.0" },
+    { name = "prometheus-client", specifier = "==0.24.1" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.3" },
     { name = "pyfakefs", marker = "extra == 'dev'", specifier = "==5.10.2" },
     { name = "pylint", marker = "extra == 'dev'", specifier = "==4.0.4" },
@@ -548,6 +552,19 @@ oidc-resource-server = [
     { name = "joserfc" },
     { name = "mozilla-django-oidc" },
     { name = "requests" },
+]
+
+[[package]]
+name = "django-prometheus"
+version = "2.5.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+    { name = "prometheus-client" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7b/c7/dc39c4c19f7b35e827a486d08376de1fad31c50decb26c56e32668314f13/django_prometheus-2.5.0.tar.gz", hash = "sha256:4837b3c3734d8350880839ab8235aafd250b668c348e159d4aecc3cbefeee53e", size = 26465, upload-time = "2026-05-26T19:04:00.77Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5d/5d/6ec3083ba69545696c962ae505a0e52e280e7592d4c278c2f3803cabb688/django_prometheus-2.5.0-py2.py3-none-any.whl", hash = "sha256:f15efb526cd53f9cf12da72dc55506322f5566b017a819ff27be1da302303134", size = 31801, upload-time = "2026-05-26T19:03:59.505Z" },
 ]
 
 [[package]]

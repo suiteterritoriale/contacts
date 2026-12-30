@@ -11,8 +11,11 @@ authentication (its signed URL is the access control).
 """
 
 import logging
+import uuid
+from typing import Any
 
 from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import OperationalError, connection, transaction
 from django.db.models import Exists, OuterRef, Q
 from django.http import Http404, HttpRequest, HttpResponse
@@ -21,17 +24,19 @@ from django.views.decorators.http import require_safe
 
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from lasuite.oidc_resource_server.authentication import ResourceServerAuthentication
+from prometheus_client import Counter
 from rest_framework import exceptions, response, status, views
 from rest_framework.request import Request
 
-from core import models
+from core import metrics, models
 from core.api.permissions import IsEntitledToAccess, channel_scope
+from core.api.serializers import ContactSerializer
 from core.api.viewsets import Pagination
 from core.authentication.channel import (
     ChannelApiKeyAuthentication,
     resolve_acting_user,
 )
-from core.enums import ChannelScope, Scope
+from core.enums import ChannelScope, ChannelScopeLevel, Scope
 from core.services import (
     address_book,
     correspondents,
@@ -48,6 +53,12 @@ from .throttles import ExternalRateThrottle
 
 logger = logging.getLogger(__name__)
 
+EXTERNAL_API_REQUESTS = Counter(
+    "contacts_external_api_requests_total",
+    "Answers of the external API views, by client application, endpoint and status.",
+    ["client", "endpoint", "status"],
+)
+
 
 class SearchTimeout(exceptions.APIException):
     """The search took longer than its database budget."""
@@ -63,6 +74,39 @@ class ExternalAPIView(views.APIView):
     authentication_classes = [ResourceServerAuthentication]
     permission_classes = [ResourceServerClientPermission, IsEntitledToAccess]
     throttle_classes = [ExternalRateThrottle]
+
+    # The caller in the metrics, once its authentication succeeds.
+    metrics_client = "unknown"
+
+    def perform_authentication(self, request: Request) -> None:
+        super().perform_authentication(request)
+        self.metrics_client = _metrics_client(request)
+
+    def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        answer = super().dispatch(request, *args, **kwargs)
+        metrics.count(
+            EXTERNAL_API_REQUESTS,
+            client=self.metrics_client,
+            endpoint=request.resolver_match.view_name,
+            status=answer.status_code,
+        )
+        return answer
+
+
+def _metrics_client(request: Request) -> str:
+    """Name the authenticated caller of an external API request in the metrics.
+
+    The name is the audience of an allowed token, or the name of a service
+    channel. Users name their own channels, so these share one name.
+    """
+    if isinstance(request.auth, models.Channel):
+        if request.auth.scope_level == ChannelScopeLevel.USER:
+            return "channel"
+        return f"channel:{request.auth.name}"
+    audience = getattr(request, "resource_server_token_audience", None)
+    if audience in settings.OIDC_RS_ALLOWED_AUDIENCES:
+        return audience
+    return "unknown"
 
 
 class SearchView(ExternalAPIView):
@@ -237,7 +281,8 @@ class AddContactView(ExternalAPIView):
         ``201`` with the new contact, or ``200`` with the contact the user
         already sees under that address (their own or the organization's):
         calling twice is harmless. A new contact gets a one-time boost in
-        the ranking (the ``added_as_contact`` kind).
+        the ranking (the ``added_as_contact`` kind). A known contact does not
+        change: ``PATCH /contacts/{uid}/`` changes it.
         """
         body = serializers.AddContactSerializer(data=request.data)
         body.is_valid(raise_exception=True)
@@ -272,6 +317,139 @@ class AddContactView(ExternalAPIView):
             jscontact.contact_card(contact),
             status=status.HTTP_201_CREATED,
         )
+
+
+class UpdateContactView(ExternalAPIView):
+    """Change a contact of the user with a partial JSContact card."""
+
+    throttle_scope = "external_contacts"
+
+    @extend_schema(
+        operation_id="external_update_contact",
+        request=serializers.ContactCardPatchSerializer,
+        responses=serializers.ContactCardSerializer,
+        tags=["external"],
+    )
+    def patch(self, request: Request, uid: str) -> response.Response:
+        """Replace the properties in the body, and return the merged card.
+
+        Each property in the body replaces the value of the contact as a
+        whole, and ``null`` clears it. A property that is not in the body
+        does not change. Exceptions for ``name``: its components also set the
+        form of address, and ``full`` without components changes only the
+        displayed name.
+
+        A contact the user can't edit (synced, or the organization's for a
+        user who is not an administrator) is changed in the user's own copy
+        (an overlay). The response is the card that the user sees: it has the
+        uid of the copy when there is one, else the uid of the contact.
+
+        The fields of the body are compared with the current card. Only the
+        fields that are different are written. Thus an overlay keeps the
+        live value of the other fields. A body that changes nothing writes
+        nothing and creates no copy. A card that the client got before can
+        overwrite changes made since then.
+        """
+        try:
+            fields = jscontact.contact_fields(request.data)
+        except DjangoValidationError as exc:
+            raise exceptions.ValidationError(
+                exc.message_dict if hasattr(exc, "error_dict") else exc.messages
+            ) from exc
+        user = request.user
+        with user_transactions.serialize_for_user(user):
+            target = self._get_contact_for_update(user, uid)
+            # A trashed overlay hides its parent, also from an administrator.
+            overlay = self._get_overlay_for_update(user, target)
+            writable = target.is_writable(user)
+            contact = target if writable else overlay or target
+            card = jscontact.contact_card(contact)
+            current = {
+                field: contact.merged_value(field)
+                for field in ("full_name", *models.NAME_PARTS)
+            }
+            fields = jscontact.changed_fields(request.data, fields, card, current)
+            if not fields:
+                return response.Response(card)
+            if not writable and overlay is None:
+                contact = self._get_overlay_for_update(user, target, create=True)
+            serializer = ContactSerializer(
+                contact,
+                data=fields,
+                partial=True,
+                context={"request": request, "acting_user": user},
+            )
+            if not serializer.is_valid():
+                raise exceptions.ValidationError(
+                    jscontact.card_errors(serializer.errors, request.data)
+                )
+            serializer.save()
+        return response.Response(jscontact.contact_card(serializer.instance))
+
+    @staticmethod
+    def _get_contact_for_update(user: models.User, uid: str) -> models.Contact:
+        """The row of the card *uid*, locked. A trashed row is not found.
+
+        Call it inside ``serialize_for_user``: the user lock comes before
+        the row lock.
+
+        The parent of an overlay is locked before the overlay. A save of the
+        parent also writes the search fields of its overlays: it must not
+        use the old values of an overlay that this transaction changes.
+
+        The locks are ``no_key``, to prevent a deadlock. A concurrent insert
+        of a row that refers to the contact, such as a group membership, can
+        hold a lock that this transaction needs. It must not wait for the
+        contact.
+        """
+        try:
+            row_id = uuid.UUID(jscontact.parse_uid(uid))
+        except ValueError as exc:
+            raise exceptions.NotFound("Contact not found.") from exc
+        rows = models.Contact.objects.visible_to(user).filter(
+            pk=row_id, deleted_at__isnull=True
+        )
+        found = rows.order_by().values("overlay_of_id").first()
+        if found is None:
+            raise exceptions.NotFound("Contact not found.")
+        parent_id = found["overlay_of_id"]
+        if parent_id is not None:
+            parent = models.Contact.objects.select_for_update(no_key=True).filter(
+                pk=parent_id
+            )
+            parent.order_by().values_list("pk", flat=True).first()
+        contact = (
+            rows.select_for_update(of=("self",), no_key=True)
+            .select_related("overlay_of")
+            .first()
+        )
+        if contact is None or contact.overlay_of_id != parent_id:
+            raise exceptions.NotFound("Contact not found.")
+        return contact
+
+    @staticmethod
+    def _get_overlay_for_update(
+        user: models.User, parent: models.Contact, *, create: bool = False
+    ) -> models.Contact | None:
+        """The overlay of *user* on *parent*, locked, or None.
+
+        Lock *parent* first: the parent lock comes before the overlay lock.
+        With *create*, a missing overlay is created. A trashed overlay is
+        not found: the user does not see the card.
+        """
+        if create:
+            parent.overlay_for(user)
+        overlay = (
+            models.Contact.objects.select_for_update(of=("self",), no_key=True)
+            .filter(owner=user, overlay_of=parent)
+            .first()
+        )
+        if overlay is None:
+            return None
+        if overlay.deleted_at is not None:
+            raise exceptions.NotFound("Contact not found.")
+        overlay.overlay_of = parent
+        return overlay
 
 
 class GroupMembersPagination(Pagination):

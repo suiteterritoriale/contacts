@@ -16,8 +16,8 @@ read-only rows provisioned from an external source, with per-user
 **overlays** (fork) so
 local edits don't break the link; trash (corbeille); channel API keys for
 services and CardDAV devices; async vCard/CSV import; `/external_api/`
-search, interactions ("+1" ranking with decay), "Add as contact" and group
-members for other Suite apps (docs/resource_server.md).
+search, interactions ("+1" ranking with decay), "Add as contact", contact
+changes and group members for other Suite apps (docs/resource_server.md).
 
 ## Common Commands
 
@@ -94,7 +94,7 @@ make test-front         # vitest
   `backend.defaults`, never `backend.local`); use `bin/pytest`.
 - Channel API keys are hashed at rest; raw keys are returned exactly once.
 - Resolve an email to the user's effective card with `core.services.address_book.find`.
-  External interaction reports and "Add as contact" use
+  External interaction reports, "Add as contact" and contact changes use
   `user_transactions.serialize_for_user` before reads and writes. This per-user lock
   does not cover ordinary contact writes; see the helper's docstring for lock order.
 - Type new Python functions and changed signatures (arguments and return value).

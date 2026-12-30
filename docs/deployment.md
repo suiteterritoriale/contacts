@@ -1,5 +1,8 @@
 # Deployment
 
+This page is the reference of the images and their settings. To install
+Contacts, start with the [self-hosting guide](self-hosting.md).
+
 ## Frontend proxy (Caddy)
 
 The frontend production image (`frontend-production` stage of
@@ -99,6 +102,31 @@ in the middle of an import fails when the import needs more than 5 seconds
 to end. Docker marks the container unhealthy only after `retries` failed
 probes in a row (3 by default). With the default retry count, one isolated
 failed probe does not mark the container unhealthy.
+
+## Metrics
+
+Contacts gives Prometheus metrics. Set the variables on the backend and on
+the worker.
+
+| Variable | Default | Description |
+| -------- | ------- | ----------- |
+| `PROMETHEUS_METRICS_ENABLED` | `False` | Turns the metrics on. |
+| `PROMETHEUS_API_KEY` | _(unset)_ | Key of the backend endpoint. Without it, the endpoint refuses all requests. |
+
+The backend serves `/api/v1.0/prometheus/metrics`. The scraper sends the key
+in an `Authorization: Bearer <PROMETHEUS_API_KEY>` header.
+
+The worker serves its metrics on port `9191`, without authentication. Do not
+publish this port.
+
+The backend reads `dramatiq_queue_messages`, `contacts_users` and
+`contacts_active_users` from Redis and from the database at each scrape.
+Thus, all backend containers give the same values: use `max` on these
+metrics, not `sum`. When Redis or the database fails, the scrape does not
+give them.
+
+The processes write their metrics to files in `/tmp`. Each container needs
+its own writable `/tmp`.
 
 ## Legal pages
 

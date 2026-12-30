@@ -1,6 +1,5 @@
 /**
- * Create or edit a contact: identity (a name required, in whatever parts
- * are known), coordinates, organization, labels, notes.
+ * Create or edit a contact. A contact needs a name or an email address.
  */
 
 import clsx from "clsx";
@@ -275,6 +274,7 @@ export const ContactFormModal = ({
   const [emails, setEmails] = useState<TypedValue[]>(
     initial.emails?.length ? initial.emails : [{ type: "work", value: "" }],
   );
+  const hasEmail = emails.some(({ value }) => value.trim());
   const [phones, setPhones] = useState<TypedValue[]>(
     contact?.phones?.length ? contact.phones : [{ type: "work", value: "" }],
   );
@@ -382,7 +382,7 @@ export const ContactFormModal = ({
           <Button
             color="brand"
             onClick={() => void handleSave()}
-            disabled={isPending || !displayedName}
+            disabled={isPending || (!displayedName && !hasEmail)}
             data-testid="save-contact-button"
           >
             {t("common.save")}
@@ -484,7 +484,7 @@ export const ContactFormModal = ({
         {isOrg && (
           <>
             <Input
-              label={`${t("contacts.form.orgName")} *`}
+              label={t("contacts.form.orgName")}
               value={fullName}
               fullWidth
               data-testid="contact-full-name"
@@ -565,7 +565,7 @@ export const ContactFormModal = ({
         )}
         {!isOrg && (
           <Input
-            label={`${t("contacts.form.fullName")} *`}
+            label={t("contacts.form.fullName")}
             text={t("contacts.form.fullNameHint")}
             value={isFullNameCustom ? fullName : composedName}
             fullWidth

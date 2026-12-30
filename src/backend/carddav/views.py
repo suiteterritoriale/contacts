@@ -47,6 +47,7 @@ from core.services.vcf import (
 
 from carddav import groups, me_card, storage
 from carddav.auth import AuthError, ForbiddenError, authenticate, check_scope
+from carddav.constants import ALLOWED_METHODS
 from carddav.models import CardName
 from carddav.organizations import read_update
 from carddav.query import UnsupportedFilterError, compile_filter
@@ -69,17 +70,6 @@ from carddav.xml import (
 )
 
 logger = logging.getLogger(__name__)
-
-ALLOWED_METHODS = (
-    "OPTIONS",
-    "PROPFIND",
-    "PROPPATCH",
-    "REPORT",
-    "GET",
-    "PUT",
-    "DELETE",
-    "HEAD",
-)
 
 XML_CONTENT_TYPE = 'application/xml; charset="utf-8"'
 VCARD_CONTENT_TYPE = 'text/vcard; charset="utf-8"'

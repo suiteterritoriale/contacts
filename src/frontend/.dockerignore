@@ -9,6 +9,7 @@
 
 # Development/test cache & configurations
 .cache
+.pnpm-store
 .coverage
 .git
 .vscode
