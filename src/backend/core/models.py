@@ -1469,13 +1469,13 @@ class Channel(BaseModel):
             raise ValidationError({"settings": "Settings must be an object."})
         scopes = self.settings.get("scopes", [])
         self.validate_scopes(self.type, scopes)
-        if ChannelScope.USERS_CREATE.value in scopes and (
+        if ChannelScope.INTERACTIONS_CREATE_USER.value in scopes and (
             level != ChannelScopeLevel.GLOBAL
             or ChannelScope.INTERACTIONS_WRITE.value not in scopes
         ):
             raise ValidationError(
                 {
-                    "scopes": "users:create needs scope_level=global and "
+                    "scopes": "interactions:create_user needs scope_level=global and "
                     "the interactions:write scope."
                 }
             )

@@ -37,7 +37,9 @@ def fixture_identity_provider(settings):
 
 def _channel(*scopes, **fields):
     return factories.ChannelFactory(
-        settings={"scopes": list(scopes or ("interactions:write", "users:create"))},
+        settings={
+            "scopes": list(scopes or ("interactions:write", "interactions:create_user"))
+        },
         **{
             "user": None,
             "organization": None,
@@ -237,7 +239,7 @@ def test_an_invalid_identity_creates_no_user(body):
     assert not models.User.objects.exists()
 
 
-def test_a_channel_without_users_create_creates_no_user():
+def test_a_channel_without_create_user_creates_no_user():
     """interactions:write alone creates nobody."""
     response = _post(HISTORY, _channel("interactions:write"), "bob@example.org")
 
@@ -254,7 +256,7 @@ def test_an_organization_channel_creates_no_user():
     )
     # The model refuses this scope here. update() does not validate.
     models.Channel.objects.update(
-        settings={"scopes": ["interactions:write", "users:create"]}
+        settings={"scopes": ["interactions:write", "interactions:create_user"]}
     )
 
     assert _refused(_post(HISTORY, channel, "bob@example.org"))
@@ -262,31 +264,31 @@ def test_an_organization_channel_creates_no_user():
 
 
 @pytest.mark.parametrize("level", ["user", "organization"])
-def test_users_create_needs_a_global_channel(level):
-    """Only a global channel can have the users:create scope."""
+def test_create_user_needs_a_global_channel(level):
+    """Only a global channel can have the interactions:create_user scope."""
     user = factories.UserFactory()
     target = {"organization": user.organization}
     if level == "user":
         target["user"] = user
 
-    with pytest.raises(ValidationError, match="users:create needs"):
+    with pytest.raises(ValidationError, match="interactions:create_user needs"):
         _channel(scope_level=level, **target)
 
 
-def test_users_create_needs_interactions_write():
+def test_create_user_needs_interactions_write():
     """The scope has no effect without the reports."""
-    with pytest.raises(ValidationError, match="users:create needs"):
-        _channel("users:create")
+    with pytest.raises(ValidationError, match="interactions:create_user needs"):
+        _channel("interactions:create_user")
 
 
-def test_a_user_cannot_give_users_create_to_their_own_channel():
+def test_a_user_cannot_give_create_user_to_their_own_channel():
     """The API refuses the scope with a 400, at the creation and at a change."""
     client = APIClient()
     client.force_login(factories.UserFactory())
     body = {"name": "mine", "type": "api_key", "scopes": ["interactions:write"]}
     created = client.post("/api/v1.0/channels/", body, format="json")
     assert created.status_code == 201, created.content
-    refused = {"scopes": ["interactions:write", "users:create"]}
+    refused = {"scopes": ["interactions:write", "interactions:create_user"]}
 
     creation = client.post("/api/v1.0/channels/", {**body, **refused}, format="json")
     change = client.patch(

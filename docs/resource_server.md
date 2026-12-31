@@ -389,7 +389,7 @@ A user gets an account at their first visit: a login, or the first call with
 their token. Before that, a report for them is refused (`unknown_user`). A
 channel can create the account ahead when all of these hold:
 
-- it is a `global` channel, with the `users:create` scope next to
+- it is a `global` channel, with the `interactions:create_user` scope next to
   `interactions:write`;
 - the call gives the user's `sub`, and their email in `on_behalf_of`;
 - the kind [collects](#interaction-kinds). `email_received` does not: a spam
@@ -398,7 +398,7 @@ channel can create the account ahead when all of these hold:
 
 ```bash
 python manage.py create_channel --name "Messages interactions" \
-  --scope-level global --scopes interactions:write,users:create
+  --scope-level global --scopes interactions:write,interactions:create_user
 ```
 
 This user has no [organization](organizations.md), so they see no directory and
@@ -412,9 +412,9 @@ with the token of the user then completes the account, and the user does not
 have to open Contacts. When it is off, their token gets a `401` until they log
 in to Contacts.
 
-**Before you grant `users:create`**, check that the calling app and Contacts
-get the same `sub` for the same person. With different ones, the first login
-finds the account by email only. When
+**Before you grant `interactions:create_user`**, check that the calling app and
+Contacts get the same `sub` for the same person. With different ones, the first
+login finds the account by email only. When
 `OIDC_FALLBACK_TO_EMAIL_FOR_IDENTIFICATION` is off, that login is refused: the
 account created ahead locks the person out of Contacts.
 

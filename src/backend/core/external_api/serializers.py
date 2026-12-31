@@ -380,7 +380,7 @@ class ReportSerializer(serializers.Serializer):
         required=False,
         help_text="Service channels only: the sub of the on_behalf_of user at "
         "the identity provider. It comes before their email. A channel with "
-        "the users:create scope needs it to create an unknown user.",
+        "the interactions:create_user scope needs it to create an unknown user.",
     )
 
     def validate_kind(self, value):

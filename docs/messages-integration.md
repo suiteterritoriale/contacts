@@ -40,7 +40,7 @@ python manage.py create_channel --name "Messages interactions" \
 It can also give the emails sent before, or those of an imported mailbox, with
 [`POST /external_api/v1.0/interactions/history/`](resource_server.md#post-interactionshistory).
 A call can be sent again without any effect. To report for users who never
-came to Contacts, the channel also needs `users:create`: read
+came to Contacts, the channel also needs `interactions:create_user`: read
 [the conditions](resource_server.md#users-who-never-came-to-contacts) first.
 
 An "Add to contacts" button on a sender calls

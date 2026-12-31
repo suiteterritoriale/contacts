@@ -51,7 +51,7 @@ class ChannelScope(StrEnum):
     INTERACTIONS_WRITE = "interactions:write"
     # Create the unknown on_behalf_of user of a report, ahead of their first
     # visit. For global channels, next to interactions:write.
-    USERS_CREATE = "users:create"
+    INTERACTIONS_CREATE_USER = "interactions:create_user"
     CARDDAV_READ = "carddav:read"
     CARDDAV_WRITE = "carddav:write"
 
@@ -64,7 +64,7 @@ CHANNEL_TYPE_SCOPES = {
             ChannelScope.CONTACTS_READ,
             ChannelScope.GROUPS_READ,
             ChannelScope.INTERACTIONS_WRITE,
-            ChannelScope.USERS_CREATE,
+            ChannelScope.INTERACTIONS_CREATE_USER,
         }
     ),
     ChannelType.CARDDAV: frozenset(

@@ -119,14 +119,14 @@ def _create_ahead(
 ) -> models.User | None:
     """The new user of *sub*, before their first visit, or None.
 
-    Only a global channel with the ``users:create`` scope creates one. They
-    have no organization until they come: their login or token then completes
-    them (``OIDCAuthenticationBackend.post_get_or_create_user``). A known
-    sub or email, even of an inactive user, creates nothing.
+    Only a global channel with the ``interactions:create_user`` scope creates
+    one. They have no organization until they come: their login or token then
+    completes them (``OIDCAuthenticationBackend.post_get_or_create_user``). A
+    known sub or email, even of an inactive user, creates nothing.
     """
     if (
         channel.scope_level != ChannelScopeLevel.GLOBAL
-        or ChannelScope.USERS_CREATE.value not in channel.scopes
+        or ChannelScope.INTERACTIONS_CREATE_USER.value not in channel.scopes
         or not sub
         or models.User.objects.filter(Q(sub=sub) | Q(email__iexact=email)).exists()
     ):
