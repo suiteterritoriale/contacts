@@ -9,6 +9,7 @@ keystroke, so a successful introspection is reused for a short while.
 import hashlib
 import logging
 import time
+from typing import Any
 from urllib.parse import quote_plus
 
 from django.conf import settings
@@ -24,6 +25,8 @@ from requests.exceptions import ConnectionError as RequestsConnectionError
 from requests.exceptions import HTTPError, Timeout
 from rest_framework import status
 from rest_framework.exceptions import APIException, AuthenticationFailed
+
+from core.models import User
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +123,20 @@ class ContactsResourceServerBackend(ResourceServerBackend):
         if ttl > 0:
             cache.set(key, user_info, ttl)
         return user_info
+
+    def get_user(
+        self, access_token: str, id_token: str | None, payload: dict[str, Any]
+    ) -> User | None:
+        """The user of the token, or None for one who never came to Contacts.
+
+        A user that another app created ahead has no organization yet. They
+        are unknown here, so that ``get_or_create_user`` reads the userinfo:
+        it finds them by sub and completes them.
+        """
+        user = super().get_user(access_token, id_token, payload)
+        if user is not None and user.organization_id is None:
+            return None
+        return user
 
     def get_or_create_user(self, access_token, id_token, payload):
         """Return the user of the token. Create the user for an allowed app only.

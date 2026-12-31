@@ -49,6 +49,9 @@ class ChannelScope(StrEnum):
     # Report interactions (emails received...) for the on_behalf_of user,
     # on /external_api/v1.0/interactions/.
     INTERACTIONS_WRITE = "interactions:write"
+    # Create the unknown on_behalf_of user of a report, ahead of their first
+    # visit. For global channels, next to interactions:write.
+    INTERACTIONS_CREATE_USER = "interactions:create_user"
     CARDDAV_READ = "carddav:read"
     CARDDAV_WRITE = "carddav:write"
 
@@ -61,6 +64,7 @@ CHANNEL_TYPE_SCOPES = {
             ChannelScope.CONTACTS_READ,
             ChannelScope.GROUPS_READ,
             ChannelScope.INTERACTIONS_WRITE,
+            ChannelScope.INTERACTIONS_CREATE_USER,
         }
     ),
     ChannelType.CARDDAV: frozenset(

@@ -13,7 +13,19 @@ from . import views
 ENDPOINTS = {
     "search": path("search/", views.SearchView.as_view(), name="external-search"),
     "interactions": path(
-        "interactions/", views.InteractionsView.as_view(), name="external-interactions"
+        "interactions/",
+        include(
+            [
+                path(
+                    "", views.InteractionsView.as_view(), name="external-interactions"
+                ),
+                path(
+                    "history/",
+                    views.InteractionsHistoryView.as_view(),
+                    name="external-interactions-history",
+                ),
+            ]
+        ),
     ),
     "contacts": path(
         "contacts/", views.AddContactView.as_view(), name="external-add-contact"

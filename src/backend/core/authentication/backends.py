@@ -71,7 +71,14 @@ def _move_user_data(user, old_org_id, new_org):
     Personal contacts, groups and user channels follow the user. Overlays
     of rows from the old organization, and links to its rows (group
     memberships, favorites), are dropped: those rows are no longer visible.
+
+    A user created ahead comes from no organization, and has nothing to carry
+    over. Two first visits can run at the same time: *user* can then be out
+    of date, and the filters below would match NULL, which is every contact
+    that the user added since the other visit.
     """
+    if old_org_id is None:
+        return
     Contact.objects.filter(owner=user, overlay_of__organization_id=old_org_id).delete()
     Contact.objects.filter(owner=user).update(organization=new_org)
     ContactGroup.objects.filter(owner=user).update(organization=new_org)
@@ -173,7 +180,8 @@ class OIDCAuthenticationBackend(LaSuiteOIDCAuthenticationBackend):
     def create_user(self, claims):
         """Create a new user, resolving their organization first.
 
-        Organization is NOT NULL, so we must resolve it before the initial save.
+        Only a user created ahead by another app has no organization: here it
+        is known, so it is resolved before the initial save.
         The org claim is surfaced at the top level of ``claims`` by
         ``get_extra_claims`` so we can read it here. It is left out of what
         ``super().create_user`` gets, which passes every key to ``User(...)``,
@@ -194,13 +202,16 @@ class OIDCAuthenticationBackend(LaSuiteOIDCAuthenticationBackend):
     def post_get_or_create_user(self, user, claims, is_new_user):
         """Warm the entitlements cache and resolve organization on login.
 
-        A new user also gets the predefined labels. The correspondent of the
-        user's own address goes away: the login can change that address.
+        On their first visit, a user also gets the predefined labels: a new
+        user, or one that another app created ahead, without an organization.
+        That one is refused while their organization is not known. The
+        correspondent of the user's own address goes away: the login can
+        change that address.
         """
         if user is None:
             # No match and OIDC_CREATE_USER is off.
             return
-        if is_new_user:
+        if is_new_user or user.organization_id is None:
             ContactLabel.ensure_defaults(user)
         entitlements = {}
         try:
@@ -213,4 +224,9 @@ class OIDCAuthenticationBackend(LaSuiteOIDCAuthenticationBackend):
             )
 
         resolve_organization(user, claims, entitlements)
+        if user.organization_id is None:
+            raise SuspiciousOperation(
+                "Cannot admit a user without an organization "
+                "(no org claim and no email domain)"
+            )
         correspondents.forget_own_address(user)

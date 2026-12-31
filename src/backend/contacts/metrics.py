@@ -147,7 +147,11 @@ class UsersCollector:
                     cursor.execute(
                         "SET LOCAL statement_timeout = %s", [STATEMENT_TIMEOUT]
                     )
-                counts = models.User.objects.filter(is_active=True).aggregate(
+                # Another app can create a user before their first visit. This
+                # user has no organization until then, and does not count.
+                counts = models.User.objects.filter(
+                    is_active=True, organization__isnull=False
+                ).aggregate(
                     total=Count("pk"),
                     **{
                         f"active_{days}": Count(
@@ -160,7 +164,9 @@ class UsersCollector:
             logger.warning("Could not count the users.", exc_info=True)
             return
         yield GaugeMetricFamily(
-            "contacts_users", "Active user accounts.", value=counts["total"]
+            "contacts_users",
+            "Active user accounts, without those that wait for a first visit.",
+            value=counts["total"],
         )
         active = GaugeMetricFamily(
             "contacts_active_users",

@@ -1,9 +1,13 @@
 # Organizations
 
-Every user belongs to exactly one `Organization`, created automatically on
-first login. Organizations are the scoping unit for everything in contacts:
+Every user who came to Contacts belongs to exactly one `Organization`, created
+automatically on first login. Organizations are the scoping unit for everything in contacts:
 org-wide directory rows, organization-bound channels, and what the
 [external API](resource_server.md) suggests to other Suite apps.
+
+A user can exist before their first visit, when another app reports what they
+do (see [Users who never came to Contacts](resource_server.md#users-who-never-came-to-contacts)).
+They have no organization until then: `User.organization` is empty.
 
 ## Resolving the organization identifier
 
@@ -20,7 +24,9 @@ The org `external_id` comes from exactly one source, picked by
 The identifier is resolved again on **every login**, not only the first:
 
 - On first login, a missing identifier (claim absent, or no email) refuses
-  the login: the user cannot be created without an organization.
+  the login: the user cannot be created without an organization. A user
+  created ahead by another app is refused in the same way, and stays without
+  an organization.
 - On later logins, a missing identifier is logged as an error and the user
   keeps their current organization.
 - When the identifier changed, the user moves to the matching organization

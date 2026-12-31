@@ -81,6 +81,11 @@ def authenticate(request):
         raise AuthError("invalid credentials")
 
     user = _resolve_user(channel, email)
+    if user.organization_id is None:
+        # Another app created them ahead (channel scope
+        # interactions:create_user). A contact needs an organization: unknown
+        # here until their first visit.
+        raise ForbiddenError("unknown user")
     _check_entitled(user)
     channel.mark_used()
     return user, channel

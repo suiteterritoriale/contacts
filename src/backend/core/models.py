@@ -17,7 +17,7 @@ from django.contrib.postgres.indexes import GinIndex
 from django.core import validators
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, models, transaction
-from django.db.models.functions import Extract, Lower, Power, Upper
+from django.db.models.functions import Extract, Greatest, Least, Lower, Power, Upper
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -91,7 +91,8 @@ class Organization(BaseModel):
     Every user belongs to exactly one organization, determined by their
     email domain (default) or a configurable OIDC claim (e.g. ``siret``
     via the ``OIDC_USERINFO_ORGANIZATION_CLAIM`` setting). Orgs are
-    created automatically on first login.
+    created automatically on first login. Only a user that another app
+    created ahead has none, until their first visit.
     """
 
     name = models.CharField(max_length=200, blank=True, default="")
@@ -223,8 +224,13 @@ class User(AbstractBaseUser, BaseModel, auth_models.PermissionsMixin):
     organization = models.ForeignKey(
         Organization,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="members",
-        help_text="The organization this user belongs to.",
+        help_text=(
+            "The organization this user belongs to. Empty until their first "
+            "visit when another app created them."
+        ),
     )
 
     claims = models.JSONField(
@@ -1461,7 +1467,18 @@ class Channel(BaseModel):
             )
         if not isinstance(self.settings, dict):
             raise ValidationError({"settings": "Settings must be an object."})
-        self.validate_scopes(self.type, self.settings.get("scopes", []))
+        scopes = self.settings.get("scopes", [])
+        self.validate_scopes(self.type, scopes)
+        if ChannelScope.INTERACTIONS_CREATE_USER.value in scopes and (
+            level != ChannelScopeLevel.GLOBAL
+            or ChannelScope.INTERACTIONS_WRITE.value not in scopes
+        ):
+            raise ValidationError(
+                {
+                    "scopes": "interactions:create_user needs scope_level=global and "
+                    "the interactions:write scope."
+                }
+            )
 
     def generate_api_key(self):
         """Generate a new API key, store its hash, and return the raw key.
@@ -1610,19 +1627,33 @@ class Correspondent(BaseModel):
 class InteractionQuerySet(models.QuerySet):
     """Interactions, with their rank decayed to now."""
 
+    # With the exponent at most 1000 (a factor of about 1e-301), the rank of a
+    # score above this one still fits in a double.
+    MIN_RANKED_SCORE = 1e-20
+
     def with_rank(self, now=None):
         """Annotate ``rank``: the stored score decayed to *now*.
 
         ``score × 0.5 ^ (seconds since last pick / half-life in seconds)``,
-        computed in SQL so rows can be ordered by it.
+        computed in SQL so rows can be ordered by it. The exponent is kept
+        between 0 and 1000, and a score under ``MIN_RANKED_SCORE`` ranks 0:
+        the date of an imported email can be any, and PostgreSQL refuses a
+        power or a product that is too large or too small.
         """
         now = now or timezone.now()
         half_life = settings.INTERACTION_HALF_LIFE_DAYS * 86400
         age = models.Value(now.timestamp()) - Extract("last_interaction_at", "epoch")
+        decayed = models.F("score") * Power(
+            models.Value(0.5),
+            Least(
+                Greatest(age / models.Value(float(half_life)), models.Value(0.0)),
+                models.Value(1000.0),
+            ),
+        )
         return self.annotate(
-            rank=models.ExpressionWrapper(
-                models.F("score")
-                * Power(models.Value(0.5), age / models.Value(float(half_life))),
+            rank=models.Case(
+                models.When(score__lt=self.MIN_RANKED_SCORE, then=models.Value(0.0)),
+                default=decayed,
                 output_field=models.FloatField(),
             )
         )
@@ -1740,6 +1771,41 @@ class Interaction(BaseModel):
         is what it adds to the score (see INTERACTION_KINDS).
         """
         cls.add(user, weight=weight, count=1, at=now or timezone.now(), **target)
+
+    @classmethod
+    def raise_to(
+        cls,
+        user: User,
+        *,
+        score: float,
+        count: int,
+        at: datetime.datetime,
+        **target: models.Model,
+    ) -> None:
+        """Raise the row of *target* to a history that another app knows.
+
+        *target* is as in ``add``. *score* is worth *at*. Each value keeps the
+        higher of the row's and the given one, never their sum: the app can
+        send the same history again, and it already reported a part of it
+        one interaction at a time.
+        """
+        contact = target.get("contact")
+        if contact is not None and contact.overlay_of_id:
+            target["contact"] = contact.overlay_of
+        with transaction.atomic():
+            row, _created = cls.objects.select_for_update().get_or_create(
+                user=user, **target, defaults={"last_interaction_at": at}
+            )
+            last = max(row.last_interaction_at, at)
+            cls.objects.filter(pk=row.pk).update(
+                score=max(
+                    cls.decayed(row.score, row.last_interaction_at, last),
+                    cls.decayed(score, at, last),
+                ),
+                count=max(row.count, count),
+                last_interaction_at=last,
+                updated_at=timezone.now(),
+            )
 
     @classmethod
     def add(cls, user, *, weight, count, at, **target):
